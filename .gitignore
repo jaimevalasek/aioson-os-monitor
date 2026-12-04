@@ -1,0 +1,17 @@
+# Dependências e saídas de build
+node_modules/
+/build/
+/.svelte-kit/
+/src-tauri/target/
+/src-tauri/gen/schemas/
+/test-results/
+/playwright-report/
+
+# Estado de runtime do AIOSON (bancos locais, sessões, checkpoints)
+/.aioson/runtime/
+/.aioson/context/commit-prep.json
+
+# Ambiente e logs
+.env
+.env.*
+*.log
