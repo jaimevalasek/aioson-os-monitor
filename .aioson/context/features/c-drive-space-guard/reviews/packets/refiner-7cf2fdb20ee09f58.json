@@ -1,0 +1,32 @@
+{
+  "packet_id": "sha256:7cf2fdb20ee09f58a7dd7ad0b8b6de39869ea0760f55d74664f56e16d240b54c",
+  "schema_version": "review-packet/v1",
+  "feature_slug": "c-drive-space-guard",
+  "agent": "refiner",
+  "profile": "framing",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+    "sha256": "4111bccb7dd027da15fbb5ea0bb7a724a3284c912d2e49400329059fd764d0e6",
+    "bytes": 28185
+  },
+  "authorities": [
+    {
+      "kind": "project-context",
+      "path": ".aioson/context/project.context.md",
+      "sha256": "f56f805a44e800fb68522bc3ffa8ecc3557ccb1db6cfe1c289a0445313a5bf8d",
+      "bytes": 3376
+    }
+  ],
+  "reference_path": ".aioson/skills/process/review-intelligence/references/framing.md",
+  "challenge_lenses": [
+    "problem",
+    "user-value",
+    "scope",
+    "assumptions",
+    "future-state",
+    "ownership"
+  ],
+  "max_passes": 2,
+  "prepared_at": "2026-12-04T00:00:23.278Z"
+}

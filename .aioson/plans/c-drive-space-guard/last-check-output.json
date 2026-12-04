@@ -1,0 +1,73 @@
+{
+  "ok": true,
+  "slug": "c-drive-space-guard",
+  "checked_at": "2026-12-04T07:32:37.639Z",
+  "strict": false,
+  "criteria_total": 4,
+  "executable_total": 4,
+  "passed": 4,
+  "failed": 0,
+  "skipped_no_verification": 0,
+  "todo_placeholders": [],
+  "placeholder_errors": [],
+  "static_total": 0,
+  "static_passed": 0,
+  "static_failed": 0,
+  "strict_errors": [],
+  "integrity": {
+    "ok": true,
+    "is_runtime_feature": true,
+    "runtime_signals": [
+      "prototype-manifest"
+    ],
+    "errors": [],
+    "warnings": []
+  },
+  "checks": [
+    {
+      "id": "C1",
+      "command": "npm run check && npm run test && cargo test --manifest-path src-tauri/Cargo.toml --test monitor_crossing",
+      "exitCode": 0,
+      "durationMs": 56966,
+      "stdout": "\n> clean-dev@0.1.0 check\n> svelte-kit sync && svelte-check --tsconfig ./tsconfig.json\n\n1796369051939 START \"c:\\\\dev\\\\playapps\\\\clean-dev\"\n1796369051944 COMPLETED 461 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS\n\n> clean-dev@0.1.0 test\n> vitest run\n\n\n RUN  v4.1.12 C:/dev/playapps/clean-dev\n\n\n Test Files  1 passed (1)\n      Tests  8 passed (8)\n   Start at  04:24:17\n   Duration  3.38s (transform 107ms, setup 0ms, import 214ms, tests 11ms, environment 2.46s)\n\n\nrunning 6 tests\ntest ac01_configured_thresholds_replace_the_defaults ... ok\ntest ac01_critical_below_5_gb ... ok\ntest ac01_default_thresholds_are_15_and_5_gb_read_every_60_s ... ok\ntest ac01_healthy_at_15_gb_or_more ... ok\ntest ac01_status_carries_state_thresholds_and_clamped_interval ... ok\ntest ac01_warning_below_15_gb ... ok\n\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s\n\n",
+      "stderr": "   Compiling clean-dev v0.1.0 (C:\\dev\\playapps\\clean-dev\\src-tauri)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 31.23s\n     Running tests\\monitor_crossing.rs (src-tauri\\target\\debug\\deps\\monitor_crossing-212f0a7b62303708.exe)\n",
+      "timedOut": false,
+      "ok": true,
+      "signature": null
+    },
+    {
+      "id": "RG-build",
+      "command": "npm run tauri build",
+      "exitCode": 0,
+      "durationMs": 412159,
+      "stdout": "\n> clean-dev@0.1.0 tauri\n> tauri build\n\n\n> clean-dev@0.1.0 build\n> vite build\n\n\u001b[36mvite v8.4.1 \u001b[32mbuilding ssr environment for production...\u001b[36m\u001b[39m\ntransforming...\n✓ 165 modules transformed.\nrendering chunks...\n\u001b[36mvite v8.4.1 \u001b[32mbuilding client environment for production...\u001b[36m\u001b[39m\ntransforming...\n✓ 189 modules transformed.\nrendering chunks...\ncomputing gzip size...\n.svelte-kit/output/client/_app/version.json                                                            0.02 kB │ gzip:  0.04 kB\n.svelte-kit/output/client/_app/immutable/assets/jetbrains-mono-vietnamese-wght-normal.Bt-aOZkq.woff2   7.50 kB\n.svelte-kit/output/client/_app/immutable/assets/jetbrains-mono-greek-wght-normal.Bw9x6K1M.woff2        9.00 kB\n.svelte-kit/output/client/.vite/manifest.json                                                         10.06 kB │ gzip:  1.22 kB\n.svelte-kit/output/client/_app/immutable/assets/inter-vietnamese-wght-normal.CBcvBZtf.woff2           10.25 kB\n.svelte-kit/output/client/_app/immutable/assets/inter-greek-ext-wght-normal.DlzME5K_.woff2            11.23 kB\n.svelte-kit/output/client/_app/immutable/assets/jetbrains-mono-cyrillic-wght-normal.D73BlboJ.woff2    12.10 kB\n.svelte-kit/output/client/_app/immutable/assets/jetbrains-mono-latin-ext-wght-normal.DBQx-q_a.woff2   15.19 kB\n.svelte-kit/output/client/_app/immutable/assets/inter-cyrillic-wght-normal.DqGufNeO.woff2             18.74 kB\n.svelte-kit/output/client/_app/immutable/assets/inter-greek-wght-normal.CkhJZR-_.woff2                18.99 kB\n.svelte-kit/output/client/_app/immutable/assets/inter-cyrillic-ext-wght-normal.BOeWTOD4.woff2         25.96 kB\n.svelte-kit/output/client/_app/immutable/assets/jetbrains-mono-latin-wght-normal.B9CIFXIH.woff2       40.40 kB\n.svelte-kit/output/client/_app/immutable/assets/inter-latin-wght-normal.Dx4kXJAl.woff2                48.25 kB\n.svelte-kit/output/client/_app/immutable/assets/inter-latin-ext-wght-normal.DO1Apj_S.woff2            85.06 kB\n.svelte-kit/output/client/_app/immutable/assets/0.ltLYATrs.css                                        45.42 kB │ gzip: 11.53 kB\n.svelte-kit/output/client/_app/immutable/chunks/YYP6wSML.js                                            0.02 kB │ gzip:  0.04 kB\n.svelte-kit/output/client/_app/immutable/chunks/CeoQKrxh.js                                            0.03 kB │ gzip:  0.05 kB\n.svelte-kit/output/client/_app/immutable/entry/start.zNXxHFg2.js                                       0.06 kB │ gzip:  0.07 kB\n.svelte-kit/output/client/_app/immutable/chunks/P3R6RCbz.js                    \n\n[... 4830 bytes omitted (criteria:RG-build) ...]\n\nage.svelte.js                                          0.74 kB │ gzip:  0.46 kB\n.svelte-kit/output/server/chunks/internal.js                                                            0.83 kB │ gzip:  0.37 kB\n.svelte-kit/output/server/chunks/ScanNowButton.js                                                       0.99 kB │ gzip:  0.55 kB\n.svelte-kit/output/server/entries/pages/quarantine/_page.svelte.js                                      1.03 kB │ gzip:  0.57 kB\n.svelte-kit/output/server/chunks/app-state.js                                                           1.59 kB │ gzip:  0.66 kB\n.svelte-kit/output/server/chunks/format.js                                                              1.98 kB │ gzip:  0.98 kB\n.svelte-kit/output/server/chunks/index-server.js                                                        2.24 kB │ gzip:  0.85 kB\n.svelte-kit/output/server/entries/pages/settings/_page.svelte.js                                        2.33 kB │ gzip:  1.06 kB\n.svelte-kit/output/server/entries/pages/tray/_page.svelte.js                                            2.65 kB │ gzip:  1.10 kB\n.svelte-kit/output/server/chunks/state.js                                                               6.31 kB │ gzip:  2.48 kB\n.svelte-kit/output/server/entries/pages/_layout.svelte.js                                               6.31 kB │ gzip:  2.10 kB\n.svelte-kit/output/server/chunks/shared.js                                                              9.65 kB │ gzip:  3.04 kB\n.svelte-kit/output/server/chunks/exports.js                                                            10.95 kB │ gzip:  3.40 kB\n.svelte-kit/output/server/entries/pages/_page.svelte.js                                                11.25 kB │ gzip:  3.29 kB\n.svelte-kit/output/server/chunks/utils.js                                                              30.26 kB │ gzip:  8.85 kB\n.svelte-kit/output/server/chunks/internal2.js                                                          41.03 kB │ gzip: 12.08 kB\n.svelte-kit/output/server/remote-entry.js                                                              54.37 kB │ gzip: 12.03 kB\n.svelte-kit/output/server/index.js                                                                    123.83 kB │ gzip: 31.49 kB\n.svelte-kit/output/server/chunks/server.js                                                            159.83 kB │ gzip: 43.50 kB\n\n\u001b[32m✓ built in 8.06s\u001b[39m\n\nRun npm run preview to preview your production build locally.\n\n> Using @sveltejs/adapter-static\n  Wrote site to \"build\"\n  ✔ done\n",
+      "stderr": "        Info Looking up installed tauri packages to check mismatched versions...\n        Warn The bundle identifier \"com.cleandev.app\" set in `\"tauri.conf.json\" identifier` ends with `.app`. This is not recommended because it conflicts with the application bundle extension on macOS.\n     Running beforeBuildCommand `npm run build`\n\u001b[33m[PLUGIN_TIMINGS] JavaScript callbacks ran for 8.2s, longer than the 8.0s build.\nHooks like `closeBundle` run after the build ends.\n\n  total  %build  calls   avg   max  callback\n   6.6s     82%      1  6.6s  6.6s  plugin vite-plugin-sveltekit-compile · writeBundle\n      -       -    672     -     -  plugin vite-plugin-sveltekit-guard · resolveId\n      -       -      4     -     -  plugin vite:css · transform\n\nA \"-\" means calls of that hook overlapped, so their times include other work.\nTo see how much CPU time that hook uses, run the build with `node --cpu-prof`.\n\nLearn more at https://rolldown.rs/reference/InputOptions.checks#bundlertimings\n\u001b[39m\n   Compiling clean-dev v0.1.0 (C:\\dev\\playapps\\clean-dev\\src-tauri)\n    Finished `release` profile [optimized] target(s) in 6m 25s\n       Built application at: C:\\dev\\playapps\\clean-dev\\src-tauri\\target\\release\\clean-dev.exe\n        Info Patching C:\\dev\\playapps\\clean-dev\\src-tauri\\target\\release\\clean-dev.exe with bundle type information: nsis\n        Info Target: x64\n     Running makensis to produce C:\\dev\\playapps\\clean-dev\\src-tauri\\target\\release\\bundle\\nsis\\Clean Dev_0.1.0_x64-setup.exe\n    Finished 1 bundle at:\n        C:\\dev\\playapps\\clean-dev\\src-tauri\\target\\release\\bundle\\nsis\\Clean Dev_0.1.0_x64-setup.exe (1.84 MiB)\n\n",
+      "timedOut": false,
+      "ok": true,
+      "signature": null
+    },
+    {
+      "id": "RG-boot",
+      "command": "npx playwright test -g \"opens on the Painel\"",
+      "exitCode": 0,
+      "durationMs": 29227,
+      "stdout": "\nRunning 1 test using 1 worker\n\n  ok 1 tests\\e2e\\smoke.spec.ts:103:3 › Clean Dev release binary › AC-01 AC-06 opens on the Painel with the real free space of C: on the ruler and empty widgets (12.0s)\n\n  1 passed (13.2s)\n",
+      "stderr": "",
+      "timedOut": false,
+      "ok": true,
+      "signature": null
+    },
+    {
+      "id": "RG-smoke",
+      "command": "npm run e2e",
+      "exitCode": 0,
+      "durationMs": 23292,
+      "stdout": "\n> clean-dev@0.1.0 e2e\n> playwright test\n\n\nRunning 3 tests using 1 worker\n\n  ok 1 tests\\e2e\\smoke.spec.ts:103:3 › Clean Dev release binary › AC-01 AC-06 opens on the Painel with the real free space of C: on the ruler and empty widgets (5.9s)\n  ok 2 tests\\e2e\\smoke.spec.ts:167:3 › Clean Dev release binary › AC-01 AC-04 lowering the free-space margin in the settings file switches the state and the tray popover (9.7s)\n  ok 3 tests\\e2e\\smoke.spec.ts:204:3 › Clean Dev release binary › AC-01 an unreadable settings file falls back to the defaults and warns without rewriting it (4.1s)\n\n  3 passed (20.8s)\n",
+      "stderr": "",
+      "timedOut": false,
+      "ok": true,
+      "signature": null
+    }
+  ],
+  "static_checks": []
+}

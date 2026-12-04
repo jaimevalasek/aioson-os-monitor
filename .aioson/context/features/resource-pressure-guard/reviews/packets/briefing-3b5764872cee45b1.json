@@ -1,0 +1,32 @@
+{
+  "packet_id": "sha256:3b5764872cee45b152970da40d7acda94c3574ea0699cab2a5c3e2a491a834be",
+  "schema_version": "review-packet/v1",
+  "feature_slug": "resource-pressure-guard",
+  "agent": "briefing",
+  "profile": "framing",
+  "review_mode": "self_review",
+  "artifact": {
+    "path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+    "sha256": "6921c605855afd54fec6077150922a89fcf8a1c621e9881176bee156c18d0bd3",
+    "bytes": 29870
+  },
+  "authorities": [
+    {
+      "kind": "project-context",
+      "path": ".aioson/context/project.context.md",
+      "sha256": "f56f805a44e800fb68522bc3ffa8ecc3557ccb1db6cfe1c289a0445313a5bf8d",
+      "bytes": 3376
+    }
+  ],
+  "reference_path": ".aioson/skills/process/review-intelligence/references/framing.md",
+  "challenge_lenses": [
+    "problem",
+    "user-value",
+    "scope",
+    "assumptions",
+    "future-state",
+    "ownership"
+  ],
+  "max_passes": 2,
+  "prepared_at": "2026-12-04T07:57:40.010Z"
+}

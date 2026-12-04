@@ -1,0 +1,652 @@
+{
+  "schema_version": "1.2",
+  "briefing_slug": "resource-pressure-guard",
+  "source_briefing_path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+  "source_hash": "6921c605855afd54fec6077150922a89fcf8a1c621e9881176bee156c18d0bd3",
+  "review_generated_at": "2026-12-04T08:03:28.075Z",
+  "last_modified_at": "2026-12-04T08:13:34.339Z",
+  "export_method": "file-system-access",
+  "round": 1,
+  "sections": [
+    {
+      "id": "context",
+      "title": "Context",
+      "source_path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+      "original_text": "O dono usa o AIOSON Play para rodar agentes (Claude Code e Codex) que compilam (Cargo/Rust), testam (Playwright, `cargo test`, testes Node), sobem dev servers e bancos locais. Às vezes vários desses trabalhos rodam ao mesmo tempo. A memória chega perto de 100%, os 16 threads do processador ficam saturados, o Windows fica lento e chega a travar. O dono também deixa o PC implementando sozinho enquanto dorme ou sai. Nessas horas, um travamento ou um `C:` cheio interrompe a implementação e ninguém está lá para reagir.\n\n**Relação com a feature atual.** A `c-drive-space-guard` (monitor do `C:`, catálogo de limpeza, revisão por IA, quarentena e bandeja) está em implementação em outra sessão e quase pronta. Este briefing é uma **feature separada**. Ela reaproveita a infraestrutura daquela (bandeja, monitor, configurações, revisor por IA e executor de limpeza) e acrescenta duas coisas: o monitoramento de memória e CPU com alívio dos processos do Play, e um **modo ausente** que também age sobre o disco. Nenhum artefato da `c-drive-space-guard` é alterado aqui.\n\n**Fotografia da máquina em 2026-12-04 (medida nesta sessão, somente leitura):**\n\n| Item | Valor |\n|---|---|\n| RAM | 31,9 GB (61,7% em uso no momento) |\n| Commit | 37,8 GB de 50,9 GB de limite (pagefile de 19 GB no `D:`) |\n| CPU | AMD Ryzen 7 5700, 8 núcleos / 16 threads |\n| Raiz do Play | `aioson-play.exe` (pid 3916) com **71 descendentes**, somando ~4,7 GB de working set |\n| Maiores grupos sob o Play | 7 `claude.exe` (2,4 GB), 6 `msedgewebview2.exe` (0,8 GB), 11 `node.exe` (0,8 GB), 9 `postgres.exe`, 2 `mysqld.exe`, 9 `bash.exe`, 19 `conhost.exe`, 3 `powershell.exe`, 2 `wsl.exe` |\n| Fora da árvore do Play | `vmmemWSL` com 6,1 GB privados (VM do WSL/Docker), Chrome (~2 GB em várias abas) e o antivírus Kaspersky (`avp.exe`, 0,66 GB) |\n| Órfãos | Nenhum processo de dev com o processo pai já morto no momento da medição |\n\n**Paliativos que o dono já aplicou (evidência de que o problema é real e recorrente):**\n- `.cargo/config.toml` deste projeto: `jobs = 4` e `CMAKE_BUILD_PARALLEL_LEVEL = 4`, com o comentário \"o dono roda o AIOSON Play na mesma máquina\".\n- `%USERPROFILE%\\.wslconfig`: `memory=6GB`, `swap=4GB` e `autoMemoryReclaim=dropCache`.\n- São limites fixos. Desperdiçam capacidade quando a máquina está ociosa e não cobrem `node`, Playwright nem a soma de vários agentes.\n\n**Como o Play cria e encerra processos (código em `C:\\dev\\aioson-play\\src-tauri\\src\\process_util.rs` e `harness.rs`, somente leitura):** o Play cria filhos via `cmd /C` e encerra árvores com `taskkill /T`. Não usa job objects. O próprio código comenta que `TerminateProcess` sozinho deixa `npm`/`node` órfãos. Por isso processos que o Play esqueceu podem existir mesmo sem aparecer na medição de hoje.\n\n**O que o Clean Dev já tem (código atual):** `src-tauri/src/monitor/` (`disk.rs`, `crossing.rs`, `tray.rs`), `settings/`, `scan/walker.rs` e as rotas Svelte de painel, revisão, quarentena, histórico, Docker e configurações. O `Cargo.toml` ainda não tem crate para ler processos nem memória (por exemplo `sysinfo` ou `windows`).\n\n**Mecanismos do Windows pesquisados** (`researchs/windows-process-pressure-relief-2026/summary.md`):\n- Prioridade abaixo do normal é herdada pelos filhos criados depois.\n- O EcoQoS (\"Efficiency mode\") pode ser aplicado a outro processo.\n- Job objects aninhados e limite de CPU por job existem desde o Windows 8.\n- `EmptyWorkingSet` só tira páginas da RAM e não libera memória comprometida.\n\nConclusão: para CPU há freios sem perda de trabalho. Para memória, o alívio real exige **pausar** (o crescimento para, mas nada é devolvido) ou **encerrar** processos.\n\n**Decisões do dono nesta sessão (2026-12-04):**\n- R-01 **Autoridade sobre processos no modo ausente:** frear (prioridade baixa e Efficiency mode), pausar por pouco tempo e encerrar só órfãos, dev servers esquecidos e duplicados. **Nunca encerrar sozinho o build ou teste ativo de um agente.**\n- R-02 **Disco no modo ausente:** apagar sem confirmação só o que é **regenerável** (caches e builds que se recriam, nunca o que um processo do Play está usando). Os itens incertos continuam esperando o dono. Isso abre uma exceção opt-in à regra \"nunca apagar sozinho\" (PROM-010 da `c-drive-space-guard`), válida só no modo ausente. Fora dele, a regra continua igual.\n- R-03 **Papel da IA:** as regras agem e a IA aconselha. Os reflexos locais reagem em segundos. Claude Code/Codex recebem um retrato dos processos e escolhem ações de uma lista fechada, que o app valida e executa. É o mesmo padrão D-01/F11 da `c-drive-space-guard`.\n- R-04 **Modo presente:** as ações que não perdem trabalho (prioridade baixa e Efficiency mode nos processos do Play) são aplicadas automaticamente, com aviso e \"desfazer\". Pausar e encerrar pedem confirmação.",
+      "original_hash": "87c5a54fe356fed3a3e7b77d276f2d9536738d2409c7ef306abb1fefb1905550",
+      "current_text": "O dono usa o AIOSON Play para rodar agentes (Claude Code e Codex) que compilam (Cargo/Rust), testam (Playwright, `cargo test`, testes Node), sobem dev servers e bancos locais. Às vezes vários desses trabalhos rodam ao mesmo tempo. A memória chega perto de 100%, os 16 threads do processador ficam saturados, o Windows fica lento e chega a travar. O dono também deixa o PC implementando sozinho enquanto dorme ou sai. Nessas horas, um travamento ou um `C:` cheio interrompe a implementação e ninguém está lá para reagir.\n\n**Relação com a feature atual.** A `c-drive-space-guard` (monitor do `C:`, catálogo de limpeza, revisão por IA, quarentena e bandeja) está em implementação em outra sessão e quase pronta. Este briefing é uma **feature separada**. Ela reaproveita a infraestrutura daquela (bandeja, monitor, configurações, revisor por IA e executor de limpeza) e acrescenta duas coisas: o monitoramento de memória e CPU com alívio dos processos do Play, e um **modo ausente** que também age sobre o disco. Nenhum artefato da `c-drive-space-guard` é alterado aqui.\n\n**Fotografia da máquina em 2026-12-04 (medida nesta sessão, somente leitura):**\n\n| Item | Valor |\n|---|---|\n| RAM | 31,9 GB (61,7% em uso no momento) |\n| Commit | 37,8 GB de 50,9 GB de limite (pagefile de 19 GB no `D:`) |\n| CPU | AMD Ryzen 7 5700, 8 núcleos / 16 threads |\n| Raiz do Play | `aioson-play.exe` (pid 3916) com **71 descendentes**, somando ~4,7 GB de working set |\n| Maiores grupos sob o Play | 7 `claude.exe` (2,4 GB), 6 `msedgewebview2.exe` (0,8 GB), 11 `node.exe` (0,8 GB), 9 `postgres.exe`, 2 `mysqld.exe`, 9 `bash.exe`, 19 `conhost.exe`, 3 `powershell.exe`, 2 `wsl.exe` |\n| Fora da árvore do Play | `vmmemWSL` com 6,1 GB privados (VM do WSL/Docker), Chrome (~2 GB em várias abas) e o antivírus Kaspersky (`avp.exe`, 0,66 GB) |\n| Órfãos | Nenhum processo de dev com o processo pai já morto no momento da medição |\n\n**Paliativos que o dono já aplicou (evidência de que o problema é real e recorrente):**\n- `.cargo/config.toml` deste projeto: `jobs = 4` e `CMAKE_BUILD_PARALLEL_LEVEL = 4`, com o comentário \"o dono roda o AIOSON Play na mesma máquina\".\n- `%USERPROFILE%\\.wslconfig`: `memory=6GB`, `swap=4GB` e `autoMemoryReclaim=dropCache`.\n- São limites fixos. Desperdiçam capacidade quando a máquina está ociosa e não cobrem `node`, Playwright nem a soma de vários agentes.\n\n**Como o Play cria e encerra processos (código em `C:\\dev\\aioson-play\\src-tauri\\src\\process_util.rs` e `harness.rs`, somente leitura):** o Play cria filhos via `cmd /C` e encerra árvores com `taskkill /T`. Não usa job objects. O próprio código comenta que `TerminateProcess` sozinho deixa `npm`/`node` órfãos. Por isso processos que o Play esqueceu podem existir mesmo sem aparecer na medição de hoje.\n\n**O que o Clean Dev já tem (código atual):** `src-tauri/src/monitor/` (`disk.rs`, `crossing.rs`, `tray.rs`), `settings/`, `scan/walker.rs` e as rotas Svelte de painel, revisão, quarentena, histórico, Docker e configurações. O `Cargo.toml` ainda não tem crate para ler processos nem memória (por exemplo `sysinfo` ou `windows`).\n\n**Mecanismos do Windows pesquisados** (`researchs/windows-process-pressure-relief-2026/summary.md`):\n- Prioridade abaixo do normal é herdada pelos filhos criados depois.\n- O EcoQoS (\"Efficiency mode\") pode ser aplicado a outro processo.\n- Job objects aninhados e limite de CPU por job existem desde o Windows 8.\n- `EmptyWorkingSet` só tira páginas da RAM e não libera memória comprometida.\n\nConclusão: para CPU há freios sem perda de trabalho. Para memória, o alívio real exige **pausar** (o crescimento para, mas nada é devolvido) ou **encerrar** processos.\n\n**Decisões do dono nesta sessão (2026-12-04):**\n- R-01 **Autoridade sobre processos no modo ausente:** frear (prioridade baixa e Efficiency mode), pausar e encerrar órfãos, dev servers esquecidos e duplicados. **Revisado na rodada 1 de refinamento:** em emergência, com a máquina prestes a travar, o app também encerra o processo culpado, mesmo que seja o build ou teste ativo de um agente, e avisa a sessão que o iniciou. Vale nos dois modos. Nas palavras do dono, a meta é o PC nunca travar, e não deixar o computador travar e parar os serviços por preocupação excessiva.\n- R-02 **Disco sem confirmação:** apagar sem confirmação só o que é **regenerável** (caches e builds que se recriam, nunca o que um processo do Play está usando). Os itens incertos continuam esperando o dono. **Ampliado na rodada 1 de refinamento:** vale nos dois modos, presente e ausente, como opção das configurações ligada por padrão. Isso abre uma exceção à regra \"nunca apagar sozinho\" (PROM-010 da `c-drive-space-guard`) só para a categoria regenerável. Incertos e protegidos continuam com confirmação.\n- R-03 **Papel da IA:** as regras agem e a IA aconselha. Os reflexos locais reagem em segundos. Claude Code/Codex recebem um retrato dos processos e escolhem ações de uma lista fechada, que o app valida e executa. É o mesmo padrão D-01/F11 da `c-drive-space-guard`.\n- R-04 **Modo presente:** as ações que não perdem trabalho (prioridade baixa e Efficiency mode nos processos do Play) são aplicadas automaticamente, com aviso e \"desfazer\". Pausar e encerrar pedem confirmação. **Rodada 1:** na emergência, o app avisa \"Encerrando X em 15 s\" com o botão \"Cancelar\" e, sem resposta, encerra.",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "problem",
+      "title": "Problem",
+      "source_path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+      "original_text": "**JTBD:** Quando o Play roda vários agentes compilando e testando ao mesmo tempo, principalmente quando deixo o PC implementando sozinho, eu quero que alguém vigie memória, CPU e disco e alivie a pressão dos processos que o Play levantou antes de o Windows travar, **para que as implementações cheguem ao fim sem eu precisar estar na frente do computador e sem perder o trabalho dos agentes.**\n\nDor atual:\n- **Travamento sem aviso.** A memória chega perto de 100%, o Windows começa a paginar sem parar e congela. O dono só percebe quando a máquina já não responde. Sozinho, o PC fica travado até alguém voltar.\n- **CPU saturada.** Compilações e testes paralelos ocupam os 16 threads e a interface do Windows (e do próprio Play) fica sem resposta.\n- **Culpado difícil de achar.** O Gerenciador de Tarefas mostra \"node ×11\" e \"claude ×7\" sem dizer qual agente, projeto ou comando é cada um. São 71 processos sob o Play.\n- **Paliativo estático.** `jobs = 4` no Cargo e `memory=6GB` no WSL valem sempre, deixam a máquina subutilizada quando há folga e não cobrem `node`/Playwright nem a soma de vários agentes simultâneos.\n- **Ausência sem rede de proteção.** De madrugada não há quem pause um build, mate um processo esquecido ou libere espaço. Uma implementação de horas para no meio por um travamento ou por falta de espaço.\n\nCusto de não agir: horas de implementação autônoma perdidas, reinício forçado com risco de corromper estado (bancos locais, arquivos em escrita) e a necessidade de vigiar a máquina, que é exatamente o que o modo autônomo do Play deveria eliminar.",
+      "original_hash": "e58f0cc790d442d4560f6f312f5ac115086ad44eecae7541065ccf9c62e8cd38",
+      "current_text": "**JTBD:** Quando o Play roda vários agentes compilando e testando ao mesmo tempo, principalmente quando deixo o PC implementando sozinho, eu quero que alguém vigie memória, CPU e disco e alivie a pressão dos processos que o Play levantou antes de o Windows travar, **para que as implementações cheguem ao fim sem eu precisar estar na frente do computador e sem perder o trabalho dos agentes.**\n\nDor atual:\n- **Travamento sem aviso.** A memória chega perto de 100%, o Windows começa a paginar sem parar e congela. O dono só percebe quando a máquina já não responde. Sozinho, o PC fica travado até alguém voltar.\n- **CPU saturada.** Compilações e testes paralelos ocupam os 16 threads e a interface do Windows (e do próprio Play) fica sem resposta.\n- **Culpado difícil de achar.** O Gerenciador de Tarefas mostra \"node ×11\" e \"claude ×7\" sem dizer qual agente, projeto ou comando é cada um. São 71 processos sob o Play.\n- **Paliativo estático.** `jobs = 4` no Cargo e `memory=6GB` no WSL valem sempre, deixam a máquina subutilizada quando há folga e não cobrem `node`/Playwright nem a soma de vários agentes simultâneos.\n- **Ausência sem rede de proteção.** De madrugada não há quem pause um build, mate um processo esquecido ou libere espaço. Uma implementação de horas para no meio por um travamento ou por falta de espaço.\n\nCusto de não agir: horas de implementação autônoma perdidas, reinício forçado com risco de corromper estado (bancos locais, arquivos em escrita) e a necessidade de vigiar a máquina, que é exatamente o que o modo autônomo do Play deveria eliminar.",
+      "status": "unchanged",
+      "comments_count": 0
+    },
+    {
+      "id": "proposed-solution",
+      "title": "Proposed solution",
+      "source_path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+      "original_text": "Direção recomendada: **Opção A** de `solution-options.md`, com reflexos por regras, IA conselheira e modo ausente. Ela bate com R-01 a R-04. As opções B (governador preventivo por job object) e C (fila de trabalhos pesados) ficam visíveis como alternativas ou complementos, e o @product decide o escopo final.\n\nFluxo proposto:\n\n1. **Medir.** O núcleo Rust lê a cada poucos segundos a carga de memória física, o commit em relação ao limite e o uso total de CPU. Para a árvore do Play também lê RAM, CPU, idade e crescimento por processo. A árvore parte de `aioson-play.exe` e segue os PIDs pais, conferindo o horário de criação para não confundir PIDs reutilizados. Os órfãos do Play são detectados pelo pai morto mais o comando ou a pasta sob `C:\\dev`. A leitura é leve e roda no núcleo, não na WebView, para continuar funcionando quando a máquina já está sob pressão.\n2. **Classificar.** Os estados são normal, atenção e crítico. Memória: crítico a partir de **90%** (pedido do dono), configurável. CPU: \"saturada\" só quando o uso fica alto por um tempo contínuo (por exemplo ≥ 90% por 60 s; ver pergunta 2), porque um build pinar a CPU por alguns segundos é normal. Há histerese para não alternar de estado a cada leitura.\n3. **Atribuir.** Os processos do Play são agrupados em **árvores de trabalho**: cada filho direto do Play com seus descendentes, nomeado pela pasta do projeto (cwd) e pelo comando (`cargo build`, `playwright test`, `vite`, `claude`). Por árvore o app mostra RAM, CPU, tempo de vida e taxa de crescimento.\n4. **Agir em degraus (escada de alívio).** Ver Tema 3. A ordem vai da ação sem perda à destrutiva. Cada ação é registrada e pode ser desfeita quando for reversível. As ações sem perda são revertidas sozinhas quando a pressão some.\n5. **Notificar em tempo real.** O ícone da bandeja muda de estado e uma notificação do Windows diz o que está pesando e o que foi feito, com botões \"Desfazer\" e \"Ver detalhes\". As notificações são agrupadas por episódio, uma por cruzamento e não uma por leitura.\n6. **Aconselhar com IA (R-03).** Se o estado continua crítico depois dos reflexos, ou periodicamente no modo ausente, um retrato dos processos vai para `claude -p` ou `codex exec` em modo somente leitura e sem persistir sessão. O retrato leva só metadados: nomes, árvore, RAM, CPU, idade e comandos com segredos removidos. A IA responde em JSON validado por schema, escolhendo ações de uma lista fechada. O app confere cada ação contra os limites do modo atual (a IA não pode subir de degrau) antes de executar. Sem IA disponível, valem só as regras.\n7. **Modo ausente (R-01, R-02).** O dono liga pela bandeja (\"Estou saindo\", por N horas ou até voltar). Com ele ligado, o app pode pausar por pouco tempo, encerrar órfãos e esquecidos e apagar o lixo regenerável do disco sem confirmação. Ao voltar, o dono vê o **relatório da ausência**: picos, ações tomadas, espaço liberado e o que ficou esperando decisão.\n8. **Prevenir (opcional).** Um guia sugere limites globais mais inteligentes (`CARGO_BUILD_JOBS`, workers do Playwright, `.wslconfig`), com o mesmo padrão \"guiar, não aplicar\" usado para o Docker na `c-drive-space-guard`.\n\nDestaques do `expansion-scout.md` para o @refiner decidir: **gravador de voo** (os últimos N minutos de amostras ficam salvos para explicar um travamento depois de reiniciar), **freio preventivo** (compiladores do Play já nascem em prioridade abaixo do normal, antes de chegar a 90%), **lista \"nunca tocar\"** de processos e **notificação remota** no celular durante a ausência.",
+      "original_hash": "64fc3e3568397d2034a75c2a05d60998269f2f80a7477f772cf6293712c30f51",
+      "current_text": "Direção recomendada: **Opção A** de `solution-options.md`, com reflexos por regras, IA conselheira e modo ausente. Ela bate com R-01 a R-04. As opções B (governador preventivo por job object) e C (fila de trabalhos pesados) ficam visíveis como alternativas ou complementos, e o @product decide o escopo final.\n\nFluxo proposto:\n\n1. **Medir.** O núcleo Rust lê a cada poucos segundos a carga de memória física, o commit em relação ao limite e o uso total de CPU. Para a árvore do Play também lê RAM, CPU, idade e crescimento por processo. A árvore parte de `aioson-play.exe` e segue os PIDs pais, conferindo o horário de criação para não confundir PIDs reutilizados. Os órfãos do Play são detectados pelo pai morto mais o comando ou a pasta sob `C:\\dev`. A leitura é leve e roda no núcleo, não na WebView, para continuar funcionando quando a máquina já está sob pressão.\n2. **Classificar.** Os estados são normal, atenção e crítico. Memória: atenção a partir de 80% e crítico a partir de **90%** (pedido do dono), configuráveis. **Emergência** a partir de 95% sustentado: o dono observa que a 95% o Windows já está em estado extremo, então o app age desde os 90% para não chegar lá. CPU: \"saturada\" só quando o uso fica alto por um tempo contínuo (padrão: ≥ 90% por 60 s; ver pergunta 2), porque um build pinar a CPU por alguns segundos é normal. Há histerese para não alternar de estado a cada leitura.\n3. **Atribuir.** Os processos do Play são agrupados em **árvores de trabalho**: cada filho direto do Play com seus descendentes, nomeado pela pasta do projeto (cwd) e pelo comando (`cargo build`, `playwright test`, `vite`, `claude`). Por árvore o app mostra RAM, CPU, tempo de vida e taxa de crescimento.\n4. **Agir em degraus (escada de alívio).** Ver Tema 3. Antes de qualquer pressão já age o **freio preventivo** (ligado por padrão): compiladores e test runners do Play nascem em prioridade abaixo do normal. A ordem vai da ação sem perda à destrutiva. Cada ação é registrada e pode ser desfeita quando for reversível. As ações sem perda são revertidas sozinhas quando a pressão some.\n5. **Notificar em tempo real.** O ícone da bandeja muda de estado e uma notificação do Windows diz o que está pesando e o que foi feito, com botões \"Desfazer\" e \"Ver detalhes\". As notificações são agrupadas por episódio, uma por cruzamento e não uma por leitura. Quando o app encerra ou pausa trabalho de um agente, também avisa a sessão do harness que o iniciou, com o motivo e o que fazer (mecanismo na pergunta 15).\n6. **Aconselhar com IA (R-03).** Se o estado continua crítico depois do freio e a memória está abaixo de ~95% (uma chamada por episódio, nos dois modos), um retrato dos processos vai para `claude -p` ou `codex exec` em modo somente leitura e sem persistir sessão. O retrato leva só metadados: nomes, árvore, RAM, CPU, idade e comandos com segredos removidos. A IA responde em JSON validado por schema, escolhendo ações de uma lista fechada, que inclui encerrar o processo culpado quando a emergência já foi declarada pela regra. O app confere cada ação contra os limites do modo atual (a IA não pode subir de degrau) antes de executar, e executa sem pedir permissão o que passar. Sem IA disponível, valem só as regras.\n7. **Modo ausente (R-01).** O dono liga pela bandeja (\"Estou saindo\", por N horas ou até voltar). Quando o app detecta teclado ou mouse, abre o relatório e pergunta se desliga. O modo sobrevive a um reinício do Windows até o fim da duração. Com ele ligado, o app pausa um trabalho pesado para outro terminar, encerra órfãos e esquecidos e, na emergência, o processo culpado, tudo sem confirmação. Ao voltar, o dono vê o **relatório da ausência**: picos, ações tomadas, espaço liberado e o que ficou esperando decisão.\n8. **Limpar o regenerável sem confirmação (R-02 ampliado).** Nos dois modos, como opção ligada por padrão, ao cruzar o aviso de disco o app apaga os candidatos regeneráveis do catálogo da `c-drive-space-guard` e avisa. A limpeza espera a pressão de memória e CPU passar, salvo com o disco no crítico (Tema 8).\n9. **Gravar.** O gravador de voo guarda os últimos ~10 minutos de amostras para explicar um travamento depois de reiniciar.\n10. **Prevenir (opcional).** Um guia sugere limites globais mais inteligentes (`CARGO_BUILD_JOBS`, workers do Playwright, `.wslconfig`), com o mesmo padrão \"guiar, não aplicar\" usado para o Docker na `c-drive-space-guard`.\n\nDecidido na rodada 1 de refinamento: o gravador de voo e o freio preventivo entram; a lista \"nunca tocar\" vem com padrões (Play, Clean Dev, bancos e CLIs de agente); a notificação no celular fica para uma versão seguinte; a pressão aparece numa aba nova \"Saúde\", com uma faixa compacta no Painel.",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "themes",
+      "title": "Themes",
+      "source_path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+      "original_text": "### Tema 1: Medição e estados\n- Métricas do sistema: carga de memória física (%), commit / limite de commit (%) e CPU total (%). O app distingue \"RAM cheia\" (travamento por paginação) de \"commit no limite\" (falhas de alocação e builds quebrando). Ver pergunta 3.\n- Métricas por processo e por árvore: working set, memória privada, CPU (%), idade e crescimento (MB/min).\n- Estados normal, atenção e crítico, com limiares configuráveis. A memória crítica vem em 90% por padrão. A CPU usa janela contínua e histerese.\n- Intervalo de leitura curto (segundos) e custo baixo. O monitor roda no núcleo Rust com prioridade normal ou acima e sem depender da WebView aberta.\n\n### Tema 2: Atribuição aos processos do Play\n- Raiz: `aioson-play.exe`. A árvore de descendentes é montada a partir dos PIDs pais, com o horário de criação do filho conferido contra o do pai (proteção contra PID reutilizado).\n- Árvores de trabalho nomeadas pelo projeto (cwd) e pelo comando, que é o que o dono reconhece (\"cargo build em aioson-play\", \"playwright test em clean-dev\").\n- Órfãos do Play: processos de ferramentas de dev (`node`, `cargo`, `rustc`, `playwright`, `chrome-headless-shell`, `esbuild`, etc.) cujo pai morreu e cujo comando ou cwd aponta para `C:\\dev`. O código do Play admite que órfãos acontecem.\n- Fora da árvore (`vmmemWSL`/Docker, Chrome, VS Code, antivírus): **só informação** por padrão (ver pergunta 6). Quando o culpado não é o Play, o app diz isso em vez de agir no lugar errado.\n- O próprio Play (`aioson-play.exe` e as WebViews dele) e o Clean Dev nunca são alvos de pausa ou encerramento.\n\n### Tema 3: Escada de alívio e autoridade por modo\n\n| Degrau | Ação | Reversível | Modo presente (R-04) | Modo ausente (R-01) |\n|---|---|---|---|---|\n| 1 | Prioridade abaixo do normal + Efficiency mode (EcoQoS) na árvore culpada | Sim, sozinho quando a pressão some ou pelo \"desfazer\" | Automático + aviso | Automático |\n| 2 | Pausar (suspender) a árvore que mais cresce, com duração máxima e retomada automática | Sim | Pede confirmação | Automático, por pouco tempo (ver pergunta 4) |\n| 3 | Encerrar órfãos, dev servers esquecidos e processos duplicados | Não | Pede confirmação | Automático |\n| 4 | Encerrar o build ou teste ativo de um agente | Não | Só com confirmação explícita no painel | **Nunca.** Só notifica e registra |\n\n- Prioridade baixa e Efficiency mode também valem para CPU saturada. Eles mantêm o Windows e o Play responsivos, e o build continua usando a CPU ociosa.\n- `EmptyWorkingSet` (trim) não entra como alívio de memória: só empurra páginas para fora da RAM e o processo as puxa de volta. Pode entrar apenas como ação de diagnóstico, se o @product quiser.\n- Toda ação tem motivo registrado (métrica, limiar e árvore) e resultado (memória e CPU antes e depois).\n- **Estado das ações sobrevive a quedas.** O app grava em disco cada processo que pausou ou freou. Ao iniciar, depois de uma queda, de um reinício ou de uma atualização do Windows, retoma tudo o que ainda estiver pausado e devolve as prioridades. Ao sair normalmente, desfaz os freios. Sem isso, um processo pausado ficaria suspenso para sempre se o Clean Dev parasse no meio da pausa.\n\n### Tema 4: Notificação em tempo real e desfazer\n- Bandeja com estados de pressão, combinados com o estado do disco que já existe na `c-drive-space-guard`.\n- Notificação do Windows por episódio: o que cruzou o limite, qual árvore pesa mais e a ação tomada, com os botões \"Desfazer\" e \"Ver detalhes\".\n- Painel \"Saúde\" com gráfico curto de memória e CPU, lista de árvores de trabalho e ações manuais (frear, pausar, retomar, encerrar com confirmação, marcar \"nunca tocar\").\n- Log de ações com o mesmo padrão de auditoria do histórico de limpezas.\n\n### Tema 5: Modo ausente\n- Ativação manual na bandeja ou no painel, com duração (\"por 8 horas\") ou \"até eu voltar\". Como ele termina é a pergunta 1.\n- Processos: degraus 1 a 3 automáticos e degrau 4 proibido (R-01).\n- Disco (R-02): ao cruzar o limite do disco, o app apaga sozinho só candidatos da categoria **regenerável** do catálogo da `c-drive-space-guard`. Ficam de fora itens de projetos com processo do Play rodando (cwd), itens protegidos e itens incertos. Valem as mesmas revalidações antes de executar (F4) e o mesmo log.\n- Relatório da ausência ao voltar: linha do tempo de picos, ações, espaço liberado e pendências que esperam o dono.\n- Indicação clara de que o modo está ligado (ícone e texto), para o dono não esquecer o modo agressivo ativo.\n\n### Tema 6: IA conselheira (R-03)\n- Entrada: retrato com metadados das árvores (nome, comando com segredos removidos, cwd, RAM, CPU, idade, crescimento), métricas do sistema, modo atual e ações já tomadas no episódio.\n- Saída: JSON validado por schema com ações da lista fechada (frear, pausar por N minutos, retomar, encerrar órfão pelo PID, não fazer nada, sugerir mudança de configuração) e uma explicação em pt-BR.\n- Limite de autoridade: o app valida cada ação contra a tabela do Tema 3 e o modo atual. A IA não executa nada e não sobe de degrau. Uma resposta inválida ou fora da lista é descartada.\n- A IA também custa memória: cada `claude.exe` medido usa 0,3 a 0,7 GB. O app não deve chamá-la no pior momento (ver pergunta 7). Reaproveita o seletor e o fallback de provedor da `c-drive-space-guard` (Claude Code → Codex → só regras).\n\n### Tema 7: Encaixe no Clean Dev atual\n- Reaproveita a bandeja, as configurações, o revisor por IA, o executor de limpeza e o log da `c-drive-space-guard`. Depende de ela terminar.\n- Novo módulo no núcleo para ler processos e memória e para aplicar prioridade, EcoQoS, suspensão e encerramento (APIs Win32), sem elevação no dia a dia (mesma regra F11).\n- Novas telas: \"Saúde\" (memória, CPU e árvores), a área do modo ausente e o relatório da ausência. A identidade visual vem do `identity.md` da `c-drive-space-guard` (ver Identified gaps).",
+      "original_hash": "eb6887d03099c0bec54d69e2c18f3919429a701849a77d0f2f2caeff8a6ad55d",
+      "current_text": "### Tema 1: Medição e estados\n- Métricas do sistema: carga de memória física (%), commit / limite de commit (%) e CPU total (%). O app distingue \"RAM cheia\" (travamento por paginação) de \"commit no limite\" (falhas de alocação e builds quebrando). Os dois disparam o crítico.\n- Métricas por processo e por árvore: working set, memória privada, CPU (%), idade e crescimento (MB/min).\n- Estados normal, atenção, crítico e emergência, com limiares configuráveis. Padrões da rodada 1: memória em atenção a partir de 80%; crítica com carga física ≥ 90% ou commit ≥ 90% do limite; emergência com ≥ 95% sustentado, ou com a escada esgotada e a memória ainda subindo acima de 90%. CPU saturada com ≥ 90% por 60 s contínuos; CPU em emergência com 100% por vários minutos mesmo depois do freio. Histerese de 5 pontos e leitura a cada 2 s.\n- Superaquecimento da CPU entra como sinal se der para ler a temperatura sem driver nem elevação (pergunta 16).\n- Gravador de voo (rodada 1): os últimos ~10 minutos de amostras (sistema e as 5 árvores mais pesadas) ficam em disco. Depois de um travamento ou reinício, a aba Saúde mostra o que subiu antes.\n- Intervalo de leitura curto (segundos) e custo baixo. O monitor roda no núcleo Rust com prioridade normal ou acima e sem depender da WebView aberta.\n\n### Tema 2: Atribuição aos processos do Play\n- Raiz: `aioson-play.exe`. A árvore de descendentes é montada a partir dos PIDs pais, com o horário de criação do filho conferido contra o do pai (proteção contra PID reutilizado).\n- Árvores de trabalho nomeadas pelo projeto (cwd) e pelo comando, que é o que o dono reconhece (\"cargo build em aioson-play\", \"playwright test em clean-dev\").\n- Órfãos do Play: processos de ferramentas de dev (`node`, `cargo`, `rustc`, `playwright`, `chrome-headless-shell`, `esbuild`, etc.) cujo pai morreu e cujo comando ou cwd aponta para `C:\\dev`. O código do Play admite que órfãos acontecem.\n- Fora da árvore (`vmmemWSL`/Docker, Chrome, VS Code, antivírus): **só informação**, com nome e memória (padrão da rodada 1). Quando o culpado não é o Play, o app diz isso em vez de agir no lugar errado.\n- Lista \"nunca tocar\" padrão (rodada 1): o próprio Play (`aioson-play.exe` e as WebViews dele), o Clean Dev, servidores de banco (`postgres`, `mysqld`, `redis`) e as CLIs de agente (`claude`, `codex`) nunca são pausados nem encerrados, nem na emergência. Quando órfãos, só aparecem no relatório. O freio de prioridade continua permitido. O dono pode acrescentar itens nas configurações.\n\n### Tema 3: Escada de alívio e autoridade por modo\n\n| Degrau | Ação | Reversível | Modo presente (R-04) | Modo ausente (R-01) |\n|---|---|---|---|---|\n| 1 | Prioridade abaixo do normal + Efficiency mode (EcoQoS) na árvore culpada | Sim, sozinho quando a pressão some ou pelo \"desfazer\" | Automático + aviso | Automático |\n| 2 | Com dois ou mais trabalhos pesados ao mesmo tempo, pausar (suspender) o mais novo para o outro terminar; retoma quando a memória cai abaixo do nível de atenção ou no teto (padrão 5 min) | Sim | Pede confirmação | Automático, se o spike da pergunta 4 confirmar que o agente aguenta a espera |\n| 3 | Encerrar órfãos, dev servers esquecidos e processos duplicados | Não | Pede confirmação | Automático |\n| 4 | **Emergência:** encerrar a árvore culpada (o build ou teste que está travando a máquina, escolhido pela regra ou pela IA) e avisar a sessão que o iniciou | Não | Aviso \"Encerrando X em 15 s\" com \"Cancelar\"; sem resposta, encerra. Fora da emergência, só com confirmação no painel | Automático, só na emergência |\n\n- Prioridade baixa e Efficiency mode também valem para CPU saturada. Eles mantêm o Windows e o Play responsivos, e o build continua usando a CPU ociosa.\n- **Freio preventivo (rodada 1, ligado por padrão).** Compiladores e test runners sob o Play recebem prioridade abaixo do normal assim que surgem, antes de qualquer pressão. Os filhos criados depois herdam essa prioridade. O Efficiency mode continua só sob pressão. Dá para desligar nas configurações.\n- **Definições do degrau 3 (rodada 1).** Órfão: processo cujo pai já morreu (conferido pelo horário de criação), com executável numa lista de ferramentas de dev e cwd ou comando sob `C:\\dev`, ocioso há mais de N minutos. Esquecido: dev server (vite, next, node com porta aberta) cuja árvore não tem mais terminal vivo do Play, há mais de N minutos. Duplicado: mesmo executável, mesmo comando e mesmo cwd rodando mais de uma vez; o alvo é a cópia mais antiga e ociosa. Builds do Cargo no mesmo target não contam, porque o Cargo já os serializa. Toda morte automática vai para o log com o motivo.\n- **Emergência (rodada 1, nota do dono no F3).** Entra com memória ≥ 95% sustentada, ou com a escada esgotada e a memória ainda subindo acima de 90%. A árvore culpada é a que mais usa ou mais cresce em memória, fora da lista \"nunca tocar\". As CLIs de agente não são encerradas: o alvo é o trabalho sob elas (cargo, node, test runners). Para CPU em emergência, o app aplica primeiro um teto de CPU por job object (Opção B como complemento) e só encerra um processo descontrolado (por exemplo, 100% de um núcleo por muito tempo sem progresso) indicado pela regra ou pela IA.\n- **Avisar a sessão de origem.** Quando encerra ou pausa trabalho de um agente, o app avisa a sessão do harness que o iniciou: o que foi encerrado, por quê e o que fazer (por exemplo, repetir com menos paralelismo ou esperar). O mecanismo é a pergunta 15.\n- `EmptyWorkingSet` (trim) não entra como alívio de memória: só empurra páginas para fora da RAM e o processo as puxa de volta. Pode entrar apenas como ação de diagnóstico, se o @product quiser.\n- Toda ação tem motivo registrado (métrica, limiar e árvore) e resultado (memória e CPU antes e depois).\n- **Estado das ações sobrevive a quedas.** O app grava em disco cada processo que pausou ou freou. Ao iniciar, depois de uma queda, de um reinício ou de uma atualização do Windows, retoma tudo o que ainda estiver pausado e devolve as prioridades. Ao sair normalmente, desfaz os freios. Sem isso, um processo pausado ficaria suspenso para sempre se o Clean Dev parasse no meio da pausa.\n\n### Tema 4: Notificação em tempo real e desfazer\n- Bandeja com estados de pressão, combinados com o estado do disco que já existe na `c-drive-space-guard`.\n- Notificação do Windows por episódio: o que cruzou o limite, qual árvore pesa mais e a ação tomada, com os botões \"Desfazer\" e \"Ver detalhes\".\n- Aba nova \"Saúde\" na navegação (rodada 1), com gráfico curto de memória e CPU, lista de árvores de trabalho, ações manuais (frear, pausar, retomar, encerrar com confirmação, marcar \"nunca tocar\"), modo ausente e relatório da ausência. O Painel do C: ganha uma faixa compacta de pressão (estado de memória e CPU) que leva à aba.\n- Na emergência com o dono presente, a notificação tem contagem de 15 s e o botão \"Cancelar\".\n- A notificação no celular durante a ausência fica para uma versão seguinte (rodada 1). No MVP, o relatório da ausência cobre a volta.\n- Log de ações com o mesmo padrão de auditoria do histórico de limpezas.\n\n### Tema 5: Modo ausente\n- Ativação manual na bandeja ou na aba Saúde, com duração (\"por 8 horas\") ou \"até eu voltar\". Fim (rodada 1): ao fim da duração ou manualmente. Quando o app detecta teclado ou mouse, abre o relatório da ausência e pergunta se desliga. Se o Windows reiniciar, o modo continua até o fim da duração.\n- Processos: degraus 1 a 3 automáticos; degrau 4 automático só na emergência (R-01 revisado).\n- Disco: no modo ausente vale a mesma limpeza automática do regenerável do Tema 8, que roda nos dois modos.\n- Relatório da ausência ao voltar: linha do tempo de picos, ações, espaço liberado e pendências que esperam o dono.\n- Indicação clara de que o modo está ligado (ícone e texto), para o dono não esquecer o modo agressivo ativo.\n\n### Tema 6: IA conselheira (R-03)\n- Entrada: retrato com metadados das árvores (nome, comando com segredos removidos, cwd, RAM, CPU, idade, crescimento), métricas do sistema, modo atual e ações já tomadas no episódio.\n- Saída: JSON validado por schema com ações da lista fechada (frear, pausar um trabalho para outro terminar, retomar, encerrar órfão pelo PID, encerrar a árvore culpada na emergência, não fazer nada, sugerir mudança de configuração) e uma explicação em pt-BR, que também vai no aviso à sessão de origem.\n- Limite de autoridade: o app valida cada ação contra a tabela do Tema 3, o modo atual e a lista \"nunca tocar\", e executa sem pedir permissão o que passar. A IA não executa nada sozinha e só indica o degrau 4 quando a regra já declarou a emergência. Uma resposta inválida ou fora da lista é descartada.\n- A IA também custa memória: cada `claude.exe` medido usa 0,3 a 0,7 GB. Momento (rodada 1): uma chamada por episódio, nos dois modos, quando o crítico persiste depois do freio e a memória está abaixo de ~95%. Acima disso, só as regras decidem. Reaproveita o seletor e o fallback de provedor da `c-drive-space-guard` (Claude Code → Codex → só regras).\n\n### Tema 7: Encaixe no Clean Dev atual\n- Reaproveita a bandeja, as configurações, o revisor por IA, o executor de limpeza e o log da `c-drive-space-guard`. Depende de ela terminar.\n- Novo módulo no núcleo para ler processos e memória e para aplicar prioridade, EcoQoS, suspensão e encerramento (APIs Win32), sem elevação no dia a dia (mesma regra F11).\n- Novas telas: aba \"Saúde\" (memória, CPU, árvores, modo ausente e relatório da ausência) e a faixa de pressão no Painel. A identidade visual é a do app, reusada com escopo de projeto (rodada 1): `src/lib/styles/tokens.css` e o `identity.md` da `c-drive-space-guard`. O protótipo e o manifesto são próprios deste briefing.\n\n### Tema 8: Limpeza automática do regenerável (R-02 ampliado)\n- Opção das configurações, ligada por padrão, válida nos modos presente e ausente.\n- Ao cruzar o aviso de disco (~15 GB livres), o app apaga sozinho só candidatos da categoria **regenerável** do catálogo da `c-drive-space-guard`. Ficam de fora itens de projetos com processo do Play rodando (cwd), itens protegidos e itens incertos, que continuam na fila de revisão com confirmação.\n- Valem as mesmas revalidações antes de executar (F4 da `c-drive-space-guard`), o mesmo log e uma notificação com o espaço liberado.\n- A limpeza espera a pressão de memória e CPU voltar ao normal antes de começar, a menos que o disco esteja no crítico (5 GB). Nesse caso, roda com I/O em baixa prioridade.\n- Quando a ferramenta tem comando oficial de limpeza (por exemplo, `pnpm store prune`), ele é preferido, como no catálogo.",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "risks",
+      "title": "Risks",
+      "source_path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+      "original_text": "1. **Pausar ou encerrar quebra a implementação** (valor/viabilidade). Um comando pausado parece travado para o harness. O Bash do Claude Code tem timeout por comando, então pausar um `cargo build` por minutos pode fazer o agente cancelar ou falhar o passo. Encerrar um \"órfão\" que não era órfão mata trabalho vivo. Mitigação: pausa curta com retomada automática, degrau 4 proibido no modo ausente, detecção de órfão conservadora e \"nunca tocar\" configurável. Testar o efeito real (pergunta 4).\n2. **Atribuição errada por PID reutilizado** (segurança). No Windows o PID do pai pode ser reaproveitado por outro processo. Mitigação: conferir o horário de criação do filho contra o do pai e exigir o padrão de comando ou cwd de dev para chamar algo de órfão.\n3. **Memória tem pouco alívio sem perda** (viabilidade). Pesquisado: o trim não libera commit. Para memória sobram pausar e encerrar. Se o culpado estiver fora do Play (`vmmemWSL` com 6,1 GB, Chrome), o app não resolve. Mitigação: dizer com clareza quem está pesando, e não prometer o que não pode cumprir.\n4. **O próprio guardião travar com a máquina** (viabilidade). Perto de 100% de memória, a WebView e a chamada de IA disputam RAM. Mitigação: reflexos inteiramente no núcleo Rust, sem alocar muito, com prioridade acima dos processos freados. A IA só entra fora do pior momento.\n5. **Apagar sozinho no modo ausente** (segurança). Abre exceção à regra \"nunca apagar sozinho\". Apagar o `target` de um projeto que um agente vai compilar força uma recompilação inteira, que é cara em CPU e memória e aumenta a própria pressão que o app tenta aliviar. Mitigação: só regenerável (R-02), nunca em projeto com processo do Play rodando e revalidação antes de executar.\n6. **Efficiency mode deixa os builds mais lentos** (usabilidade). O EcoQoS reduz frequência por design, e a implementação demora mais. Mitigação: aplicar só sob pressão e reverter sozinho quando ela some, deixando visível o que está freado.\n7. **Fadiga de alertas** (usabilidade). CPU a 100% durante build é normal. Notificar a cada build faz o dono ignorar os avisos. Mitigação: janela contínua, histerese e uma notificação por episódio.\n8. **Antivírus reagir à manipulação de processos** (viabilidade). O Kaspersky (`avp.exe`) está ativo. Suspender e encerrar processos de terceiros pode ser visto como comportamento suspeito. Testar (pergunta 8).\n9. **Segredos em linhas de comando** (privacidade). Argumentos podem levar tokens e URLs de banco com senha. Mitigação: remover segredos antes de mostrar ou de enviar à IA, e enviar só metadados.\n10. **Notificação local não alcança quem saiu** (valor). No modo ausente, uma notificação do Windows ninguém vê. O \"tomar providência\" só acontece na volta. Ver pergunta 9 (notificação remota).\n11. **Dependência da feature atual** (viabilidade). O modo ausente do disco precisa do catálogo, do executor e da revalidação da `c-drive-space-guard`. Se ela mudar na reta final, este escopo acompanha.\n12. **Processo preso em pausa ou freio** (segurança). Se o Clean Dev cair, for fechado ou o Windows reiniciar durante uma pausa, o processo suspenso não volta sozinho e a implementação fica parada. Mitigação: registro em disco das ações ativas, retomada e restauração ao iniciar e ao sair, e pausa com duração máxima (Tema 3).",
+      "original_hash": "e920d72d2f96d63eac0d06026de6fd28028a286c6469c71139b415dbbb19d31e",
+      "current_text": "1. **Pausar ou encerrar quebra a implementação** (valor/viabilidade). Um comando pausado parece travado para o harness. O Bash do Claude Code tem timeout por comando, então pausar um `cargo build` por minutos pode fazer o agente cancelar ou falhar o passo. Encerrar um \"órfão\" que não era órfão mata trabalho vivo. Mitigação: pausa só para serializar trabalhos concorrentes, com teto e retomada automática; encerramento de trabalho ativo só na emergência, com aviso à sessão de origem; definições conservadoras de órfão (Tema 3) e \"nunca tocar\" com padrões. Testar o efeito real no spike (pergunta 4).\n2. **Atribuição errada por PID reutilizado** (segurança). No Windows o PID do pai pode ser reaproveitado por outro processo. Mitigação: conferir o horário de criação do filho contra o do pai e exigir o padrão de comando ou cwd de dev para chamar algo de órfão.\n3. **Memória tem pouco alívio sem perda** (viabilidade). Pesquisado: o trim não libera commit. Para memória sobram pausar e encerrar. Se o culpado estiver fora do Play (`vmmemWSL` com 6,1 GB, Chrome), o app não resolve. Mitigação: dizer com clareza quem está pesando, e não prometer o que não pode cumprir.\n4. **O próprio guardião travar com a máquina** (viabilidade). Perto de 100% de memória, a WebView e a chamada de IA disputam RAM. Mitigação: reflexos inteiramente no núcleo Rust, sem alocar muito, com prioridade acima dos processos freados. A IA só entra fora do pior momento.\n5. **Apagar sozinho no modo ausente** (segurança). Abre exceção à regra \"nunca apagar sozinho\". Apagar o `target` de um projeto que um agente vai compilar força uma recompilação inteira, que é cara em CPU e memória e aumenta a própria pressão que o app tenta aliviar. Mitigação: só regenerável (R-02), nunca em projeto com processo do Play rodando e revalidação antes de executar.\n6. **Efficiency mode deixa os builds mais lentos** (usabilidade). O EcoQoS reduz frequência por design, e a implementação demora mais. Mitigação: o freio preventivo usa só prioridade abaixo do normal, sem EcoQoS; o Efficiency mode entra só sob pressão e é revertido sozinho quando ela some. Os dois ficam visíveis e o preventivo pode ser desligado.\n7. **Fadiga de alertas** (usabilidade). CPU a 100% durante build é normal. Notificar a cada build faz o dono ignorar os avisos. Mitigação: janela contínua, histerese e uma notificação por episódio.\n8. **Antivírus reagir à manipulação de processos** (viabilidade). O Kaspersky (`avp.exe`) está ativo. Suspender e encerrar processos de terceiros pode ser visto como comportamento suspeito. Testar no spike anterior ao @planner (pergunta 8).\n9. **Segredos em linhas de comando** (privacidade). Argumentos podem levar tokens e URLs de banco com senha. Mitigação: remover segredos antes de mostrar ou de enviar à IA, e enviar só metadados.\n10. **Notificação local não alcança quem saiu** (valor). No modo ausente, uma notificação do Windows ninguém vê. O \"tomar providência\" só acontece na volta. Aceito no MVP (rodada 1): o relatório da ausência cobre a volta e a notificação no celular fica para uma versão seguinte.\n11. **Dependência da feature atual** (viabilidade). O modo ausente do disco precisa do catálogo, do executor e da revalidação da `c-drive-space-guard`. Se ela mudar na reta final, este escopo acompanha.\n12. **Processo preso em pausa ou freio** (segurança). Se o Clean Dev cair, for fechado ou o Windows reiniciar durante uma pausa, o processo suspenso não volta sozinho e a implementação fica parada. Mitigação: registro em disco das ações ativas, retomada e restauração ao iniciar e ao sair, e pausa com duração máxima (Tema 3).\n13. **A emergência encerra trabalho de um agente** (valor). Com o R-01 revisado, um build ou teste ativo pode ser encerrado. O passo do agente falha e ele precisa repetir, às vezes sem entender por quê. Mitigação: só na emergência declarada pela regra, alvo fora da lista \"nunca tocar\", aviso à sessão de origem com o motivo e a sugestão, e 15 s para cancelar com o dono presente. É o custo aceito pelo dono para o PC não travar.\n14. **Limpeza automática com o dono presente** (segurança). Com o R-02 ampliado, o regenerável sai sem confirmação mesmo com o dono no PC, contrariando a regra da `c-drive-space-guard` para essa categoria. Apagar um cache que uma ferramenta está usando pode quebrar um comando em andamento, e não há desfazer para o que foi apagado. Mitigação: só regenerável, nunca em projeto com processo do Play rodando, revalidação antes de executar, comandos oficiais das ferramentas, log e notificação.",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "identified-gaps",
+      "title": "Identified gaps",
+      "source_path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+      "original_text": "- **Sem linha de base de travamentos.** Ninguém mediu quantas vezes por semana a máquina trava nem quais processos estavam no pico. Estado desejado: zero travamentos por memória e zero implementações autônomas interrompidas por travamento ou disco. Hoje não há como medir o delta. O gravador de voo (scout) fecharia essa lacuna.\n- **Tempo de reação não definido.** É preciso um alvo (por exemplo, a primeira ação em até N segundos depois de cruzar 90%) e validar se a leitura periódica pega o pico a tempo. Picos de memória de um linker podem durar segundos.\n- **Identidade das árvores.** O Play não expõe qual terminal ou agente é dono de cada processo. Só restam o comando e o cwd. Uma integração com o Play daria nomes melhores, mas o projeto é standalone (ver pergunta 10).\n- **Fim do modo ausente indefinido** (pergunta 1).\n- **Autoridade visual de telas novas.** As telas \"Saúde\", modo ausente e relatório da ausência não têm protótipo. Rota: herdar o `identity.md` da `c-drive-space-guard` (identidade do app, tema tinta) e estender o protótipo existente no @refiner antes do @product.\n- **Lista \"nunca tocar\" sem padrão inicial.** Não está definido o que vem protegido por padrão: o próprio Play e suas WebViews, o Clean Dev e talvez os bancos (`postgres`, `mysqld`) que o Play gerencia, já que encerrá-los pode corromper dados.",
+      "original_hash": "14e54bb38182f4f2bcf4a56c2516c30494edd13ece104c6cd8bb7a157da85208",
+      "current_text": "- **Sem linha de base de travamentos.** Ninguém mediu quantas vezes por semana a máquina trava nem quais processos estavam no pico. Estado desejado: zero travamentos por memória e zero implementações autônomas interrompidas por travamento ou disco. Hoje não há como medir o delta. O gravador de voo, aprovado para o MVP na rodada 1, fecha essa lacuna a partir da instalação.\n- **Tempo de reação não definido.** É preciso um alvo (por exemplo, a primeira ação em até N segundos depois de cruzar 90%) e validar se a leitura periódica pega o pico a tempo. Picos de memória de um linker podem durar segundos.\n- **Identidade das árvores.** O Play não expõe qual terminal ou agente é dono de cada processo. Só restam o comando e o cwd. Uma integração com o Play daria nomes melhores, mas o projeto é standalone (ver pergunta 10). Para avisar a sessão de origem (R-01 revisado), o app precisa achar essa sessão a partir da árvore (pergunta 15).\n- **Autoridade visual de telas novas.** As telas novas ainda não têm protótipo. Rota decidida na rodada 1: reusar a identidade do app com escopo de projeto (`src/lib/styles/tokens.css` e o `identity.md` da `c-drive-space-guard`, tema tinta) num protótipo próprio deste briefing, construído pelo @refiner antes da aprovação.\n- **Lista \"nunca tocar\".** Padrões decididos na rodada 1 (Tema 2). Falta a tela de edição nas configurações, que o @product especifica.\n- **Spike antes do @planner (rodada 1).** Três comportamentos não foram testados nesta máquina: a espera do agente com um comando suspenso, a reação do Kaspersky e a persistência do EcoQoS aplicado de fora. O resultado vai para `researchs/` e decide os critérios dos degraus 1 e 2.",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "sources",
+      "title": "Sources",
+      "source_path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+      "original_text": "Não houve leitura de arquivos em `plans/`. As evidências vêm da conversa, da medição somente leitura da máquina e de uma pesquisa curta na documentação da Microsoft.\n\n- Conversa com o dono, 2026-12-04: mensagem de abertura do `@briefing` e as 4 decisões R-01 a R-04 (perguntas estruturadas).\n- Medições locais (somente leitura): `Win32_OperatingSystem`, `Win32_ComputerSystem`, `Win32_Processor`, `Win32_PageFileUsage`, `Get-Process` e a árvore de `Win32_Process` a partir de `aioson-play.exe`. Também `%USERPROFILE%\\.wslconfig` e `.cargo/config.toml`.\n- Código do Play (somente leitura): `C:\\dev\\aioson-play\\src-tauri\\src\\process_util.rs` e `harness.rs` (encerramento com `taskkill /T`, sem job objects).\n- Código atual do Clean Dev: `src-tauri/src/monitor/`, `src-tauri/Cargo.toml`.\n- Feature irmã (somente leitura): `.aioson/briefings/c-drive-space-guard/briefings.md` (D-01, F4, F11, PROM-010) e `.aioson/context/prd-c-drive-space-guard.md` (`## Out of scope`).\n- Pesquisa persistida: `researchs/windows-process-pressure-relief-2026/summary.md`. Páginas consultadas:\n  - https://learn.microsoft.com/en-us/windows/win32/procthread/scheduling-priorities\n  - https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-setprocessinformation\n  - https://learn.microsoft.com/en-us/windows/win32/procthread/nested-jobs\n  - https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_cpu_rate_control_information\n  - https://learn.microsoft.com/en-us/windows/win32/api/psapi/nf-psapi-emptyworkingset\n- Artefatos derivados: `solution-options.md` e `expansion-scout.md` (nesta pasta).\n\n### Source Inventory\n\nBriefing conversacional: não há arquivos em `plans/` para inventariar. As fontes não-arquivo estão listadas acima e são citadas diretamente no mapa de promessas: a conversa do `@briefing` (2026-12-04) e as respostas R-01 a R-04. A medição da máquina está transcrita em `## Context`.\n\n| Source | Path | Type | Role | Fingerprint | Usage | Purpose |\n|---|---|---|---|---|---|---|\n\n### Source Promise Map\n\n| PROM | Source | Locator | Approved intent | State |\n|---|---|---|---|---|\n| PROM-001 | conversa @briefing 2026-12-04 | \"o app também monitorar isso, memoria sendo usada acima de 90%\" | Monitorar a memória continuamente, com limite crítico padrão de 90% | required |\n| PROM-002 | conversa @briefing 2026-12-04 | \"para ele analisar e aliviar o uso da memoria dos processos que o play levantou\" | Identificar os processos criados pelo Play e aliviar a memória deles | required |\n| PROM-003 | conversa @briefing 2026-12-04 | \"a mesma coisa com o processamento\" | Monitorar a CPU e aliviar o processamento dos processos do Play | required |\n| PROM-004 | conversa @briefing 2026-12-04 | \"tanto compitação, testes, e uso essessivos de cores do processador\" | Reconhecer compilação, testes e uso excessivo de núcleos como fontes de pressão | required |\n| PROM-005 | conversa @briefing 2026-12-04 | \"monitorando e notificando em tempo real para a gente tomar providencia\" | Notificar em tempo real para o dono agir | required |\n| PROM-006 | conversa @briefing 2026-12-04 | \"deixar uma opção de ele auto atuar\" | Modo opcional em que o app age sozinho enquanto o dono está ausente | required |\n| PROM-007 | conversa @briefing 2026-12-04 | \"liberar espaço apagando esses arquivos que não danifica o computador\" | No modo ausente, apagar sem confirmação o que não causa dano. Por R-02, só a categoria regenerável | required |\n| PROM-008 | conversa @briefing 2026-12-04 | \"agir sozinho em tomar providencias com relação a diminuir o uso da memoria e processamento e deixar o PC saldável\" | No modo ausente, reduzir memória e CPU sozinho. Por R-01, até encerrar órfãos e esquecidos | required |\n| PROM-009 | conversa @briefing 2026-12-04 | \"pode usar tanto o Claude code ou codex como harness para dar esta inteligencia\" | Usar Claude Code ou Codex como inteligência. Por R-03, como conselheira com ações fechadas | required |\n| PROM-010 | conversa @briefing 2026-12-04 | \"evita de travar o computador ou ficar sem espaço e parar as implementações\" | Resultado esperado: as implementações não param por travamento nem por falta de espaço | required |\n| PROM-011 | conversa @briefing 2026-12-04 (resposta R-01) | \"Nunca mata o build ou teste ativo de um agente\" | Encerrar trabalho ativo de agente nunca é automático | required |\n| PROM-012 | conversa @briefing 2026-12-04 (resposta R-04) | \"Freia na hora e avisa você, com a opção de desfazer\" | No modo presente, ações sem perda são automáticas, com aviso e desfazer | required |",
+      "original_hash": "d06ad5b39d527398ea96a7595ca6bf9a5141db7815dd190c69e2030d104fb24a",
+      "current_text": "Não houve leitura de arquivos em `plans/`. As evidências vêm da conversa, da medição somente leitura da máquina e de uma pesquisa curta na documentação da Microsoft.\n\n- Conversa com o dono, 2026-12-04: mensagem de abertura do `@briefing` e as 4 decisões R-01 a R-04 (perguntas estruturadas).\n- Rodada 1 de refinamento, 2026-12-04: decisões e notas do dono em `refinement-feedback.json` (F1 a F14) e duas respostas de esclarecimento na conversa do `@refiner` (emergência nos dois modos; limpeza do regenerável nos dois modos).\n- Medições locais (somente leitura): `Win32_OperatingSystem`, `Win32_ComputerSystem`, `Win32_Processor`, `Win32_PageFileUsage`, `Get-Process` e a árvore de `Win32_Process` a partir de `aioson-play.exe`. Também `%USERPROFILE%\\.wslconfig` e `.cargo/config.toml`.\n- Código do Play (somente leitura): `C:\\dev\\aioson-play\\src-tauri\\src\\process_util.rs` e `harness.rs` (encerramento com `taskkill /T`, sem job objects).\n- Código atual do Clean Dev: `src-tauri/src/monitor/`, `src-tauri/Cargo.toml`.\n- Feature irmã (somente leitura): `.aioson/briefings/c-drive-space-guard/briefings.md` (D-01, F4, F11, PROM-010) e `.aioson/context/prd-c-drive-space-guard.md` (`## Out of scope`).\n- Pesquisa persistida: `researchs/windows-process-pressure-relief-2026/summary.md`. Páginas consultadas:\n  - https://learn.microsoft.com/en-us/windows/win32/procthread/scheduling-priorities\n  - https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-setprocessinformation\n  - https://learn.microsoft.com/en-us/windows/win32/procthread/nested-jobs\n  - https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_cpu_rate_control_information\n  - https://learn.microsoft.com/en-us/windows/win32/api/psapi/nf-psapi-emptyworkingset\n- Artefatos derivados: `solution-options.md` e `expansion-scout.md` (nesta pasta).\n\n### Source Inventory\n\nBriefing conversacional: não há arquivos em `plans/` para inventariar. As fontes não-arquivo estão listadas acima e são citadas diretamente no mapa de promessas: a conversa do `@briefing` (2026-12-04) e as respostas R-01 a R-04. A medição da máquina está transcrita em `## Context`.\n\n| Source | Path | Type | Role | Fingerprint | Usage | Purpose |\n|---|---|---|---|---|---|---|\n\n### Source Promise Map\n\n| PROM | Source | Locator | Approved intent | State |\n|---|---|---|---|---|\n| PROM-001 | conversa @briefing 2026-12-04 | \"o app também monitorar isso, memoria sendo usada acima de 90%\" | Monitorar a memória continuamente, com limite crítico padrão de 90% | required |\n| PROM-002 | conversa @briefing 2026-12-04 | \"para ele analisar e aliviar o uso da memoria dos processos que o play levantou\" | Identificar os processos criados pelo Play e aliviar a memória deles | required |\n| PROM-003 | conversa @briefing 2026-12-04 | \"a mesma coisa com o processamento\" | Monitorar a CPU e aliviar o processamento dos processos do Play | required |\n| PROM-004 | conversa @briefing 2026-12-04 | \"tanto compitação, testes, e uso essessivos de cores do processador\" | Reconhecer compilação, testes e uso excessivo de núcleos como fontes de pressão | required |\n| PROM-005 | conversa @briefing 2026-12-04 | \"monitorando e notificando em tempo real para a gente tomar providencia\" | Notificar em tempo real para o dono agir | required |\n| PROM-006 | conversa @briefing 2026-12-04 | \"deixar uma opção de ele auto atuar\" | Modo opcional em que o app age sozinho enquanto o dono está ausente | required |\n| PROM-007 | conversa @briefing 2026-12-04 | \"liberar espaço apagando esses arquivos que não danifica o computador\" | Apagar sem confirmação o que não causa dano, só a categoria regenerável. Por R-02 ampliado na rodada 1, nos dois modos | required |\n| PROM-008 | conversa @briefing 2026-12-04 | \"agir sozinho em tomar providencias com relação a diminuir o uso da memoria e processamento e deixar o PC saldável\" | No modo ausente, reduzir memória e CPU sozinho. Por R-01 revisado na rodada 1, até encerrar o processo culpado na emergência | required |\n| PROM-009 | conversa @briefing 2026-12-04 | \"pode usar tanto o Claude code ou codex como harness para dar esta inteligencia\" | Usar Claude Code ou Codex como inteligência. Por R-03, como conselheira com ações fechadas | required |\n| PROM-010 | conversa @briefing 2026-12-04 | \"evita de travar o computador ou ficar sem espaço e parar as implementações\" | Resultado esperado: as implementações não param por travamento nem por falta de espaço | required |\n| PROM-011 | conversa @briefing 2026-12-04 (resposta R-01) | \"Nunca mata o build ou teste ativo de um agente\" | Fora da emergência, encerrar trabalho ativo de agente nunca é automático. Revisado na rodada 1 (PROM-013): na emergência, o app encerra e avisa a sessão de origem | required |\n| PROM-012 | conversa @briefing 2026-12-04 (resposta R-04) | \"Freia na hora e avisa você, com a opção de desfazer\" | No modo presente, ações sem perda são automáticas, com aviso e desfazer | required |\n| PROM-013 | conversa @refiner 2026-12-04 (nota no F3) | \"tem que encerrar os processos que estão trabando o computador ... e avisar a sessão que iniciou\" | Na emergência, encerrar os processos que estão travando o computador e avisar a sessão do harness que os iniciou | required |\n| PROM-014 | conversa @refiner 2026-12-04 (nota no F7) | \"No caso de memoria entrar em 95% já crítico o windows já começa tomar providencias extremas ... seria interessante em 90% já\" | Agir desde 90% de memória, porque a 95% o Windows já está em estado extremo | required |\n| PROM-015 | conversa @refiner 2026-12-04 (nota no F7) | \"o processador em 100% por muito tempo\" | CPU a 100% por muito tempo dispara ação | required |\n| PROM-016 | conversa @refiner 2026-12-04 (nota no F7) | \"quem sabe super aquecimento\" | Considerar o superaquecimento da CPU como sinal, se for medível sem driver (pergunta 16) | deferred |\n| PROM-017 | conversa @refiner 2026-12-04 (nota no F7) | \"caches que sempre são gerados automaticos que nunca são deletados que podem ser deletados sem pedir permissão\" | Apagar sem pedir permissão caches e arquivos inúteis gerados automaticamente; pela resposta de esclarecimento, nos dois modos | required |\n| PROM-018 | conversa @refiner 2026-12-04 (resposta de esclarecimento) | \"Nos dois modos; presente com 15 s\" | A emergência vale nos dois modos; com o dono presente, aviso com 15 s para cancelar | required |",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "open-questions",
+      "title": "Open questions",
+      "source_path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+      "original_text": "1. [decision-required] **Como o modo ausente termina?** Opções: só manualmente; ao fim da duração escolhida; ou ao detectar teclado/mouse (com o relatório da ausência aberto). Padrão sugerido: duração escolhida ou \"até eu voltar\", e atividade do usuário só mostra o relatório e pergunta se desliga. Também é preciso decidir se o modo ausente continua ligado depois que o Windows reinicia sozinho (atualização noturna) e o app volta pelo autostart. Padrão sugerido: continua até o fim da duração escolhida.\n2. [testable] **O que é CPU \"excessiva\"?** Proposta: ≥ 90% total por ≥ 60 s contínuos, com histerese. Validar com um `cargo build` real do `aioson-play` para não disparar em todo build.\n3. [research-able] **Qual métrica de memória dispara o crítico?** Carga física (90% pedido pelo dono) e/ou commit perto do limite (50,9 GB aqui). Os dois têm efeitos diferentes: travamento contra falha de alocação.\n4. [testable] **A pausa ajuda ou atrapalha?** Medir o efeito de suspender por 30 a 120 s um `cargo build` ou `playwright test` rodando sob um agente do Claude Code/Codex. O agente aborta? O timeout do comando estoura? Se atrapalhar, o degrau 2 sai do modo ausente.\n5. [research-able] **Como detectar órfão com segurança?** Pai morto, horário de criação, comando ou cwd sob `C:\\dev` e ausência de janela. Além disso: quais dev servers contam como \"esquecidos\" (porta aberta sem árvore viva do Play?).\n6. [decision-required] **Processos fora do Play** (`vmmemWSL`/Docker, Chrome, VS Code): só informar (padrão sugerido, coerente com R-01) ou também oferecer ações manuais?\n7. [decision-required] **Quando a IA pode ser chamada sob pressão?** Cada `claude.exe` usa 0,3 a 0,7 GB. Padrão sugerido: só depois dos reflexos e com memória abaixo de ~95%, uma chamada por episódio.\n8. [testable] **O Kaspersky bloqueia ou alerta** ao suspender, mudar prioridade ou encerrar processos de terceiros a partir do Clean Dev?\n9. [decision-required] **Notificação remota no modo ausente?** \"Notificar em tempo real para tomar providência\" não alcança quem saiu de casa. Canal para o celular (ntfy, Telegram, e-mail) entra agora, fica para V2 ou não entra?\n10. [out-of-scope] **Integração com o Play** para nomear as árvores por agente e feature, ou para pedir ao Play que pause a fila de agentes. O projeto é standalone. Pode ser uma conversa futura do lado do Play.\n11. [testable] **Gatilho do disco no modo ausente.** Limpar o regenerável ao cruzar o aviso (~15 GB) ou só no crítico (5 GB)? Com a máquina sozinha, agir no aviso dá mais margem.\n12. [decision-required] **Prevenção:** só guiar (padrão sugerido, coerente com o \"fora de escopo\" da `c-drive-space-guard`) ou aplicar sozinho limites globais (`CARGO_BUILD_JOBS`, workers do Playwright)?\n13. [decision-required] **Lista \"nunca tocar\" padrão.** Os bancos gerenciados pelo Play (`postgres`, `mysqld`) devem vir protegidos contra pausa e encerramento?\n14. [decision-required] **Freio preventivo:** os compiladores e test runners do Play nascem sempre em prioridade abaixo do normal (antes de chegar a 90%) ou o freio só entra sob pressão (R-04)?\n\n### Resolvidas nesta sessão (2026-12-04)\n\n- R-01 Autoridade no modo ausente: frear, pausar por pouco tempo e encerrar só órfãos, esquecidos e duplicados. Nunca o trabalho ativo.\n- R-02 Disco no modo ausente: só o regenerável é apagado sem confirmação. Exceção opt-in à PROM-010 da `c-drive-space-guard`, válida só no modo ausente.\n- R-03 IA: regras agem e a IA aconselha com lista fechada, validada pelo app.\n- R-04 Modo presente: prioridade baixa e Efficiency mode automáticos, com aviso e desfazer. Pausar e encerrar pedem confirmação.",
+      "original_hash": "31bf30873f862d13125affdfad6787b0b9800d9522c4f48caf3e658baaef8b50",
+      "current_text": "1. [decision-required] **Resolvida na rodada 1 (F1).** O modo ausente termina ao fim da duração escolhida ou manualmente. Atividade de teclado ou mouse abre o relatório e pergunta se desliga. O modo sobrevive a um reinício do Windows até o fim da duração.\n2. [testable] **O que é CPU \"excessiva\"?** Padrão da rodada 1: ≥ 90% por 60 s contínuos, com histerese de 5 pontos; emergência de CPU com 100% por vários minutos depois do freio. Validar com um `cargo build` real do `aioson-play` para não disparar em todo build.\n3. [research-able] **Resolvida na rodada 1 (F10).** O crítico dispara com carga física ≥ 90% ou commit ≥ 90% do limite; atenção a partir de 80%; emergência a partir de 95%.\n4. [testable] **A pausa para serializar trabalhos aguenta o tempo limite do agente?** No spike, suspender por 2 a 5 min um `cargo build` sob o Claude Code e sob o Codex. Se o agente abortar, a pausa automática sai do modo ausente (F2).\n5. [research-able] **Definições de órfão, esquecido e duplicado:** resolvidas na rodada 1 (F9, Tema 3). Resta calibrar o N de minutos de ociosidade.\n6. [decision-required] **Resolvida na rodada 1 (F10).** Processos fora do Play aparecem só como informação, com nome e memória.\n7. [decision-required] **Resolvida na rodada 1 (F7).** Uma chamada de IA por episódio, nos dois modos, depois do freio e com a memória abaixo de ~95%.\n8. [testable] **O Kaspersky bloqueia ou alerta** quando o Clean Dev muda a prioridade, aplica EcoQoS, suspende ou encerra processos de terceiros? Faz parte do spike (F11).\n9. [decision-required] **Resolvida na rodada 1 (F4).** A notificação no celular fica para uma versão seguinte; o MVP entrega o relatório da ausência.\n10. [out-of-scope] **Integração ampla com o Play** (pedir ao Play que pause a fila de agentes ou nomear árvores por feature) continua fora. O aviso à sessão de origem, pedido na rodada 1, fica na pergunta 15.\n11. [testable] **Resolvida na rodada 1 (F10, nota no F7).** A limpeza automática do regenerável começa no aviso (~15 GB), nos dois modos (Tema 8).\n12. [decision-required] **Prevenção global:** só guiar (padrão, coerente com o \"fora de escopo\" da `c-drive-space-guard`) ou aplicar sozinho limites globais (`CARGO_BUILD_JOBS`, workers do Playwright)? O freio preventivo da rodada 1 reduz a necessidade de limites fixos.\n13. [decision-required] **Resolvida na rodada 1 (F5).** Play, Clean Dev, bancos e CLIs de agente vêm protegidos contra pausa e encerramento.\n14. [decision-required] **Resolvida na rodada 1 (F6).** Freio preventivo ligado por padrão, com opção de desligar.\n15. [research-able] **Como avisar a sessão que iniciou o processo encerrado?** O projeto é standalone e o Play não expõe qual sessão é dona de cada processo. Caminhos possíveis: (a) hooks do Claude Code e do Codex, instalados pelo Clean Dev nos projetos, que leem um evento do app e injetam o aviso no contexto do agente; (b) um canal do Play que repassa a mensagem à sessão; (c) um arquivo de aviso no projeto, somado à falha visível do comando. Afeta a PROM-013.\n16. [research-able] **Dá para ler a temperatura da CPU sem driver nem elevação?** No Ryzen, leituras confiáveis costumam exigir um driver de kernel, que o antivírus pode bloquear. Se não der, o superaquecimento fica fora (PROM-016).\n\n### Resolvidas nesta sessão (2026-12-04)\n\n- R-01 Autoridade no modo ausente: frear, pausar e encerrar órfãos, esquecidos e duplicados. Revisado na rodada 1: na emergência, também o processo culpado, com aviso à sessão de origem.\n- R-02 Disco: só o regenerável é apagado sem confirmação. Ampliado na rodada 1: nos dois modos, ligado por padrão. É uma exceção à PROM-010 da `c-drive-space-guard` só para essa categoria.\n- R-03 IA: regras agem e a IA aconselha com lista fechada, validada e executada pelo app sem pedir permissão.\n- R-04 Modo presente: prioridade baixa e Efficiency mode automáticos, com aviso e desfazer. Pausar e encerrar pedem confirmação, exceto a emergência, que encerra após 15 s sem resposta.\n\n### Revisões da rodada 1 de refinamento (2026-12-04)\n\n- Nota no F3 e resposta seguinte: na emergência, o app encerra o processo culpado e avisa a sessão de origem, nos dois modos; com o dono presente, há 15 s para cancelar.\n- Nota no F7 e resposta seguinte: a limpeza automática do regenerável vale nos dois modos, ligada por padrão; o app age desde 90% de memória e trata 95% como emergência; CPU a 100% por muito tempo dispara ação; o superaquecimento entra se for medível.",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "additional-files",
+      "title": "Additional files",
+      "source_path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+      "original_text": "- `solution-options.md`: cinco formatos de solução comparados, com a Opção A recomendada.\n- `expansion-scout.md`: possibilidades, mapa de superfície operacional e perguntas para o @refiner.",
+      "original_hash": "d8baaeb5ad036ccefd60c338f41305545d2cb272d5e4b26cdc83dfcfe8b80bb0",
+      "current_text": "- `solution-options.md`: cinco formatos de solução comparados, com a Opção A recomendada.\n- `expansion-scout.md`: possibilidades, mapa de superfície operacional e perguntas para o @refiner.",
+      "status": "unchanged",
+      "comments_count": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "section_id": "themes",
+      "category": "pending-decision",
+      "severity": "high",
+      "blocking": true,
+      "text": "O Tema 5 diz que o modo ausente é ligado na bandeja, mas não diz como ele termina nem o que acontece quando o Windows reinicia sozinho de madrugada (pergunta 1). É o modo que dá ao app autoridade para encerrar processos e apagar arquivos sem confirmação. Se ficar esquecido ligado, vira o comportamento padrão sem o dono saber. Se desligar cedo demais, a madrugada fica sem proteção.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "Como o modo ausente deve terminar?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "away-duration-or-return",
+          "label": "Duração ou 'até eu voltar'; atividade pergunta",
+          "description": "Você liga com uma duração (ex.: 8 h) ou 'até eu voltar'. Ao detectar teclado ou mouse, o app abre o relatório da ausência e pergunta se desliga. Se o Windows reiniciar, o modo continua até o fim da duração.",
+          "impact": "Protege a noite inteira, mesmo com reinício por atualização. Na volta, custa um clique para desligar.",
+          "recommended": true,
+          "defers": false,
+          "evidence_refs": [
+            ".aioson/briefings/resource-pressure-guard/briefings.md#tema-5-modo-ausente",
+            "PROM-006"
+          ]
+        },
+        {
+          "id": "away-auto-off-on-input",
+          "label": "Desliga sozinho ao detectar você",
+          "description": "Qualquer uso de teclado ou mouse desliga o modo e abre o relatório. Um reinício do Windows mantém o modo ligado.",
+          "impact": "Não há risco de esquecer o modo ligado, mas um toque acidental no mouse desliga a proteção no meio da noite.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": []
+        },
+        {
+          "id": "away-manual-only",
+          "label": "Só manual, sem duração",
+          "description": "O modo fica ligado até você desligar, sem prazo e sem detectar retorno.",
+          "impact": "É o mais simples. O risco é deixar o modo agressivo ligado por dias sem perceber.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "away-duration-or-return"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/briefings/resource-pressure-guard/briefings.md",
+        "PROM-006"
+      ]
+    },
+    {
+      "id": "F2",
+      "section_id": "themes",
+      "category": "pending-decision",
+      "severity": "high",
+      "blocking": true,
+      "text": "O degrau 2 do Tema 3 pausa 'por pouco tempo' a árvore que mais cresce. A pesquisa mostra que suspender não devolve memória, só congela o crescimento. Quando a pausa curta acaba, o processo volta a crescer e a memória volta ao mesmo ponto. A pausa só alivia de verdade quando há dois ou mais trabalhos pesados disputando a RAM: congelar um deixa o outro terminar e liberar memória. Só que aí a pausa pode durar minutos, e um comando parado parece travado para o agente (pergunta 4, risco 1). A decisão R-01 escolheu 'pausar por pouco tempo' sem esse detalhe.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "O que a pausa (degrau 2) deve fazer?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "pause-to-let-other-finish",
+          "label": "Pausar um para o outro terminar",
+          "description": "Só pausa quando há dois ou mais trabalhos pesados do Play ao mesmo tempo. Congela o mais novo e retoma quando a memória cai abaixo do nível de atenção ou quando atinge um teto (ex.: 5 min), o que vier primeiro. Antes de fechar os critérios, um teste confirma se o agente aguenta essa espera.",
+          "impact": "Dá alívio real de memória. O risco é o agente achar que o comando travou e abortar. Se o teste mostrar isso, a pausa automática sai do modo ausente.",
+          "recommended": true,
+          "defers": false,
+          "evidence_refs": [
+            "researchs/windows-process-pressure-relief-2026/summary.md",
+            ".aioson/briefings/resource-pressure-guard/solution-options.md#option-c-fila-de-trabalhos-pesados-semáforo-por-suspensão"
+          ]
+        },
+        {
+          "id": "pause-fixed-short",
+          "label": "Pausa curta fixa (30 a 60 s)",
+          "description": "Mantém o que está escrito hoje: pausa por um tempo curto e fixo e retoma.",
+          "impact": "Quase não há risco de estourar o tempo limite do agente, mas o alívio de memória é pequeno ou nenhum. Serve só para ganhar segundos.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": []
+        },
+        {
+          "id": "no-pause",
+          "label": "Tirar a pausa do MVP",
+          "description": "A escada fica: frear, encerrar órfãos e esquecidos, avisar.",
+          "impact": "É mais simples e não traz risco para os agentes. Com a memória apertada e sem órfãos, o app só consegue avisar.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "pause-to-let-other-finish"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        "researchs/windows-process-pressure-relief-2026/summary.md",
+        "PROM-008"
+      ]
+    },
+    {
+      "id": "F3",
+      "section_id": "themes",
+      "category": "gap",
+      "severity": "medium",
+      "blocking": false,
+      "text": "O briefing não diz o que acontece quando a escada se esgota no modo ausente: freio aplicado, pausa feita, nenhum órfão para encerrar e a memória ainda subindo para 100%. Com o R-01 (nunca encerrar trabalho ativo sozinho), o resultado é o travamento que a feature quer evitar (PROM-010). E aí todos os agentes param, não só um. Essa consequência precisa estar escrita para você decidir sabendo dela.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "Acho que tem que encerrar os processos que estão trabando o computador, acontece as vezes que processos podem ser encerrados e avisar a sessão que iniciou que geralmente vai ser de algum projeto rodando harness dentro do play para diminuir o uso tanto memoria quanto processamento, e como o app poderá usar o Claude Code ou Codex daí fica uma inteligencia para resolver esses problemas sem pedir permissão com a meta de não travar o computador, a meta deste app é deixar o computador saudável funcionando tudo sem travar ou excesso de uso daí tem que pensar nisso de forma efitiva para que o app realmente seja útil e por motivo de preocupação burra deixar o computador travar e parar os serviços entende?",
+      "question": "No modo ausente, com todos os degraus esgotados e a memória acima de ~97%, o que o app faz?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "keep-r01-notify",
+          "label": "Manter o R-01: só avisar e registrar",
+          "description": "O app registra o episódio, notifica e não encerra trabalho ativo. Aceita o risco de a máquina travar.",
+          "impact": "Nenhum agente perde trabalho por ação do app. Se a máquina travar, todos param até você voltar.",
+          "recommended": true,
+          "defers": false,
+          "evidence_refs": [
+            "PROM-011"
+          ]
+        },
+        {
+          "id": "emergency-kill-tests",
+          "label": "Emergência: encerrar só testes",
+          "description": "Acima de ~97% por mais de 30 s, encerra o test runner mais novo (Playwright, vitest, cargo test). Nunca encerra compiladores nem o próprio agente.",
+          "impact": "O agente vê um teste falhar e normalmente repete. Isso salva a máquina na maioria dos picos causados por testes, mas não resolve picos de compilação. Abre uma exceção ao R-01 só para emergência.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": [
+            "PROM-010"
+          ]
+        },
+        {
+          "id": "emergency-kill-newest",
+          "label": "Emergência: encerrar o trabalho pesado mais novo",
+          "description": "Na mesma condição, encerra a árvore pesada mais recente, seja build ou teste.",
+          "impact": "É a opção com mais chance de evitar o travamento, mas um passo de um agente falha. Abre uma exceção maior ao R-01.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": [
+            "PROM-010"
+          ]
+        }
+      ],
+      "selected_option_ids": [
+        "emergency-kill-newest"
+      ],
+      "rationale": "Acho que tem que encerrar os processos que estão trabando o computador, acontece as vezes que processos podem ser encerrados e avisar a sessão que iniciou que geralmente vai ser de algum projeto rodando harness dentro do play para diminuir o uso tanto memoria quanto processamento, e como o app poderá usar o Claude Code ou Codex daí fica uma inteligencia para resolver esses problemas sem pedir permissão com a meta de não travar o computador, a meta deste app é deixar o computador saudável funcionando tudo sem travar ou excesso de uso daí tem que pensar nisso de forma efitiva para que o app realmente seja útil e por motivo de preocupação burra deixar o computador travar e parar os serviços entende? | Esclarecido na conversa do @refiner (2026-12-04): a nota substitui a opção marcada antes. Emergência nos dois modos, com 15 s para cancelar quando o dono está presente. O alvo é a árvore culpada (a que mais usa ou mais cresce em memória), não necessariamente a mais nova, e nunca itens da lista \"nunca tocar\".",
+      "evidence_refs": [
+        "researchs/windows-process-pressure-relief-2026/summary.md",
+        "PROM-010",
+        "PROM-011"
+      ]
+    },
+    {
+      "id": "F4",
+      "section_id": "open-questions",
+      "category": "pending-decision",
+      "severity": "medium",
+      "blocking": false,
+      "text": "A PROM-005 promete 'notificar em tempo real para a gente tomar providência'. No modo ausente, porém, a notificação do Windows não chega a quem saiu de casa ou está dormindo (risco 10, pergunta 9). Hoje o único retorno é o relatório da ausência, visto na volta.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "No modo ausente, você quer receber avisos no celular?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "report-now-remote-later",
+          "label": "Relatório na volta; celular depois",
+          "description": "O MVP entrega o relatório da ausência. O aviso no celular fica para uma versão seguinte.",
+          "impact": "O MVP fica menor e sem serviço externo. Um episódio crítico sem solução fica sem aviso até você voltar.",
+          "recommended": true,
+          "defers": false,
+          "evidence_refs": [
+            "PROM-005",
+            ".aioson/briefings/resource-pressure-guard/expansion-scout.md"
+          ]
+        },
+        {
+          "id": "remote-push-critical",
+          "label": "Aviso no celular só para o crítico",
+          "description": "Um push (ntfy ou bot do Telegram, o @product escolhe) é enviado apenas quando a escada se esgota ou o disco fica crítico, com um resumo curto e sem caminhos nem comandos.",
+          "impact": "Você fica sabendo e pode voltar ou agir remotamente. Exige configurar o canal e envia um resumo para um serviço externo.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": [
+            "PROM-005"
+          ]
+        }
+      ],
+      "selected_option_ids": [
+        "report-now-remote-later"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        "PROM-005"
+      ]
+    },
+    {
+      "id": "F5",
+      "section_id": "identified-gaps",
+      "category": "pending-decision",
+      "severity": "medium",
+      "blocking": false,
+      "text": "A lista 'nunca tocar' não tem padrão definido (pergunta 13). Medido hoje sob o Play: 9 postgres, 2 mysqld e 7 claude.exe (2,4 GB). Encerrar um banco no meio de uma escrita pode corromper dados. Um claude.exe que parece órfão pode ser um agente vivo cujo terminal intermediário morreu.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "O que vem protegido contra pausa e encerramento por padrão?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "protect-play-dbs-agents",
+          "label": "Play, bancos e CLIs de agente",
+          "description": "Nunca são pausados nem encerrados automaticamente: aioson-play.exe e suas WebViews, o próprio Clean Dev, servidores de banco (postgres, mysqld, redis) e as CLIs de agente (claude, codex). Mesmo quando órfãs, só aparecem no relatório. O freio de prioridade continua permitido.",
+          "impact": "Elimina os erros mais caros (banco corrompido, agente vivo encerrado). Em troca, sobram menos alvos para aliviar memória.",
+          "recommended": true,
+          "defers": false,
+          "evidence_refs": [
+            ".aioson/briefings/resource-pressure-guard/briefings.md#context"
+          ]
+        },
+        {
+          "id": "protect-play-only",
+          "label": "Só o Play e o Clean Dev",
+          "description": "Bancos e CLIs de agente órfãos podem ser encerrados no degrau 3, como qualquer órfão.",
+          "impact": "Recupera mais memória, com risco de corromper um banco local ou encerrar um agente vivo detectado errado.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "protect-play-dbs-agents"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/briefings/resource-pressure-guard/briefings.md"
+      ]
+    },
+    {
+      "id": "F6",
+      "section_id": "proposed-solution",
+      "category": "scope-suggestion",
+      "severity": "medium",
+      "blocking": false,
+      "text": "Freio preventivo: compiladores e test runners do Play já nascem em prioridade abaixo do normal, antes de qualquer pressão. Segundo a pesquisa, os filhos criados depois herdam essa prioridade. Antes: a CPU satura, a interface trava e só então o app freia. Depois: o Windows e o Play continuam responsivos durante qualquer build, e o build ainda usa toda a CPU ociosa. O dono já aceitou builds mais lentos quando fixou jobs = 4 no Cargo. O custo é o build ficar um pouco mais lento quando disputa CPU com um app em primeiro plano.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "O freio preventivo entra?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "preventive-on",
+          "label": "Ligado por padrão, com opção de desligar",
+          "description": "Todo compilador ou test runner sob o Play passa para prioridade abaixo do normal ao surgir. Dá para desligar nas configurações.",
+          "impact": "Resolve a maior parte da lentidão de CPU sem esperar pressão, e substitui o limite fixo de jobs. Builds ficam um pouco mais lentos quando você está usando o PC.",
+          "recommended": true,
+          "defers": false,
+          "evidence_refs": [
+            "PROM-003",
+            "researchs/windows-process-pressure-relief-2026/summary.md",
+            ".cargo/config.toml"
+          ]
+        },
+        {
+          "id": "preventive-setting-off",
+          "label": "Disponível, desligado por padrão",
+          "description": "A opção existe nas configurações, mas começa desligada.",
+          "impact": "Nada muda até você ligar.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": []
+        },
+        {
+          "id": "preventive-none",
+          "label": "Só frear sob pressão (como está)",
+          "description": "Mantém o comportamento do briefing: o freio só entra quando a pressão aparece.",
+          "impact": "Escopo menor. A interface ainda pode engasgar nos segundos antes do freio.",
+          "recommended": false,
+          "defers": true,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "preventive-on"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        "PROM-003",
+        "PROM-012",
+        ".aioson/briefings/resource-pressure-guard/expansion-scout.md"
+      ]
+    },
+    {
+      "id": "F7",
+      "section_id": "themes",
+      "category": "pending-decision",
+      "severity": "medium",
+      "blocking": false,
+      "text": "O Tema 6 manda chamar a IA quando o crítico persiste, mas cada claude.exe medido usa de 0,3 a 0,7 GB. Chamar a IA com a memória a 96% piora o pico que ela deveria aliviar (pergunta 7).",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "No caso de memoria entrar em 95% já crítico o windows já começa tomar providencias extremas deixando o PC lento e seria interessante em 90% já o processador em 100% por muito tempo e quem sabe super aquecimento e espaço em disco sempre vai ter arquivos que quando deletados não vai afetar o funcionamento do PC sempre tem arquivos inúteis ou caches que sempre são gerados automaticos que nunca são deletados que podem ser deletados sem pedir permissão",
+      "question": "Quando a IA conselheira pode ser chamada?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "ai-after-reflexes-below-95",
+          "label": "Depois dos reflexos, abaixo de ~95%",
+          "description": "Uma chamada por episódio, nos modos presente e ausente, apenas se o crítico persistir depois do freio e com a memória abaixo de ~95%. Acima disso, só as regras decidem.",
+          "impact": "A IA nunca piora o pico. Nos picos extremos ela fica de fora.",
+          "recommended": true,
+          "defers": false,
+          "evidence_refs": [
+            "PROM-009",
+            ".aioson/briefings/resource-pressure-guard/briefings.md#tema-6-ia-conselheira-r-03"
+          ]
+        },
+        {
+          "id": "ai-on-demand-only",
+          "label": "Só sob demanda (botão)",
+          "description": "A IA nunca é chamada sozinha. Você pede no painel com 'Analisar com IA'.",
+          "impact": "Não há custo automático de IA, mas o modo ausente fica sem IA. A PROM-009 passa a valer só no modo presente.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": []
+        },
+        {
+          "id": "ai-on-every-critical",
+          "label": "Sempre que cruzar o crítico",
+          "description": "A IA é chamada em todo episódio crítico, sem olhar o nível de memória.",
+          "impact": "É o máximo de inteligência, ao custo de mais 0,3 a 0,7 GB no pior momento.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "ai-after-reflexes-below-95"
+      ],
+      "rationale": "No caso de memoria entrar em 95% já crítico o windows já começa tomar providencias extremas deixando o PC lento e seria interessante em 90% já o processador em 100% por muito tempo e quem sabe super aquecimento e espaço em disco sempre vai ter arquivos que quando deletados não vai afetar o funcionamento do PC sempre tem arquivos inúteis ou caches que sempre são gerados automaticos que nunca são deletados que podem ser deletados sem pedir permissão",
+      "evidence_refs": [
+        "PROM-009"
+      ]
+    },
+    {
+      "id": "F8",
+      "section_id": "identified-gaps",
+      "category": "scope-suggestion",
+      "severity": "medium",
+      "blocking": false,
+      "text": "Gravador de voo: o app guarda em disco os últimos ~10 minutos de amostras (sistema e as 5 árvores mais pesadas). Depois de um travamento ou reinício, o painel mostra o que subiu antes. Antes: ninguém sabe o que travou a máquina, e não há linha de base para medir o resultado prometido na PROM-010. Depois: a causa fica identificada e os limiares podem ser calibrados com dados. O custo é uma escrita pequena e contínua em disco.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "O gravador de voo entra no MVP?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "flight-recorder-mvp",
+          "label": "Entra no MVP",
+          "description": "Amostras dos últimos ~10 min gravadas em disco, mais a tela 'o que aconteceu antes da última parada'.",
+          "impact": "Cria a linha de base que falta e explica travamentos.",
+          "recommended": true,
+          "defers": false,
+          "evidence_refs": [
+            "PROM-010",
+            ".aioson/briefings/resource-pressure-guard/expansion-scout.md"
+          ]
+        },
+        {
+          "id": "flight-recorder-later",
+          "label": "Fica para depois",
+          "description": "O MVP sai sem gravador. Os limiares começam pelos padrões.",
+          "impact": "MVP menor, mas a calibração fica sem dados.",
+          "recommended": false,
+          "defers": true,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "flight-recorder-mvp"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        "PROM-010"
+      ]
+    },
+    {
+      "id": "F9",
+      "section_id": "themes",
+      "category": "ambiguity",
+      "severity": "medium",
+      "blocking": false,
+      "text": "No modo ausente, o degrau 3 autoriza encerrar 'órfãos, dev servers esquecidos e duplicados' sem confirmação. Só 'órfão' tem um rascunho de definição (Tema 2). 'Esquecido' e 'duplicado' não têm nenhuma. Além disso, dois cargo build no mesmo target já se serializam pelo lock do próprio Cargo. Encerrar o 'duplicado' mataria o build que rodaria em seguida.",
+      "recommendation": "Definir no Tema 3. Órfão: processo cujo pai já morreu (conferido pelo horário de criação), com executável numa lista de ferramentas de dev e cwd ou comando sob C:\\dev, ocioso há mais de N minutos. Esquecido: dev server (vite, next, node com porta aberta) cuja árvore não tem mais terminal vivo do Play, há mais de N minutos. Duplicado: mesmo executável, mesmo comando e mesmo cwd rodando mais de uma vez; o alvo é a cópia mais antiga e ociosa, e builds do Cargo no mesmo target não contam. Toda morte automática vai para o log com o motivo.",
+      "status": "accepted",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "C:/dev/aioson-play/src-tauri/src/process_util.rs",
+        "PROM-008"
+      ]
+    },
+    {
+      "id": "F10",
+      "section_id": "open-questions",
+      "category": "ambiguity",
+      "severity": "low",
+      "blocking": false,
+      "text": "As perguntas 2, 3, 6 e 11 têm resposta padrão possível e não precisam de decisão sua. Sem os valores escritos, porém, o @product vai inventá-los.",
+      "recommendation": "Padrões para o @product, todos configuráveis:\n- Memória crítica com carga física ≥ 90% ou commit ≥ 90% do limite; atenção a partir de 80%.\n- CPU saturada com ≥ 90% por 60 s contínuos.\n- Histerese de 5 pontos e leitura a cada 2 s.\n- Processos fora do Play aparecem só como informação, com nome e memória.\n- No modo ausente, a limpeza do regenerável já começa no nível de aviso (~15 GB livres).\n- Validar com um build real do aioson-play (pergunta 2).",
+      "status": "accepted",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/briefings/resource-pressure-guard/briefings.md#open-questions"
+      ]
+    },
+    {
+      "id": "F11",
+      "section_id": "risks",
+      "category": "risk",
+      "severity": "medium",
+      "blocking": false,
+      "text": "Três comportamentos de que a escada depende não foram testados nesta máquina: (1) se um agente do Claude Code ou do Codex aborta quando um comando fica suspenso por minutos; (2) se o Kaspersky (avp.exe, ativo) alerta ou bloqueia mudança de prioridade, EcoQoS, suspensão e encerramento de processos de terceiros; (3) se o EcoQoS aplicado de fora persiste. As páginas consultadas não respondem nenhum dos três.",
+      "recommendation": "Antes de o @planner fechar as fases, rodar um spike curto e registrar o resultado em researchs/:\n- suspender por 2 a 5 min um cargo build sob cada agente;\n- aplicar as quatro ações num node de teste com o Kaspersky ativo;\n- ler o estado do EcoQoS depois de aplicado.\nO resultado decide os critérios do degrau 2 e do Efficiency mode.",
+      "status": "accepted",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "researchs/windows-process-pressure-relief-2026/summary.md",
+        ".aioson/briefings/resource-pressure-guard/briefings.md#risks"
+      ]
+    },
+    {
+      "id": "F12",
+      "section_id": "themes",
+      "category": "pending-decision",
+      "severity": "medium",
+      "blocking": false,
+      "text": "Hoje a navegação (src/lib/components/AppNav.svelte) tem Painel, Revisão, Docker, Quarentena, Histórico e Configurações. O Painel (src/routes/+page.svelte) é 'Espaço do C:', com widgets de atenção e maiores fontes, e a marca diz 'guardião do C:'. O Tema 7 cita uma tela 'Saúde' sem dizer onde ela entra. A regra de painel de gestão pede de 3 a 6 widgets com um foco dominante, e isso muda o protótipo.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "Onde memória e CPU aparecem no app?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "health-tab-plus-home-strip",
+          "label": "Nova aba 'Saúde' + faixa no Painel",
+          "description": "Uma entrada nova na navegação, com memória, CPU, árvores do Play, modo ausente e relatório. O Painel ganha uma faixa compacta de pressão (estado de memória e CPU) que leva à aba. A bandeja combina disco e pressão.",
+          "impact": "O Painel continua focado no C: e a pressão fica a um clique, ao custo de uma entrada a mais na navegação.",
+          "recommended": true,
+          "defers": false,
+          "evidence_refs": [
+            "src/lib/components/AppNav.svelte",
+            "src/routes/+page.svelte",
+            ".aioson/rules/management-home-widgets.md"
+          ]
+        },
+        {
+          "id": "merge-into-home",
+          "label": "Tudo no Painel",
+          "description": "O Painel vira 'Saúde do PC', com disco, memória e CPU lado a lado. O modo ausente e as árvores ficam em subtelas.",
+          "impact": "Fica uma tela só, mas o Painel do C: já aprovado muda de foco e passa a disputar o limite de 3 a 6 widgets.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "health-tab-plus-home-strip"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        "src/lib/components/AppNav.svelte",
+        "src/routes/+page.svelte"
+      ]
+    },
+    {
+      "id": "F13",
+      "section_id": "identified-gaps",
+      "category": "gap",
+      "severity": "low",
+      "blocking": false,
+      "text": "As telas novas precisam de protótipo antes da aprovação, e este briefing não tem identity.md próprio. O app já tem uma identidade implementada, 'Tinta & Ouro + Zinco', em src/lib/styles/tokens.css. Ela veio do protótipo aprovado da c-drive-space-guard (.aioson/briefings/c-drive-space-guard/identity.md). Criar outra identidade para uma parte do mesmo app quebraria a consistência.",
+      "recommendation": "Reusar a identidade do app com escopo de projeto: o protótipo desta feature parte de src/lib/styles/tokens.css e do identity.md da c-drive-space-guard, e o manifesto registra a decisão 'reuse'. O protótipo e o manifesto da c-drive-space-guard não são reaproveitados; este briefing terá os seus.",
+      "status": "accepted",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "src/lib/styles/tokens.css",
+        ".aioson/briefings/c-drive-space-guard/identity.md"
+      ]
+    },
+    {
+      "id": "F14",
+      "section_id": "themes",
+      "category": "gap",
+      "severity": "low",
+      "blocking": false,
+      "text": "No modo ausente, a limpeza automática do disco (Tema 5) pode coincidir com um episódio crítico de memória ou CPU. Apagar um target de vários GB ou mover itens para a quarentena gera muito I/O e algum uso de memória, o que piora a pressão justamente na hora errada.",
+      "recommendation": "Acrescentar ao Tema 5: a limpeza automática do disco espera a pressão de memória e CPU voltar ao normal antes de começar, a menos que o disco esteja no nível crítico (5 GB). Nesse caso, roda com I/O em baixa prioridade.",
+      "status": "accepted",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/briefings/resource-pressure-guard/briefings.md#tema-5-modo-ausente",
+        "PROM-007"
+      ]
+    }
+  ],
+  "arrived_decided": [],
+  "comments": [],
+  "decisions": [],
+  "blocking_items": []
+}

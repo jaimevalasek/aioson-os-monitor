@@ -1,0 +1,105 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:fe1daab49ebcaa66e7c1fd278ffb513bf31c65cfe3b4e6565c11b0a642bda1d4",
+  "feature_slug": "c-drive-space-guard",
+  "agent": "product",
+  "profile": "framing",
+  "review_mode": "self_review",
+  "artifact": {
+    "path": ".aioson/context/prd-c-drive-space-guard.md",
+    "sha256": "a8b767531b2349915d8865533f2521142a2b629d706801f6f044a3b85d415154"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Pass 1 (framing): the problem is observed and measured (C: 40.1 GB free, 118 GB Docker vhdx, mixed junk and valuables), separated from the solution; the selected shape (rules + AI reviewer + confirmation gate, rules-only fallback, Docker relocation guide) is compared with no-change, rules-only, free AI and structural prevention. Scope boundaries, owner decisions D-01..D-04 and all 15 accepted round-1 decisions map to CAP/AC; the deferred refiner items are closed: quarantine expiry authorization is RULE-01 with AC-23/AC-34/AC-36, and questions 7, 8 and 16 were researched with cited sources and folded into the Docker procedure and the MVP catalog. Pass 2 (first use, repeat use, failures): two gaps were repaired in place (dashboard before the first scan, critical notification while a scan is still running). Two residual items move downstream with owners: compaction effectiveness without an in-VM trim step, and the measured baselines for idle memory, scan time and AI tokens. No user decision blocks the PRD.",
+  "findings": [
+    {
+      "id": "REVIEW-PRD-001",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "First use: before any scan, the dashboard widgets that depend on an analysis had no defined state.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-c-drive-space-guard.md",
+          "detail": "AC-06 now states the empty state with 'Analisar agora' before the first analysis and that numbers change after a batch."
+        }
+      ],
+      "impact": "A first-time user could see blank or frozen widgets.",
+      "recommendation": "Keep AC-06 as written.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Low."
+    },
+    {
+      "id": "REVIEW-PRD-002",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A sudden drop below 5 GB can fire the critical notification while the automatic analysis is still running; 'Revisar' promised a ready list.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-c-drive-space-guard.md",
+          "detail": "AC-02 now opens the review in the scanning state when the analysis is still in progress."
+        }
+      ],
+      "impact": "The notification could promise a list that does not exist yet.",
+      "recommendation": "Keep AC-02 as written.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Low."
+    },
+    {
+      "id": "REVIEW-PRD-003",
+      "lens": "assumptions",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "Community reports say vhdx compaction barely shrinks the file without an fstrim inside the Docker VM first; official docs only state that Optimize-VHD can succeed without reducing the size. The PRD requires the app to show before/after and say when nothing was reclaimed, but does not mandate a trim step.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": "researchs/docker-desktop-vhdx-reclaim-2026/summary.md",
+          "detail": "Findings and 'Não verificado / contradições': fstrim need is community-sourced with contradictory reports."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-c-drive-space-guard.md",
+          "detail": "AC-41 and the Docker procedure section."
+        }
+      ],
+      "impact": "Compaction may return little space, so the Docker value would rest mostly on the relocation guide.",
+      "recommendation": "Planner decides whether to add an in-VM trim before stopping Docker as an implementation step inside the confirmed flow; QA measures the gain on the owner's machine.",
+      "alternatives": [
+        "Ship compaction without trim and rely on the relocation guide for the large gain"
+      ],
+      "confidence": "medium",
+      "owner": "planner",
+      "residual_risk": "Medium until measured."
+    },
+    {
+      "id": "REVIEW-PRD-004",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Idle memory, scan time and AI token cost are recorded as proposed targets or baselines, not measured values (question 10).",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-c-drive-space-guard.md",
+          "detail": "Success metrics and AC-05 state the method and that QA records the measured baseline."
+        }
+      ],
+      "impact": "Thresholds could need recalibration after the first real runs.",
+      "recommendation": "QA records the measured values in the QA report; Product revisits only if a target is missed materially.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "qa",
+      "residual_risk": "Low."
+    }
+  ],
+  "completed_at": "2026-12-04T04:05:00.000Z"
+}

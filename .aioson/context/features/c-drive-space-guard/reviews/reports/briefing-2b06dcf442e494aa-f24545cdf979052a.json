@@ -1,0 +1,145 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:2b06dcf442e494aaeaba7b2a620cf675c7365679937259147344de72d75a7b61",
+  "feature_slug": "c-drive-space-guard",
+  "agent": "briefing",
+  "profile": "framing",
+  "review_mode": "self_review",
+  "artifact": {
+    "path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+    "sha256": "392ed716d2e5f944a94e3f711202ef1d428309d0b82fa728b1abbadbed51a03a"
+  },
+  "passes_completed": 2,
+  "review_status": "decision_required",
+  "summary": "Problem is evidence-backed (measured 118 GB Docker VHDX, 19.6 GB Cargo target, 12.7 GB AI CLI sessions) and separated from the solution; user value, owner rule (never delete without confirmation) and the four owner decisions D-01..D-04 are explicit; all 12 promises map to themes. Two open questions change Core scope (AI provider, user-defined rules) and remain user-owned. Pass 2 found three lifecycle gaps for Product (scan-to-execute staleness, batch cancellation/interruption, Docker run/stop sequencing) and two framing notes (cache regrowth rate unmeasured, rule catalog breadth vs smallest slice).",
+  "findings": [
+    {
+      "id": "REVIEW-BRF-001",
+      "lens": "scope",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "Open questions 2 (default AI provider / fallback chain) and 9 (user-defined cleanup rules CRUD in MVP) change the Core object set and the classification boundary; they are owner choices, not research.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+          "detail": "## Open questions items 2 and 9; expansion-scout.md 'Missing Management Surfaces' marks user rules as Core if accepted."
+        }
+      ],
+      "impact": "If user rules enter MVP, a managed object with full CRUD is added and the feature may move from SMALL toward MEDIUM.",
+      "recommendation": "Refiner presents both as structured choices: provider selector with Claude Code default and chained fallback to Codex then rules-only; MVP limited to built-in catalog plus 'ignore always' and protected paths, user rules deferred to V2.",
+      "alternatives": [
+        "Ship user rules in MVP as a minimal glob+category editor",
+        "Single fixed provider with no selector"
+      ],
+      "confidence": "high",
+      "owner": "user",
+      "residual_risk": "Scope may grow at PRD time if decided late."
+    },
+    {
+      "id": "REVIEW-BRF-002",
+      "lens": "future-state",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "Time passes between scan, AI review and user confirmation; a candidate may have changed (project became active, path now protected, size changed, file handle open) before execution. The briefing does not require revalidation at execution time.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+          "detail": "Proposed solution steps 2-5 and Theme 5 describe scan then execute without a pre-execution recheck."
+        }
+      ],
+      "impact": "Deleting a path that became active or protected after the scan violates the safety promise behind PROM-010.",
+      "recommendation": "Product adds an acceptance criterion: each item is revalidated (exists, rule still matches, not protected, project not active) immediately before removal; failed revalidation skips the item and reports why.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Low once the criterion exists and is tested."
+    },
+    {
+      "id": "REVIEW-BRF-003",
+      "lens": "future-state",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "Batch cancellation and interruption (app closed, power loss) are not framed, especially for cross-drive quarantine moves of tens of GB.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/c-drive-space-guard/expansion-scout.md",
+          "detail": "Operational Surface Map lists batch states confirmed/executing/completed/partial/failed but no cancel action or interrupted-move recovery."
+        }
+      ],
+      "impact": "A half-moved item could exist in neither location consistently, risking data loss for 'uncertain' items that were meant to be reversible.",
+      "recommendation": "Product defines per-item copy-verify-then-delete for quarantine, a cancel action that stops between items, and startup recovery of an interrupted batch.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "product",
+      "residual_risk": "Medium until the move protocol is specified and tested."
+    },
+    {
+      "id": "REVIEW-BRF-004",
+      "lens": "assumptions",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Docker cleanup needs Docker running (prune) while VHDX compaction needs Docker and WSL stopped; stopping may kill containers the owner relies on. The sequence and consent to stop are implied in Theme 6 but not stated as a user moment.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+          "detail": "Theme 6 and Risk 2; docker system df shows 8 active containers."
+        }
+      ],
+      "impact": "An unannounced Docker shutdown would interrupt the owner's running services.",
+      "recommendation": "Product frames the Docker flow as explicit steps: prune (running) -> confirm stop with list of running containers -> compact -> optional restart; research for question 7 confirms the procedure.",
+      "alternatives": [
+        "Offer only relocation to D: and skip compaction in MVP"
+      ],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Low with explicit consent step."
+    },
+    {
+      "id": "REVIEW-BRF-005",
+      "lens": "problem",
+      "status": "deferred",
+      "severity": "info",
+      "description": "After the one-time Docker relocation (~118 GB), the recurring problem depends on how fast dev caches regrow; that rate is not measured, so the value of continuous monitoring and the 15 GB warning level are untested beliefs.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+          "detail": "## Context measured a single snapshot on 2026-12-03 (40.1 GB free); no growth series exists."
+        }
+      ],
+      "impact": "Threshold defaults could be miscalibrated; the 'who filled C:' diagnostic (Optional V1) is the mechanism that would measure it.",
+      "recommendation": "Refiner records a testable question: capture free-space and per-source sizes over the first weeks of use and recalibrate defaults.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "refiner",
+      "residual_risk": "Low; defaults are configurable."
+    },
+    {
+      "id": "REVIEW-BRF-006",
+      "lens": "scope",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Theme 2 lists 15 candidate rules; the smallest coherent slice may be the few sources that hold most measured space (Docker, cargo-target, node-modules, pnpm-store, AI CLI sessions, user temp).",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+          "detail": "Theme 2 rule table versus Context size table."
+        }
+      ],
+      "impact": "A broad first catalog raises effort and test surface without proportional space recovered.",
+      "recommendation": "Product selects an MVP rule subset ranked by measured size and keeps the rest as Optional V1.",
+      "alternatives": [
+        "Ship the full catalog in MVP"
+      ],
+      "confidence": "medium",
+      "owner": "product",
+      "residual_risk": "Low."
+    }
+  ],
+  "completed_at": "2026-12-03T20:58:00.000Z"
+}

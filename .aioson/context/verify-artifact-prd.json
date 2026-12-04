@@ -1,0 +1,44 @@
+{
+  "generator": "aioson verify:artifact@1.0.0",
+  "kind": "prd",
+  "slug": "resource-pressure-guard",
+  "root": "C:\\dev\\playapps\\clean-dev",
+  "mode": "advisory",
+  "ok": true,
+  "blocking": false,
+  "verdict": "pass",
+  "issues": [],
+  "warnings": [],
+  "checks": [
+    {
+      "id": "prd",
+      "ok": true,
+      "detail": null
+    }
+  ],
+  "metrics": {
+    "caps_total": 12,
+    "caps_required": 12,
+    "fit_rows": 12,
+    "ac_rows": 55,
+    "proms_total": 18,
+    "proms_covered": 18,
+    "fit_rows_without_path": 0,
+    "cited_paths_missing": 0,
+    "weak_evidence_rows": 0,
+    "prototype_status": "current",
+    "material_states_missing": [],
+    "business_rules": {
+      "rows": 15,
+      "without_ac": 0
+    },
+    "decision_branches": {
+      "rows": 27,
+      "without_ac": 0
+    },
+    "file": ".aioson/context/prd-resource-pressure-guard.md",
+    "briefing_read": true,
+    "bytes": 49142
+  },
+  "exitCode": 0
+}

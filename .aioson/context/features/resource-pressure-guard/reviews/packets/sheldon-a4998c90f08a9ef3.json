@@ -1,0 +1,56 @@
+{
+  "packet_id": "sha256:a4998c90f08a9ef38bb9f386a6b1c835a1301e8f1469769bde1ccc65c31e37dc",
+  "schema_version": "review-packet/v1",
+  "feature_slug": "resource-pressure-guard",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-resource-pressure-guard.md",
+    "sha256": "ed7e979f7eaa524ce2fa343231b11838a53535c861e184f8478df4e8a9981317",
+    "bytes": 49153
+  },
+  "authorities": [
+    {
+      "kind": "project-context",
+      "path": ".aioson/context/project.context.md",
+      "sha256": "f56f805a44e800fb68522bc3ffa8ecc3557ccb1db6cfe1c289a0445313a5bf8d",
+      "bytes": 3376
+    },
+    {
+      "kind": "briefing",
+      "path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+      "sha256": "a39c4ede7ced038e04385f9b519cfff652dd42567f9f4347e6e03266c0075d7f",
+      "bytes": 40766
+    },
+    {
+      "kind": "briefing-refinement",
+      "path": ".aioson/briefings/resource-pressure-guard/refinement-report.md",
+      "sha256": "0a082beac3912c7fec9a0cf0142588c5116e882dfcca16197ab6d0c448a24d2c",
+      "bytes": 12389
+    },
+    {
+      "kind": "prototype",
+      "path": ".aioson/briefings/resource-pressure-guard/prototype.html",
+      "sha256": "8e9b59961f8672f017b12acd36fe101377db5e2ce6824c0ef2c3d2bed94c0987",
+      "bytes": 256033
+    },
+    {
+      "kind": "prototype-manifest",
+      "path": ".aioson/briefings/resource-pressure-guard/prototype-manifest.md",
+      "sha256": "3255300f55c0ee7fa80187c4f8701174030dd233cf91e383b0c69ebc87751d03",
+      "bytes": 11054
+    }
+  ],
+  "reference_path": ".aioson/skills/process/review-intelligence/references/specification.md",
+  "challenge_lenses": [
+    "coverage",
+    "ambiguity",
+    "edge-cases",
+    "failure-modes",
+    "ownership",
+    "verifiability"
+  ],
+  "max_passes": 2,
+  "prepared_at": "2026-12-04T17:25:31.436Z"
+}

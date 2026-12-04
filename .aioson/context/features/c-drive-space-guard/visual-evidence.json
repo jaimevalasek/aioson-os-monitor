@@ -1,0 +1,1750 @@
+{
+  "generator": "aioson verify:artifact@1.0.0",
+  "kind": "visual",
+  "slug": "c-drive-space-guard",
+  "root": "C:\\dev\\playapps\\clean-dev",
+  "mode": "advisory",
+  "ok": true,
+  "blocking": false,
+  "verdict": "pass",
+  "issues": [],
+  "warnings": [
+    "motion ambition unanswered: the recorded sources ask for motion 9 time(s) and the delivery carries no designed motion — measured 4 @keyframes, 2 animated declarations, 0 ambient loop(s), scroll reveal no, signature surface none. Hover transitions are state feedback, not the animation that was asked for; add an entrance system with reduced-motion, a scroll-driven reveal, or an ambient surface, or record why not",
+    "cross-project palette repetition / visual fingerprint: accent hue ~83° on a dark ground resembles recent project \"aioson-com\" (Δ1°, same accent family with the ground polarity flipped) — palette, type, composition, material and motion fingerprints are compared; this source similarity is a review hint, not proof of identical rendered layouts. Draw a diversified start with `aioson design:seed` (or extract the owner's identity), or record the product reason for continuity",
+    "primary / mobile: `button` extends outside the viewport — intentional bleed or a layout break",
+    "primary / mobile: `span.mono` extends outside the viewport — intentional bleed or a layout break",
+    "error / mobile: `button` extends outside the viewport — intentional bleed or a layout break",
+    "error / mobile: `span.mono` extends outside the viewport — intentional bleed or a layout break",
+    "settings-invalid / mobile: 1 tap target(s) under 44px (button.switch 48x28)",
+    "tray-critical / mobile: 2 tap target(s) under 44px (button 122x30, button.tray-btn 32x32)"
+  ],
+  "checks": [
+    {
+      "id": "visual",
+      "ok": true,
+      "detail": null
+    }
+  ],
+  "metrics": {
+    "declarations": 1623,
+    "scoped_declarations": 358,
+    "css_scope": {
+      "scoped": true,
+      "excluded_selectors": [
+        ".muted",
+        ".soft",
+        ".voice-human",
+        ".sr-only",
+        "svg.i.lg",
+        ".eyebrow",
+        ".eyebrow::before",
+        ".eyebrow.zinco",
+        ".btn.solid-zinco",
+        ".btn.solid-zinco:hover",
+        ".btn.gate",
+        ".btn.gate:hover",
+        ".btn.danger",
+        ".btn.danger:hover",
+        ".btn.solid-danger",
+        ".btn.sm",
+        ".chip",
+        ".chip .dot",
+        ".chip.ok",
+        ".chip.warn",
+        ".chip.crit",
+        ".chip.zinco",
+        ".chip.gold",
+        ".rule-id",
+        ".page-head",
+        ".page-ctx",
+        ".page-head h1",
+        ".page-head p",
+        ".panel",
+        ".panel-head",
+        ".panel-head h2",
+        ".panel.link",
+        ".panel.link:hover",
+        ".pauta",
+        ".divider-pauta",
+        ".divider-pauta::after",
+        ".ruler",
+        ".ruler-head",
+        ".ruler-drive",
+        ".free-num",
+        ".free-num small",
+        ".ruler-meta",
+        ".ruler-after",
+        ".ruler-after .after-num",
+        ".ruler-after .after-num.idle",
+        ".drive-mini",
+        ".drive-mini .bar",
+        ".drive-mini .bar span",
+        ".track-wrap",
+        ".track",
+        ".zone",
+        ".zone.crit",
+        ".zone.warn",
+        ".thr",
+        ".thr.warn",
+        ".thr.crit",
+        ".thr-label",
+        ".thr-label.warn",
+        ".thr-label.crit",
+        ".proj",
+        ".proj.hidden",
+        ".now",
+        ".now-label",
+        ".tick",
+        ".tick.end",
+        ".tick-mark",
+        ".ruler-legend",
+        ".ruler-legend i",
+        ".ruler.compact",
+        ".ruler.compact .free-num",
+        ".ruler.compact .free-num small",
+        ".ruler.compact .ruler-after .after-num",
+        ".ruler.compact .drive-mini",
+        ".home-grid",
+        ".span-12",
+        ".span-8",
+        ".span-7",
+        ".span-5",
+        ".span-4",
+        ".stack",
+        ".attn-num",
+        ".attn-num .zinco",
+        ".kv",
+        ".kv dt",
+        ".kv dd",
+        ".src-list",
+        ".src-row",
+        ".src-row:hover",
+        ".src-row .lbl",
+        ".src-row .bar",
+        ".src-row .bar span",
+        ".src-row .bar span.prot",
+        ".src-row .val",
+        ".chart-summary",
+        ".mini-stat",
+        ".mini-stat b",
+        ".review",
+        ".review-main",
+        ".toolbar",
+        ".seg",
+        ".seg button",
+        ".seg button .mono",
+        ".search",
+        ".toolbar .seg",
+        ".search input",
+        ".search:focus-within",
+        ".scan-meta",
+        ".list",
+        ".group-head",
+        ".group-head h3",
+        ".group-head .mono",
+        ".group-head .dest",
+        ".row",
+        ".row:hover",
+        ".row button.path",
+        ".row:last-child",
+        ".row .path",
+        ".row .path .p",
+        ".row .path .p bdi",
+        ".row .tags",
+        ".row .ai",
+        ".row .ai .rec",
+        ".row .age",
+        ".row .size",
+        ".row.is-protected",
+        ".row.is-protected .size",
+        ".risk",
+        ".risk::before",
+        ".risk.baixo",
+        ".risk.medio",
+        ".risk.alto",
+        ".cb",
+        ".skel",
+        ".list-banners",
+        ".docker-strip",
+        ".docker-strip b",
+        ".gate",
+        ".gate .totals",
+        ".gate .totals b",
+        ".gate .split",
+        ".gate .intent",
+        ".detail",
+        ".detail .p",
+        ".detail h3",
+        ".detail p",
+        ".detail .actions",
+        ".detail-close",
+        ".ai-src",
+        ".banner",
+        ".banner.err",
+        ".banner.err > svg",
+        ".banner.warn",
+        ".banner.warn > svg",
+        ".banner.ok",
+        ".banner.ok > svg",
+        ".banner .b-body",
+        ".banner b",
+        ".banner p",
+        ".banner .b-actions",
+        ".scan-panel",
+        ".progress",
+        ".progress span",
+        ".scan-log",
+        ".scan-log .cur",
+        ".empty-state",
+        ".empty-state h2",
+        ".empty-state p",
+        ".exec-list",
+        ".exec-item",
+        ".exec-item:last-child",
+        ".exec-item .p",
+        ".exec-item .st",
+        ".exec-item .st.ok",
+        ".exec-item .st.skip",
+        ".exec-item .st.run",
+        ".exec-item .st.fail",
+        ".exec-item .size",
+        ".steps-mini",
+        ".steps-mini span.done",
+        ".steps-mini span.cur",
+        ".st-icon",
+        ".st-icon.ok",
+        ".st-icon.skip",
+        ".st-icon.run",
+        ".result-head",
+        ".result-head .big",
+        ".stepper",
+        ".step",
+        ".step:last-child",
+        ".step-n",
+        ".step.cur .step-n",
+        ".step.done .step-n",
+        ".step h3",
+        ".step p",
+        ".step.locked",
+        ".opt-list",
+        ".opt",
+        ".opt .lbl",
+        ".opt .hint",
+        ".vhdx",
+        ".vhdx .cell",
+        ".vhdx .cell .mono",
+        ".vhdx .cell b",
+        ".ctr-list",
+        ".ctr-list li::before",
+        ".guide-steps",
+        ".guide-steps code",
+        ".tbl",
+        ".tbl th",
+        ".tbl td",
+        ".tbl tr:last-child td",
+        ".tbl td.p",
+        ".tbl td.r",
+        ".tbl tr.clickable",
+        ".chev",
+        ".chev svg",
+        ".chev.open svg",
+        ".tbl tr.clickable:hover td",
+        ".tbl .act",
+        ".tbl-wrap",
+        ".cfg",
+        ".cfg-toc",
+        ".cfg-toc a",
+        ".cfg-toc a:hover",
+        ".cfg-sec",
+        ".cfg-sec:first-child",
+        ".cfg-sec h2",
+        ".cfg-sec > p",
+        ".fields",
+        ".field",
+        ".field label",
+        ".field .help",
+        ".input",
+        ".input:focus-within",
+        ".input input",
+        ".input .unit",
+        ".input.is-error",
+        ".input.is-valid",
+        ".input.is-loading",
+        ".err-msg",
+        ".ok-msg",
+        ".load-msg",
+        ".radio-cards",
+        ".rc",
+        ".rc .t",
+        ".rc .d",
+        ".toggle-row",
+        ".toggle-row:first-of-type",
+        ".switch",
+        ".switch::after",
+        ".path-list",
+        ".path-list li",
+        ".path-list li:last-child",
+        ".path-list li .why",
+        ".add-row",
+        ".add-row .field",
+        ".cmd-label",
+        ".cmd",
+        ".save-bar",
+        ".tray-stage",
+        ".desk",
+        ".desk.dark",
+        ".desk.light",
+        ".desk .area",
+        ".taskbar",
+        ".desk.dark .taskbar",
+        ".desk.light .taskbar",
+        ".tray-btn",
+        ".tray-glyph",
+        ".tray-dot",
+        ".desk.dark .tray-dot",
+        ".desk.light .tray-dot",
+        ".popover",
+        ".popover .pnum",
+        ".popover .mini-track",
+        ".popover .mini-track span",
+        ".popover .mini-track i",
+        ".popover .p-actions",
+        ".wtoast",
+        ".desk.light .wtoast",
+        ".wtoast .app-l",
+        ".wtoast b",
+        ".wtoast .wa",
+        ".wtoast .wa button",
+        ".desk.light .wtoast .wa button",
+        ".scrim",
+        ".modal",
+        ".modal h2",
+        ".modal .conseq",
+        ".modal .m-rows",
+        ".modal .m-row",
+        ".modal .m-row b",
+        ".modal .m-row.kill",
+        ".modal .m-row.quar",
+        ".modal .m-list",
+        ".modal .m-actions",
+        ".modal .m-actions .right",
+        ".modal .intent-line",
+        ".uac",
+        ".uac .uac-top",
+        ".uac .uac-top b",
+        ".uac .uac-app",
+        ".uac .uac-app .ic",
+        ".uac .uac-btns",
+        ".uac .uac-btns button",
+        ".uac .uac-btns button.primary",
+        ".menu",
+        ".menu h4",
+        ".menu .seg",
+        ".menu .seg button",
+        ".menu .note",
+        ".tour-scrim",
+        ".tour-shade",
+        ".tour-hole",
+        ".tour-card",
+        ".tour-card h3",
+        ".tour-card p",
+        ".tour-card .prom",
+        ".tour-card .t-actions",
+        ".tour-card .t-actions .count",
+        ".proto-flag",
+        ".detail.closed",
+        ".ruler-meta .mono",
+        ".hide-sm-row",
+        ".only-sm",
+        ".cb::before",
+        ".cb svg",
+        ".tbl thead",
+        ".tbl tbody",
+        ".tbl tr",
+        ".thr-label .w",
+        ".row .ai-inline",
+        ".gate .eyebrow",
+        ".gate .btn.gate",
+        ".exec-item .st-col",
+        ".hide-sm-col",
+        ".ai-inline"
+      ],
+      "uncertain_selectors": [
+        ":root, [data-theme=\"dark\"]",
+        "[data-theme=\"light\"]",
+        ".btn:disabled, .btn[aria-disabled=\"true\"]",
+        ".nav-link[aria-current=\"page\"]",
+        ".nav-link[aria-current=\"page\"]::before",
+        ".nav-link[aria-current=\"page\"] svg",
+        ".seg button[aria-pressed=\"true\"]",
+        ".row[data-current=\"true\"]",
+        ".row[data-current=\"true\"] .rule-id, .row[data-current=\"true\"] .age, .row[data-current=\"true\"] .muted",
+        ".row[data-current=\"true\"]::before",
+        ".cb[aria-checked=\"true\"]",
+        ".cb[aria-checked=\"true\"] svg",
+        ".cb[aria-disabled=\"true\"]",
+        ".rc[aria-checked=\"true\"]",
+        ".switch[aria-checked=\"true\"]",
+        ".switch[aria-checked=\"true\"]::after",
+        ".desk.dark .tray-btn:hover, .desk.dark .tray-btn[aria-expanded=\"true\"]",
+        ".desk.light .tray-btn:hover, .desk.light .tray-btn[aria-expanded=\"true\"]",
+        ".toast",
+        ".toast svg",
+        ".toast .btn",
+        ".view.entering > *",
+        ".nav-link > span:not(.count)",
+        ".cb[aria-checked=\"true\"]::before"
+      ],
+      "dynamic_markup": true,
+      "limitation": "Source reachability only; cascade, visibility, selector relationships and runtime states require browser inspection."
+    },
+    "composition_signature": "{\"regions\":[\"nav\",\"header\",\"main\"],\"layouts\":[\"grid-template-columns: var(--nav-w) minmax(0, 1fr)\",\"flex-direction: column\",\"grid-template-columns: minmax(0, 1fr)\",\"flex-direction: row\"],\"media\":[\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\"]}",
+    "token_adherence_pct": 93,
+    "tokenized_values": 85,
+    "literal_values": 6,
+    "spacing_on_grid": 0,
+    "spacing_off_grid": 2,
+    "depth_strategies": [
+      "borders"
+    ],
+    "depth_counts": {
+      "borders": 8,
+      "shadows": 0,
+      "blur": 1
+    },
+    "font_families": [
+      "jetbrains mono"
+    ],
+    "display_face": null,
+    "font_delivery": {
+      "font_face_blocks": 0,
+      "webfont_linked": true,
+      "stylesheet_urls": [
+        "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      ],
+      "declared_families": [
+        "inter",
+        "jetbrains mono"
+      ],
+      "delivered_families": [
+        "jetbrains mono"
+      ],
+      "undelivered_families": [],
+      "delivered": true
+    },
+    "max_font_size_px": 16,
+    "font_size_count": 4,
+    "fluid_type": false,
+    "keyframes": 4,
+    "animated_declarations": 2,
+    "reduced_motion_handled": true,
+    "motion": {
+      "designed": false,
+      "transition_only": false,
+      "transitions": 1,
+      "keyframes": 4,
+      "keyframe_names": [
+        "shimmer",
+        "fade",
+        "enter",
+        "rise"
+      ],
+      "applied_keyframes": 2,
+      "applied_keyframe_names": [
+        "rise",
+        "enter"
+      ],
+      "unapplied_keyframes": [
+        "shimmer",
+        "fade"
+      ],
+      "animated_declarations": 2,
+      "ambient_loops": 0,
+      "signature": false,
+      "signature_kinds": [],
+      "scroll_reveal": false,
+      "reduced_motion_handled": true,
+      "reduced_motion_declared": true,
+      "reduced_motion_effective": true
+    },
+    "states_present": [
+      "loading",
+      "empty",
+      "error",
+      "disabled",
+      "focus"
+    ],
+    "states_missing": [],
+    "interactive_surface": true,
+    "surface_capabilities": {
+      "focusable": true,
+      "controls": true,
+      "data_entry": false,
+      "async_work": true,
+      "collections": true
+    },
+    "states_owed": [
+      "loading",
+      "empty",
+      "error",
+      "disabled",
+      "focus"
+    ],
+    "states_unmet": [],
+    "max_card_nesting": 2,
+    "max_card_sibling_run": 2,
+    "card_sibling_class": "panel link",
+    "emoji_glyphs": [],
+    "em_dash_prose": 0,
+    "prototype_anchors": true,
+    "primary_marker": true,
+    "tour_marker": true,
+    "media_elements": 0,
+    "media_evidence": {
+      "status": "absent",
+      "candidates": 0,
+      "verified": 0,
+      "unverified": 0,
+      "items": []
+    },
+    "native_dialog_calls": [],
+    "structured_inputs_without_semantics": [],
+    "destructive_controls": 5,
+    "dialog_machinery": true,
+    "kanban_surface": false,
+    "dnd_markers": false,
+    "management_surface": true,
+    "widget_markers": true,
+    "palette": {
+      "color_literals": 98,
+      "chromatic_share_pct": 16,
+      "hue_clusters": 4,
+      "accent_hue": 83,
+      "accent_chroma": 0.132,
+      "ground": {
+        "hex": "#0b0a08",
+        "l": 0.15,
+        "c": 0.005,
+        "h": 86,
+        "pole": "dark"
+      },
+      "origin": "identity",
+      "provenance": {
+        "reason": "identity_record",
+        "draw": {
+          "source": "record",
+          "path": ".aioson/context/features/c-drive-space-guard/design-seed.json",
+          "labels": [
+            "duo-accent-148",
+            "mono-285",
+            "mono-115"
+          ]
+        },
+        "closest_candidate": null,
+        "delta_deg": null
+      }
+    },
+    "tells": {
+      "active": 0,
+      "present": [],
+      "gradient_text": 0,
+      "colored_side_border": 0,
+      "kicker_above_heading": 0,
+      "icon_tile_stack": 0,
+      "chromatic_glow": 0,
+      "block_shadow": 0,
+      "saturated_display_faces": [],
+      "bounce_easing": 0,
+      "tiny_text": 0,
+      "buzzwords": 0,
+      "negation_pivots": 0,
+      "sanctioned_faces": []
+    },
+    "surface_mode": {
+      "mode": "operate",
+      "source": "declared",
+      "detected": "operate",
+      "operate_score": 6,
+      "brand_score": 1,
+      "operate_signals": [
+        "management markers",
+        "data table",
+        "sidebar shell",
+        "toolbar / tabs"
+      ],
+      "brand_signals": [
+        "section rhythm"
+      ]
+    },
+    "utility_classes": {
+      "tokens": 659,
+      "utility": 0,
+      "share": 0
+    },
+    "embedded_assets": {
+      "bytes": 0,
+      "authored_style_bytes": 0,
+      "authored_style_share_pct": 0,
+      "markup_bytes": 0,
+      "markup_share_pct": 0,
+      "quarantined_bytes": 0,
+      "kinds": {}
+    },
+    "craft": {
+      "measured": true,
+      "mode": "operate",
+      "active_levers": 2,
+      "lever_count": 4,
+      "levers": {
+        "typeface": true,
+        "material": false,
+        "motion": false,
+        "chrome": true
+      },
+      "material_techniques": [
+        "blur"
+      ],
+      "material_depth": 1,
+      "browser_surfaces": {
+        "count": 6,
+        "present": [
+          "::selection",
+          "caret-color",
+          "scrollbar",
+          ":focus-visible",
+          "underline tuning",
+          "tabular numerals"
+        ]
+      },
+      "weight": {
+        "scored": false,
+        "reason": "operate surface: the premium axis is precision, not weight"
+      },
+      "precision": {
+        "scored": true,
+        "score": 93,
+        "bar": 60,
+        "grades": {
+          "typeface": 2,
+          "tokens": 2,
+          "rhythm": 2,
+          "states": 2,
+          "chrome": 2,
+          "tells": 2,
+          "dialect": 1
+        }
+      },
+      "unapplied_effects": [],
+      "gradient_count": 0,
+      "layered_shadow_declarations": 0,
+      "grain_noise": false,
+      "blend_modes": 0,
+      "mask_layers": 0,
+      "modern_color_functions": 1,
+      "background_images": 0,
+      "transition_declarations": 1,
+      "scroll_reveal": false,
+      "modern_css": [
+        "oklch/color-mix",
+        "popover/dialog"
+      ],
+      "modern_css_capabilities": {
+        "features": [
+          "oklch/color-mix",
+          "popover/dialog"
+        ],
+        "capabilities": {
+          "architecture": {
+            "present": [],
+            "count": 0,
+            "active": false
+          },
+          "responsive": {
+            "present": [],
+            "count": 0,
+            "active": false
+          },
+          "color": {
+            "present": [
+              "oklch/color-mix"
+            ],
+            "count": 1,
+            "active": true
+          },
+          "typography": {
+            "present": [],
+            "count": 0,
+            "active": false
+          },
+          "interaction": {
+            "present": [
+              "popover/dialog"
+            ],
+            "count": 1,
+            "active": true
+          },
+          "motion": {
+            "present": [],
+            "count": 0,
+            "active": false
+          },
+          "performance": {
+            "present": [],
+            "count": 0,
+            "active": false
+          }
+        },
+        "active_capabilities": 2,
+        "capability_count": 7
+      }
+    },
+    "design_choices": {
+      "register": null,
+      "composition_family": "régua + lista densa + gate ancorado",
+      "material_family": "tinta quente com regras de 1px e Pauta; sem sombras fora do modal",
+      "motion_family": "feedback de estado abaixo de 150 ms; o segmento projetado desliza ao selecionar; progresso de varredura em zinco; estático com `prefers-reduced-motion"
+    },
+    "files": [
+      ".aioson/briefings/c-drive-space-guard/prototype.html"
+    ],
+    "corpus": {
+      "documents": 1,
+      "stylesheets": 0,
+      "components": 0,
+      "files_total": 1,
+      "truncated": 0
+    },
+    "motion_ambition": {
+      "asked": 9,
+      "signature_asked": false,
+      "met": false,
+      "delivered": {
+        "signature": false,
+        "signature_kinds": [],
+        "keyframes": 4,
+        "animated_declarations": 2,
+        "ambient_loops": 0,
+        "scroll_reveal": false
+      }
+    },
+    "manifest_visual_direction": true,
+    "manifest_runtime_matrix": [
+      {
+        "name": "entry",
+        "route": "#/painel",
+        "state": null
+      },
+      {
+        "name": "primary",
+        "route": "#/revisao",
+        "state": null
+      },
+      {
+        "name": "loading",
+        "route": "#/revisao?state=scanning",
+        "state": "loading"
+      },
+      {
+        "name": "empty",
+        "route": "#/revisao?state=empty",
+        "state": "empty"
+      },
+      {
+        "name": "error",
+        "route": "#/revisao?state=ai-off",
+        "state": "error"
+      },
+      {
+        "name": "success",
+        "route": "#/execucao?state=done",
+        "state": "success"
+      },
+      {
+        "name": "partial-batch",
+        "route": "#/execucao?state=partial",
+        "state": "error"
+      },
+      {
+        "name": "recovered-batch",
+        "route": "#/execucao?state=recovered",
+        "state": "success"
+      },
+      {
+        "name": "docker",
+        "route": "#/docker",
+        "state": null
+      },
+      {
+        "name": "docker-uac-refused",
+        "route": "#/docker?state=uac-refused",
+        "state": "error"
+      },
+      {
+        "name": "quarantine",
+        "route": "#/quarentena",
+        "state": null
+      },
+      {
+        "name": "quarantine-d-unavailable",
+        "route": "#/quarentena?state=d-unavailable",
+        "state": "error"
+      },
+      {
+        "name": "quarantine-empty",
+        "route": "#/quarentena?state=empty",
+        "state": "empty"
+      },
+      {
+        "name": "history",
+        "route": "#/historico",
+        "state": null
+      },
+      {
+        "name": "settings-invalid",
+        "route": "#/config?state=invalid",
+        "state": "error"
+      },
+      {
+        "name": "tray-critical",
+        "route": "#/bandeja?state=critico",
+        "state": null
+      }
+    ],
+    "manifest_quality_evidence": true,
+    "manifest_identity": ".aioson/briefings/c-drive-space-guard/identity.md",
+    "manifest_references": "extracted",
+    "manifest_seed_labels": [],
+    "palette_repeat": {
+      "project": "aioson-com",
+      "delta_deg": 1,
+      "reason": "same accent family with the ground polarity flipped",
+      "same_face": false,
+      "same_composition": false,
+      "same_material": false,
+      "same_motion": false
+    },
+    "fingerprint_recorded": true,
+    "assurance": {
+      "verdict": "pass",
+      "reasons": [],
+      "static_craft_verified": true,
+      "runtime_craft_verified": true
+    },
+    "runtime": {
+      "available": true,
+      "entry": ".aioson/briefings/c-drive-space-guard/prototype.html",
+      "viewports": [
+        {
+          "name": "desktop",
+          "route": "entry",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 12,
+          "text_samples": 96,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 13,
+            "folds_occupancy_pct": [
+              13
+            ],
+            "folds_avg_occupancy_pct": 13,
+            "folds_pixels_pct": [
+              17
+            ],
+            "ground": "#080808"
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "entry",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 72,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 3,
+            "first_fold_occupancy_pct": 18,
+            "folds_occupancy_pct": [
+              18,
+              17,
+              18
+            ],
+            "folds_avg_occupancy_pct": 18
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "primary",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 17,
+          "text_samples": 204,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 3,
+            "first_fold_occupancy_pct": 12,
+            "folds_occupancy_pct": [
+              12,
+              0,
+              3
+            ],
+            "folds_avg_occupancy_pct": 5,
+            "folds_pixels_pct": [
+              21,
+              13,
+              13
+            ],
+            "ground": "#080808"
+          },
+          "primary_markers": 1,
+          "primary_visible": 1,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "primary",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 2,
+          "small_tap_targets": 0,
+          "text_samples": 118,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 3,
+            "first_fold_occupancy_pct": 19,
+            "folds_occupancy_pct": [
+              19,
+              0,
+              0
+            ],
+            "folds_avg_occupancy_pct": 6
+          },
+          "primary_markers": 1,
+          "primary_visible": 1,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "loading",
+          "state": "loading",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 4,
+          "text_samples": 49,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 6,
+            "folds_occupancy_pct": [
+              6
+            ],
+            "folds_avg_occupancy_pct": 6
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "loading",
+          "state": "loading",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 22,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 11,
+            "folds_occupancy_pct": [
+              11
+            ],
+            "folds_avg_occupancy_pct": 11
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "empty",
+          "state": "empty",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 6,
+          "text_samples": 49,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 10,
+            "folds_occupancy_pct": [
+              10
+            ],
+            "folds_avg_occupancy_pct": 10
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "empty",
+          "state": "empty",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 21,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 28,
+            "folds_occupancy_pct": [
+              28
+            ],
+            "folds_avg_occupancy_pct": 28
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "error",
+          "state": "error",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 18,
+          "text_samples": 188,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 3,
+            "first_fold_occupancy_pct": 13,
+            "folds_occupancy_pct": [
+              13,
+              0,
+              1
+            ],
+            "folds_avg_occupancy_pct": 5
+          },
+          "primary_markers": 1,
+          "primary_visible": 1,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "error",
+          "state": "error",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 2,
+          "small_tap_targets": 0,
+          "text_samples": 121,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 3,
+            "first_fold_occupancy_pct": 25,
+            "folds_occupancy_pct": [
+              25,
+              6,
+              0
+            ],
+            "folds_avg_occupancy_pct": 10
+          },
+          "primary_markers": 1,
+          "primary_visible": 1,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "success",
+          "state": "success",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 6,
+          "text_samples": 77,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 4,
+            "folds_occupancy_pct": [
+              4
+            ],
+            "folds_avg_occupancy_pct": 4
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "success",
+          "state": "success",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 60,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 2,
+            "first_fold_occupancy_pct": 9,
+            "folds_occupancy_pct": [
+              9,
+              0
+            ],
+            "folds_avg_occupancy_pct": 5
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "partial-batch",
+          "state": "error",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 6,
+          "text_samples": 67,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 7,
+            "folds_occupancy_pct": [
+              7
+            ],
+            "folds_avg_occupancy_pct": 7
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "partial-batch",
+          "state": "error",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 50,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 2,
+            "first_fold_occupancy_pct": 18,
+            "folds_occupancy_pct": [
+              18,
+              0
+            ],
+            "folds_avg_occupancy_pct": 9
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "recovered-batch",
+          "state": "success",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 6,
+          "text_samples": 79,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 9,
+            "folds_occupancy_pct": [
+              9
+            ],
+            "folds_avg_occupancy_pct": 9
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "recovered-batch",
+          "state": "success",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 62,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 2,
+            "first_fold_occupancy_pct": 23,
+            "folds_occupancy_pct": [
+              23,
+              0
+            ],
+            "folds_avg_occupancy_pct": 12
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "docker",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 7,
+          "text_samples": 70,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 2,
+            "first_fold_occupancy_pct": 12,
+            "folds_occupancy_pct": [
+              12,
+              4
+            ],
+            "folds_avg_occupancy_pct": 8,
+            "folds_pixels_pct": [
+              11,
+              8
+            ],
+            "ground": "#181818"
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "docker",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 53,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 3,
+            "first_fold_occupancy_pct": 14,
+            "folds_occupancy_pct": [
+              14,
+              14,
+              16
+            ],
+            "folds_avg_occupancy_pct": 15
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "docker-uac-refused",
+          "state": "error",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 7,
+          "text_samples": 55,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 17,
+            "folds_occupancy_pct": [
+              17
+            ],
+            "folds_avg_occupancy_pct": 17
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "docker-uac-refused",
+          "state": "error",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 38,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 3,
+            "first_fold_occupancy_pct": 19,
+            "folds_occupancy_pct": [
+              19,
+              15,
+              27
+            ],
+            "folds_avg_occupancy_pct": 20
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "quarantine",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 6,
+          "text_samples": 43,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 9,
+            "folds_occupancy_pct": [
+              9
+            ],
+            "folds_avg_occupancy_pct": 9,
+            "folds_pixels_pct": [
+              7
+            ],
+            "ground": "#080808"
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "quarantine",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 20,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 26,
+            "folds_occupancy_pct": [
+              26
+            ],
+            "folds_avg_occupancy_pct": 26
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "quarantine-d-unavailable",
+          "state": "error",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 7,
+          "text_samples": 46,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 14,
+            "folds_occupancy_pct": [
+              14
+            ],
+            "folds_avg_occupancy_pct": 14
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "quarantine-d-unavailable",
+          "state": "error",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 23,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 30,
+            "folds_occupancy_pct": [
+              30
+            ],
+            "folds_avg_occupancy_pct": 30
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "quarantine-empty",
+          "state": "empty",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 5,
+          "text_samples": 26,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 12,
+            "folds_occupancy_pct": [
+              12
+            ],
+            "folds_avg_occupancy_pct": 12
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "quarantine-empty",
+          "state": "empty",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 9,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 32,
+            "folds_occupancy_pct": [
+              32
+            ],
+            "folds_avg_occupancy_pct": 32
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "history",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 4,
+          "text_samples": 37,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 6,
+            "folds_occupancy_pct": [
+              6
+            ],
+            "folds_avg_occupancy_pct": 6,
+            "folds_pixels_pct": [
+              6
+            ],
+            "ground": "#080808"
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "history",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 15,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 9,
+            "folds_occupancy_pct": [
+              9
+            ],
+            "folds_avg_occupancy_pct": 9
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "settings-invalid",
+          "state": "error",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 22,
+          "text_samples": 112,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 3,
+            "first_fold_occupancy_pct": 20,
+            "folds_occupancy_pct": [
+              20,
+              10,
+              8
+            ],
+            "folds_avg_occupancy_pct": 13
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "settings-invalid",
+          "state": "error",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 1,
+          "text_samples": 89,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 3,
+            "first_fold_occupancy_pct": 30,
+            "folds_occupancy_pct": [
+              30,
+              20,
+              9
+            ],
+            "folds_avg_occupancy_pct": 20
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "tray-critical",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 6,
+          "text_samples": 39,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 31,
+            "folds_occupancy_pct": [
+              31
+            ],
+            "folds_avg_occupancy_pct": 31,
+            "folds_pixels_pct": [
+              32
+            ],
+            "ground": "#080808"
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "tray-critical",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 2,
+          "text_samples": 22,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 2,
+            "first_fold_occupancy_pct": 25,
+            "folds_occupancy_pct": [
+              25,
+              94
+            ],
+            "folds_avg_occupancy_pct": 60
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        }
+      ],
+      "assurance": {
+        "craft_verified": true,
+        "probe_runs": 32,
+        "expected_runs": 32,
+        "routes_verified": [
+          "entry",
+          "primary",
+          "loading",
+          "empty",
+          "error",
+          "success",
+          "partial-batch",
+          "recovered-batch",
+          "docker",
+          "docker-uac-refused",
+          "quarantine",
+          "quarantine-d-unavailable",
+          "quarantine-empty",
+          "history",
+          "settings-invalid",
+          "tray-critical"
+        ],
+        "states_verified": [
+          "disabled",
+          "loading",
+          "empty",
+          "error",
+          "success"
+        ],
+        "font_failures": [],
+        "broken_media": [],
+        "material_techniques": [
+          "gradients",
+          "blur"
+        ],
+        "max_font_size_px": 44,
+        "craft_axes": {
+          "typeface": true,
+          "display_scale": false,
+          "material": true,
+          "motion": false,
+          "evidence": false
+        },
+        "density": {
+          "folds": 1,
+          "first_fold_occupancy_pct": 6,
+          "folds_occupancy_pct": [
+            6
+          ],
+          "folds_avg_occupancy_pct": 6,
+          "folds_pixels_pct": [
+            6
+          ],
+          "ground": "#080808",
+          "scope": "history / desktop",
+          "floor": 35,
+          "enforced": false,
+          "register": null
+        }
+      },
+      "screenshots": [
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/entry-desktop.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/entry-mobile.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/primary-desktop.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/primary-mobile.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/loading-desktop.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/loading-mobile.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/empty-desktop.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/empty-mobile.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/error-desktop.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/error-mobile.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/success-desktop.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/success-mobile.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/partial-batch-desktop.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/partial-batch-mobile.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/recovered-batch-desktop.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/recovered-batch-mobile.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/docker-desktop.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/docker-mobile.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/docker-uac-refused-desktop.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/docker-uac-refused-mobile.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/quarantine-desktop.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/quarantine-mobile.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/quarantine-d-unavailable-desktop.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/quarantine-d-unavailable-mobile.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/quarantine-empty-desktop.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/quarantine-empty-mobile.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/history-desktop.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/history-mobile.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/settings-invalid-desktop.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/settings-invalid-mobile.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/tray-critical-desktop.png",
+        ".aioson/context/features/c-drive-space-guard/visual-screenshots/tray-critical-mobile.png"
+      ],
+      "screenshot_capture": {
+        "dir": ".aioson/context/features/c-drive-space-guard/visual-screenshots",
+        "mode": "viewport",
+        "count": 32,
+        "bytes": 2364209
+      },
+      "findings": {
+        "issues": [],
+        "warnings": [
+          "primary / mobile: `button` extends outside the viewport — intentional bleed or a layout break",
+          "primary / mobile: `span.mono` extends outside the viewport — intentional bleed or a layout break",
+          "error / mobile: `button` extends outside the viewport — intentional bleed or a layout break",
+          "error / mobile: `span.mono` extends outside the viewport — intentional bleed or a layout break",
+          "settings-invalid / mobile: 1 tap target(s) under 44px (button.switch 48x28)",
+          "tray-critical / mobile: 2 tap target(s) under 44px (button 122x30, button.tray-btn 32x32)"
+        ]
+      },
+      "carried_from": "2026-12-03T23:59:58.792Z"
+    }
+  },
+  "input_fingerprint": {
+    "algorithm": "sha256",
+    "digest": "487790d31aca8402eba98c54b5b23cdac123ed8c4d6f7f74a6262efb480116c1",
+    "files": [
+      {
+        "path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+        "sha256": "4111bccb7dd027da15fbb5ea0bb7a724a3284c912d2e49400329059fd764d0e6"
+      },
+      {
+        "path": ".aioson/briefings/c-drive-space-guard/identity.md",
+        "sha256": "dba7765dc913913b635352936b466a45ea6c9a189b2bb3dcdf0ee116ceb1f919"
+      },
+      {
+        "path": ".aioson/briefings/c-drive-space-guard/prototype-manifest.md",
+        "sha256": "0cd7b896c490a819656dbf746d043a003846875522ddf80c6049b8063bd171f5"
+      },
+      {
+        "path": ".aioson/briefings/c-drive-space-guard/prototype.html",
+        "sha256": "f51d81ce06481242f46fc1bf74808e5b14241aa3cbb121f30b3a91bc62422f8a"
+      }
+    ]
+  },
+  "exitCode": 0,
+  "measured_at": "2026-12-04T00:01:00.159Z"
+}

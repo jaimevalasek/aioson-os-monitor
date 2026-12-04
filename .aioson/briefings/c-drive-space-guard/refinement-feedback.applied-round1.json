@@ -1,0 +1,621 @@
+{
+  "schema_version": "1.2",
+  "briefing_slug": "c-drive-space-guard",
+  "source_briefing_path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+  "source_hash": "392ed716d2e5f944a94e3f711202ef1d428309d0b82fa728b1abbadbed51a03a",
+  "review_generated_at": "2026-12-03T22:05:14.583Z",
+  "last_modified_at": "2026-12-03T22:42:18.726Z",
+  "export_method": "file-system-access",
+  "round": 1,
+  "sections": [
+    {
+      "id": "context",
+      "title": "Context",
+      "source_path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+      "original_text": "O dono desenvolve no Windows 11 Pro com um fluxo pesado de ferramentas de dev: Tauri/Rust (`aioson-play`), monorepos Node/pnpm (`aioson-play-online` e mais ~70 projetos com `node_modules` em `C:\\dev`), WSL, Docker Desktop, Playwright e CLIs de IA (Claude Code e Codex). Esse fluxo gera lixo regenerável continuamente no `C:`. O dono já teve que mover as distros WSL para o `D:` para sobreviver. O `D:` e o `E:` têm espaço de sobra.\n\nProjeto: app desktop pessoal instalável (Tauri 2 + Svelte/TS, ver `.aioson/context/project.context.md`), classificação SMALL. Não é app do AIOSON Play.\n\n**Fotografia do disco em 2026-12-03 (medida nesta sessão, somente leitura):**\n\n| Drive | Usado | Livre |\n|---|---|---|\n| `C:` | 424,7 GB | 40,1 GB |\n| `D:` | 2.885,1 GB | 840,9 GB |\n| `E:` | 1.524,8 GB | 338,2 GB |\n\n**Maiores ocupantes de lixo regenerável ou suspeito no `C:` (medidos):**\n\n| Fonte | Caminho | Tamanho | Observação |\n|---|---|---|---|\n| Disco virtual do Docker Desktop | `C:\\WSL\\DockerDesktopData\\disk\\docker_data.vhdx` | **118,33 GB** | `docker system df`: 47 imagens (20,68 GB recuperáveis), 379 entradas de build cache (46,07 GB, 14,98 GB marcados como recuperáveis, 0 ativas), 34 volumes (2,87 GB recuperáveis), 18 containers (0,73 GB recuperáveis). O `.vhdx` dinâmico não encolhe sozinho após o prune. |\n| Build do Cargo (Tauri) | `C:\\dev\\aioson-play\\src-tauri\\target` | **19,57 GB** | Tem `CACHEDIR.TAG`, o marcador padrão de diretório de cache. Projeto em desenvolvimento ativo. |\n| Store do pnpm | `%LOCALAPPDATA%\\pnpm` | 7,54 GB | Compartilhado por vários projetos. |\n| Sessões do Codex | `%USERPROFILE%\\.codex\\sessions` | 5,65 GB | Total de `.codex` = 8,09 GB (inclui `packages` 1,2 GB e `.sandbox-bin` 0,5 GB). |\n| Projetos/sessões do Claude Code | `%USERPROFILE%\\.claude\\projects` | 4,47 GB | Total de `.claude` = 4,66 GB. **Contém pastas `memory/` que não podem ser apagadas.** |\n| Artefatos de release | `C:\\dev\\aioson-play\\release-artifacts` | 3,54 GB | Pode ser a única cópia de um build distribuído. |\n| Navegadores do Playwright | `%LOCALAPPDATA%\\ms-playwright` | 2,49 GB | Regenerável (`npx playwright install`). |\n| Toolchains Rust | `%USERPROFILE%\\.rustup\\toolchains` | 2,06 GB | Necessário para compilar; só toolchains antigas são lixo. |\n| Registry do Cargo | `%USERPROFILE%\\.cargo\\registry` | 1,86 GB | Regenerável (re-download). |\n| Runtime do AIOSON no Play | `C:\\dev\\aioson-play\\.aioson` | 1,47 GB | Contém `aios.sqlite` e logs de build. |\n| Temp do usuário | `%LOCALAPPDATA%\\Temp` | 1,32 GB | — |\n| `node_modules` | 73 pastas em `C:\\dev` (prof. ≤ 4) | `aioson-play` 0,99 GB; `aioson-play-online` 0,82 GB; demais não medidos | Regeneráveis (`pnpm install`). |\n| Config/cache do Docker CLI | `%USERPROFILE%\\.docker` | 0,98 GB | — |\n| Pasta espúria por bug de caminho | `C:\\dev\\aioson-play-online\\C:\\Program Files\\Git\\home\\jaime` | ~0 MB | Criada por conversão de caminho do Git Bash/MSYS. Sinal de bug de ferramenta. |\n\nLocais do Windows medidos e hoje irrelevantes: `C:\\Windows\\Temp` (1 MB), `SoftwareDistribution\\Download` (0 MB), `Windows.old` (inexistente), Lixeira (69 MB), caches do VS Code (~340 MB somados).\n\n**WSL (registro `Lxss`):** `Ubuntu`, `aioson-crp-validation` e `aioson-vps-bench` já estão no `D:`. Só `docker-desktop` continua no `C:` (`C:\\WSL\\DockerDesktopData`). Ou seja, o problema de WSL que o dono descreveu hoje é, na prática, o **disco do Docker Desktop**.\n\n**Ferramentas de IA disponíveis na máquina:** Claude Code 2.1.322 (`claude -p`, `--output-format`, `--json-schema`, `--allowedTools`/`--disallowedTools`) e Codex CLI 0.173.0 (`codex exec`, `--sandbox read-only`, `--output-schema`, `--json`). As duas suportam execução headless com saída estruturada e modo somente leitura.\n\n**Decisões do dono nesta sessão (2026-12-03):**\n- D-01 **Papel da IA:** revisora de candidatos. Um scanner Rust acha os candidatos por regras; a IA recebe só metadados e classifica o risco e explica. Investigação livre fica de fora do MVP.\n- D-02 **Modo de exclusão:** por categoria. O regenerável é apagado de vez após a confirmação. O incerto vai para uma quarentena no `D:` e expira em N dias. Motivo: a Lixeira fica no próprio `C:` e não libera espaço.\n- D-03 **Docker:** recomendar mover a imagem de disco para o `D:` (passo guiado, uma vez) **e** oferecer prune + compactação do `.vhdx` como limpeza.\n- D-04 **Gatilho:** dois níveis configuráveis. Aviso em ~15 GB livres (ícone amarelo e análise em segundo plano) e crítico em 5 GB (notificação e lista pronta).\n- Regra fixa do dono, não negociável: **nunca apagar sozinho, sempre com confirmação do usuário**.",
+      "original_hash": "dd911db45d5bd3fe6cc9706a3cc2a6a8d12f6d4e8c27e21885a5f3347a039b8b",
+      "current_text": "O dono desenvolve no Windows 11 Pro com um fluxo pesado de ferramentas de dev: Tauri/Rust (`aioson-play`), monorepos Node/pnpm (`aioson-play-online` e mais ~70 projetos com `node_modules` em `C:\\dev`), WSL, Docker Desktop, Playwright e CLIs de IA (Claude Code e Codex). Esse fluxo gera lixo regenerável continuamente no `C:`. O dono já teve que mover as distros WSL para o `D:` para sobreviver. O `D:` e o `E:` têm espaço de sobra.\n\nProjeto: app desktop pessoal instalável (Tauri 2 + Svelte/TS, ver `.aioson/context/project.context.md`), classificação SMALL. Não é app do AIOSON Play.\n\n**Fotografia do disco em 2026-12-03 (medida nesta sessão, somente leitura):**\n\n| Drive | Usado | Livre |\n|---|---|---|\n| `C:` | 424,7 GB | 40,1 GB |\n| `D:` | 2.885,1 GB | 840,9 GB |\n| `E:` | 1.524,8 GB | 338,2 GB |\n\n**Maiores ocupantes de lixo regenerável ou suspeito no `C:` (medidos):**\n\n| Fonte | Caminho | Tamanho | Observação |\n|---|---|---|---|\n| Disco virtual do Docker Desktop | `C:\\WSL\\DockerDesktopData\\disk\\docker_data.vhdx` | **118,33 GB** | `docker system df`: 47 imagens (20,68 GB recuperáveis), 379 entradas de build cache (46,07 GB, 14,98 GB marcados como recuperáveis, 0 ativas), 34 volumes (2,87 GB recuperáveis), 18 containers (0,73 GB recuperáveis). O `.vhdx` dinâmico não encolhe sozinho após o prune. |\n| Build do Cargo (Tauri) | `C:\\dev\\aioson-play\\src-tauri\\target` | **19,57 GB** | Tem `CACHEDIR.TAG`, o marcador padrão de diretório de cache. Projeto em desenvolvimento ativo. |\n| Store do pnpm | `%LOCALAPPDATA%\\pnpm` | 7,54 GB | Compartilhado por vários projetos. |\n| Sessões do Codex | `%USERPROFILE%\\.codex\\sessions` | 5,65 GB | Total de `.codex` = 8,09 GB (inclui `packages` 1,2 GB e `.sandbox-bin` 0,5 GB). |\n| Projetos/sessões do Claude Code | `%USERPROFILE%\\.claude\\projects` | 4,47 GB | Total de `.claude` = 4,66 GB. **Contém pastas `memory/` que não podem ser apagadas.** |\n| Artefatos de release | `C:\\dev\\aioson-play\\release-artifacts` | 3,54 GB | Pode ser a única cópia de um build distribuído. |\n| Navegadores do Playwright | `%LOCALAPPDATA%\\ms-playwright` | 2,49 GB | Regenerável (`npx playwright install`). |\n| Toolchains Rust | `%USERPROFILE%\\.rustup\\toolchains` | 2,06 GB | Necessário para compilar; só toolchains antigas são lixo. |\n| Registry do Cargo | `%USERPROFILE%\\.cargo\\registry` | 1,86 GB | Regenerável (re-download). |\n| Runtime do AIOSON no Play | `C:\\dev\\aioson-play\\.aioson` | 1,47 GB | Contém `aios.sqlite` e logs de build. |\n| Temp do usuário | `%LOCALAPPDATA%\\Temp` | 1,32 GB | — |\n| `node_modules` | 73 pastas em `C:\\dev` (prof. ≤ 4) | `aioson-play` 0,99 GB; `aioson-play-online` 0,82 GB; demais não medidos | Regeneráveis (`pnpm install`). |\n| Config/cache do Docker CLI | `%USERPROFILE%\\.docker` | 0,98 GB | — |\n| Pasta espúria por bug de caminho | `C:\\dev\\aioson-play-online\\C:\\Program Files\\Git\\home\\jaime` | ~0 MB | Criada por conversão de caminho do Git Bash/MSYS. Sinal de bug de ferramenta. |\n\nLocais do Windows medidos e hoje irrelevantes: `C:\\Windows\\Temp` (1 MB), `SoftwareDistribution\\Download` (0 MB), `Windows.old` (inexistente), Lixeira (69 MB), caches do VS Code (~340 MB somados).\n\n**WSL (registro `Lxss`):** `Ubuntu`, `aioson-crp-validation` e `aioson-vps-bench` já estão no `D:`. Só `docker-desktop` continua no `C:` (`C:\\WSL\\DockerDesktopData`). Ou seja, o problema de WSL que o dono descreveu hoje é, na prática, o **disco do Docker Desktop**.\n\n**Ferramentas de IA disponíveis na máquina:** Claude Code 2.1.322 (`claude -p`, `--output-format`, `--json-schema`, `--allowedTools`/`--disallowedTools`) e Codex CLI 0.173.0 (`codex exec`, `--sandbox read-only`, `--output-schema`, `--json`). As duas suportam execução headless com saída estruturada e modo somente leitura.\n\n**Decisões do dono nesta sessão (2026-12-03):**\n- D-01 **Papel da IA:** revisora de candidatos. Um scanner Rust acha os candidatos por regras; a IA recebe só metadados e classifica o risco e explica. Investigação livre fica de fora do MVP.\n- D-02 **Modo de exclusão:** por categoria. O regenerável é apagado de vez após a confirmação. O incerto vai para uma quarentena no `D:` e expira em N dias. Motivo: a Lixeira fica no próprio `C:` e não libera espaço.\n- D-03 **Docker:** recomendar mover a imagem de disco para o `D:` (passo guiado, uma vez) **e** oferecer prune + compactação do `.vhdx` como limpeza.\n- D-04 **Gatilho:** dois níveis configuráveis. Aviso em ~15 GB livres (ícone amarelo e análise em segundo plano) e crítico em 5 GB (notificação e lista pronta).\n- Regra fixa do dono, não negociável: **nunca apagar sozinho, sempre com confirmação do usuário**.",
+      "status": "unchanged",
+      "comments_count": 0
+    },
+    {
+      "id": "problem",
+      "title": "Problem",
+      "source_path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+      "original_text": "**JTBD:** Quando o `C:` vai enchendo por causa de lixo que o meu próprio fluxo de dev gera (build do Cargo, `node_modules`, disco do Docker, caches de pnpm/Playwright, sessões das CLIs de IA, temp), eu quero ser avisado antes de travar e receber uma lista explicada do que pode sair com segurança, **para recuperar dezenas de GB em minutos sem caçar pastas na mão e sem apagar algo que eu precise.**\n\nDor atual:\n- O espaço some sem aviso. O dono só percebe quando o Windows já está sem espaço, e às vezes no meio de um build.\n- O maior ocupante (118 GB do Docker) é invisível no Explorer. Ele fica num `.vhdx` que **não encolhe** depois do `docker system prune`, então a limpeza \"óbvia\" não devolve espaço ao `C:`.\n- O que é lixo e o que é valioso fica misturado na mesma árvore. `target` (19,6 GB, regenerável) e `release-artifacts` (3,5 GB, talvez única cópia) estão no mesmo projeto. `.claude\\projects` mistura transcrições antigas com a pasta `memory/`.\n- Paliativo atual: mover coisas para o `D:` manualmente (feito com o WSL) e apagar na mão, sem saber o custo de regenerar.\n\nCusto de não agir: builds e containers falham por falta de espaço; o Windows fica instável abaixo de poucos GB; e o dono perde tempo de desenvolvimento com faxina manual recorrente.",
+      "original_hash": "12d23c554c7fd85ae95bf200df4bf65632eed053540cceb6d4bc35904822fbd8",
+      "current_text": "**JTBD:** Quando o `C:` vai enchendo por causa de lixo que o meu próprio fluxo de dev gera (build do Cargo, `node_modules`, disco do Docker, caches de pnpm/Playwright, sessões das CLIs de IA, temp), eu quero ser avisado antes de travar e receber uma lista explicada do que pode sair com segurança, **para recuperar dezenas de GB em minutos sem caçar pastas na mão e sem apagar algo que eu precise.**\n\nDor atual:\n- O espaço some sem aviso. O dono só percebe quando o Windows já está sem espaço, e às vezes no meio de um build.\n- O maior ocupante (118 GB do Docker) é invisível no Explorer. Ele fica num `.vhdx` que **não encolhe** depois do `docker system prune`, então a limpeza \"óbvia\" não devolve espaço ao `C:`.\n- O que é lixo e o que é valioso fica misturado na mesma árvore. `target` (19,6 GB, regenerável) e `release-artifacts` (3,5 GB, talvez única cópia) estão no mesmo projeto. `.claude\\projects` mistura transcrições antigas com a pasta `memory/`.\n- Paliativo atual: mover coisas para o `D:` manualmente (feito com o WSL) e apagar na mão, sem saber o custo de regenerar.\n\nCusto de não agir: builds e containers falham por falta de espaço; o Windows fica instável abaixo de poucos GB; e o dono perde tempo de desenvolvimento com faxina manual recorrente.",
+      "status": "unchanged",
+      "comments_count": 0
+    },
+    {
+      "id": "proposed-solution",
+      "title": "Proposed solution",
+      "source_path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+      "original_text": "Direção recomendada: **Opção A** de `solution-options.md` (scanner por regras + IA revisora + fila de confirmação), com a Opção C embutida como fallback sem IA e a Opção D aplicada ao Docker. A escolha bate com D-01 a D-04. O @product decide o escopo final.\n\nFluxo proposto:\n\n1. **Monitorar.** O app roda na bandeja e lê o espaço livre do `C:` periodicamente. Ícone verde/amarelo/vermelho conforme os limites de aviso (~15 GB) e crítico (5 GB), ambos configuráveis.\n2. **Varrer.** Ao cruzar o aviso, ou quando o usuário pede \"Analisar agora\", um scanner Rust percorre `C:\\dev\\**` e os locais conhecidos, aplicando um catálogo de regras embutido (ver Tema 2). Cada achado vira um **candidato** com caminho, tamanho, idade, regra, categoria e sinal de \"projeto ativo\".\n3. **Revisar com IA.** Os metadados dos candidatos (nunca o conteúdo dos arquivos) vão para `claude -p` ou `codex exec` em modo somente leitura, com resposta validada por JSON Schema. Por candidato, a IA devolve: risco, explicação em pt-BR, se é regenerável, custo de regenerar e recomendação (apagar / quarentena / manter). Se a IA não estiver disponível ou logada, o app segue só com as regras.\n4. **Confirmar.** Na fila de revisão, o usuário vê o total recuperável, filtra por categoria ou risco, ajusta a seleção (projetos ativos e itens protegidos nunca vêm pré-selecionados) e confirma o lote. **Nada é removido sem esse clique.**\n5. **Executar.** O app, e não a IA, executa o lote: o regenerável é apagado de vez e o incerto vai para a quarentena no `D:`. Mostra o progresso, as falhas por item (arquivo em uso, acesso negado) e o espaço liberado de fato.\n6. **Docker.** Um card próprio mostra o `.vhdx` de 118 GB no `C:` e oferece (a) prune de imagens, build cache, volumes e containers sem uso, seguido de compactação do `.vhdx`, e (b) um guia para mover a imagem de disco para o `D:`, o que resolve a causa.\n7. **Lembrar.** Histórico de limpezas, quarentena com restaurar/expirar e lista de caminhos protegidos.\n\nMelhores candidatos do `expansion-scout.md` para o @product pesar: custo de regenerar por candidato; sinal de projeto ativo; proteção de artefatos únicos; diagnóstico de \"quem encheu o C:\" (Optional V1); detecção de pastas espúrias criadas por bug de caminho (Optional V1).\n\nAlternativas consideradas e não recomendadas para o MVP: IA investigadora livre (Opção B, candidata a V2) e aplicar automaticamente prevenções como `CARGO_TARGET_DIR` no `D:` (V2).",
+      "original_hash": "1b21e3a585dcf53ed74d918aa4f747b3ede39b148c644b6163726274c718dde8",
+      "current_text": "Direção recomendada: **Opção A** de `solution-options.md` (scanner por regras + IA revisora + fila de confirmação), com a Opção C embutida como fallback sem IA e a Opção D aplicada ao Docker. A escolha bate com D-01 a D-04. O @product decide o escopo final.\n\nFluxo proposto:\n\n1. **Monitorar.** O app roda na bandeja e lê o espaço livre do `C:` periodicamente. Ícone verde/amarelo/vermelho conforme os limites de aviso (~15 GB) e crítico (5 GB), ambos configuráveis.\n2. **Varrer.** Ao cruzar o aviso, ou quando o usuário pede \"Analisar agora\", um scanner Rust percorre `C:\\dev\\**` e os locais conhecidos, aplicando um catálogo de regras embutido (ver Tema 2). Cada achado vira um **candidato** com caminho, tamanho, idade, regra, categoria e sinal de \"projeto ativo\".\n3. **Revisar com IA.** Os metadados dos candidatos (nunca o conteúdo dos arquivos) vão para `claude -p` ou `codex exec` em modo somente leitura, com resposta validada por JSON Schema. Por candidato, a IA devolve: risco, explicação em pt-BR, se é regenerável, custo de regenerar e recomendação (apagar / quarentena / manter). Provedor (F1): seletor nas configurações, com Claude Code como padrão; se a chamada falhar ou não houver login, o app tenta o Codex e, sem nenhum dos dois, segue só com as regras. Ao cruzar o aviso, a varredura e a revisão por IA rodam automaticamente em segundo plano, com uma chamada agrupada por cruzamento (F3). A lista por regras aparece primeiro e as explicações da IA chegam depois (F12).\n4. **Confirmar.** Na fila de revisão, o usuário vê o total recuperável, filtra por categoria ou risco, ajusta a seleção (projetos ativos e itens protegidos nunca vêm pré-selecionados) e confirma o lote. **Nada é removido sem esse clique.**\n5. **Executar.** O app, e não a IA, executa o lote: o regenerável é apagado de vez e o incerto vai para a quarentena no `D:`. Mostra o progresso, as falhas por item (arquivo em uso, acesso negado) e o espaço liberado de fato.\n6. **Docker.** Um card próprio mostra o `.vhdx` de 118 GB no `C:` e oferece (a) prune de imagens, build cache, volumes e containers sem uso, seguido de compactação do `.vhdx`, e (b) um guia para mover a imagem de disco para o `D:`, o que resolve a causa.\n7. **Lembrar.** Histórico de limpezas, quarentena com restaurar/expirar e lista de caminhos protegidos.\n\nDecisões da rodada 1 de refinamento sobre os candidatos do `expansion-scout.md`: o custo de regenerar entra no MVP como campo da resposta da IA, com um texto fixo por regra para o caso sem IA (F13). O diagnóstico de \"quem encheu o C:\" fica para a V1 (F14). Regras de limpeza próprias do usuário ficam para a V2; o MVP usa o catálogo embutido, mais \"ignorar sempre\" e caminhos protegidos (F2). O sinal de projeto ativo, a proteção de artefatos únicos e a detecção de pastas espúrias seguem nos Temas 2 e 5.\n\nAlternativas consideradas e não recomendadas para o MVP: IA investigadora livre (Opção B, candidata a V2) e aplicar automaticamente prevenções como `CARGO_TARGET_DIR` no `D:` (V2).",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "themes",
+      "title": "Themes",
+      "source_path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+      "original_text": "### Tema 1 — Monitoramento e gatilhos\n- Leitura periódica do espaço livre do `C:` (intervalo a definir; custo desprezível).\n- Dois limites configuráveis (D-04): aviso ~15 GB e crítico 5 GB. Notificação nativa do Windows no crítico.\n- A varredura não deve rodar em loop enquanto o disco continuar abaixo do limite: uma análise por cruzamento, mais o botão manual.\n- O app em si deve ser leve na bandeja (baixo uso de CPU/RAM quando ocioso).\n\n### Tema 2 — Catálogo de fontes de lixo (regras embutidas)\nCandidatas a regras do MVP, todas evidenciadas na máquina do dono:\n\n| Regra | Detecção | Categoria proposta |\n|---|---|---|\n| `cargo-target` | pasta `target` com `CACHEDIR.TAG` e `Cargo.toml` no pai | regenerável |\n| `node-modules` | `node_modules` com `package.json` no pai | regenerável |\n| `pnpm-store` | `%LOCALAPPDATA%\\pnpm` (via `pnpm store prune`, não exclusão bruta) | regenerável (comando da ferramenta) |\n| `playwright-browsers` | `%LOCALAPPDATA%\\ms-playwright` (versões antigas) | regenerável |\n| `cargo-registry` | `%USERPROFILE%\\.cargo\\registry\\cache` e `src` | regenerável |\n| `rustup-old-toolchains` | toolchains não usadas por nenhum `rust-toolchain` de projeto | incerto |\n| `user-temp` | `%LOCALAPPDATA%\\Temp` (itens com mais de N dias) | regenerável |\n| `windows-temp` | `C:\\Windows\\Temp`, `SoftwareDistribution\\Download` (exige elevação) | regenerável |\n| `docker-prune` | imagens dangling, build cache, volumes e containers sem uso (via `docker` CLI) | regenerável (comando da ferramenta) |\n| `docker-vhdx-compact` | `docker_data.vhdx` maior que o uso real | operação especial |\n| `codex-sessions` | `%USERPROFILE%\\.codex\\sessions` com mais de N dias | incerto (histórico) |\n| `claude-transcripts` | transcrições em `%USERPROFILE%\\.claude\\projects` com mais de N dias, **excluindo `memory/`** | incerto (histórico) |\n| `build-outputs` | `dist`, `coverage`, `test-results` em projetos | regenerável |\n| `release-artifacts` | `release-artifacts` em projetos | protegido por padrão |\n| `stray-path-dirs` | pastas `C:`/`Program Files` aninhadas dentro de projetos | incerto |\n\n### Tema 3 — Análise com IA (revisora, D-01)\n- Entrada: lista de candidatos com metadados (caminho, tamanho, idade, regra, data do último commit do projeto). **Sem conteúdo de arquivos.**\n- Saída: JSON validado por schema, com risco, explicação, se é regenerável, custo de regenerar e recomendação.\n- Invocação: `claude -p --output-format json --json-schema …` com ferramentas desabilitadas, ou `codex exec --sandbox read-only --output-schema …`.\n- **Limite de autoridade:** a IA só classifica candidatos que o scanner encontrou. Ela pode rebaixar um item (de apagar para quarentena ou manter), mas nunca promover para exclusão definitiva algo que a regra marcou como incerto ou protegido. A IA nunca executa a remoção.\n- Fallback: sem IA disponível, o app usa as explicações fixas de cada regra.\n\n### Tema 4 — Revisão e confirmação\n- Fila de revisão agrupada por categoria e fonte, com total recuperável no topo.\n- Seleção individual e em lote; \"ignorar\" e \"ignorar sempre\" (vira caminho protegido).\n- Confirmação explícita do lote, com resumo do que será apagado de vez e do que vai para a quarentena. Nada de `confirm()` nativo: modal do próprio design.\n- Estado vazio: \"nada a limpar\" com o espaço atual.\n\n### Tema 5 — Execução segura\n- Exclusão por categoria (D-02): o regenerável é apagado de vez; o incerto vai para `D:\\…\\quarantine` com retenção de N dias, e pode ser restaurado ou expirado.\n- Caminhos protegidos embutidos: pastas `memory/` do Claude Code, credenciais e configs das CLIs (`auth.json`, `config.toml`, `settings.json`), bancos `*.sqlite` ativos, `release-artifacts`, `.git`.\n- Tratamento de arquivos em uso (ex.: `target` com `rust-analyzer` rodando, Docker ativo): falha por item, sem abortar o lote.\n- Elevação UAC só sob demanda, para operações de sistema (`C:\\Windows\\Temp`, compactar `.vhdx`). O app roda sem elevação no dia a dia.\n- Log de auditoria local: o que foi removido, quando, quanto e por qual regra.\n\n### Tema 6 — Docker e discos virtuais (D-03)\n- Mostrar o tamanho físico do `.vhdx` e o uso real dentro dele (`docker system df`).\n- Limpeza: prune pelos comandos do próprio Docker, depois compactação do `.vhdx` (exige parar o Docker/WSL e elevação; procedimento a pesquisar, ver pergunta 7).\n- Prevenção: guia para mudar a \"Disk image location\" do Docker Desktop para o `D:`, com ganho estimado de ~118 GB no `C:`.\n- As distros WSL no `D:` ficam fora do escopo de limpeza do `C:`, mas podem ser exibidas como informação.\n\n### Tema 7 — Instalação e ciclo de vida\n- Instalador Windows gerado pelo bundler do Tauri (MSI ou NSIS, a definir).\n- Iniciar com o Windows (opcional, configurável), minimizado na bandeja.\n- Dados do app (config, histórico, índice da quarentena) em `%APPDATA%`; conteúdo da quarentena no `D:`.",
+      "original_hash": "5c3b28466e88cb15b22b6862735fcf3079bfaa36830e055f31300f3bba9290d3",
+      "current_text": "### Tema 1 — Monitoramento e gatilhos\n- Leitura periódica do espaço livre do `C:` (padrão: a cada 60 s, configurável; custo desprezível) (F10).\n- Dois limites configuráveis (D-04): aviso 15 GB e crítico 5 GB por padrão (F10). Notificação nativa do Windows no crítico.\n- A varredura não deve rodar em loop enquanto o disco continuar abaixo do limite: uma análise por cruzamento, mais o botão manual. A análise automática inclui a revisão por IA (F3).\n- O app em si deve ser leve na bandeja (baixo uso de CPU/RAM quando ocioso).\n\n### Tema 2 — Catálogo de fontes de lixo (regras embutidas)\nCandidatas a regras do MVP, todas evidenciadas na máquina do dono:\n\n| Regra | Detecção | Categoria proposta |\n|---|---|---|\n| `cargo-target` | pasta `target` com `CACHEDIR.TAG` e `Cargo.toml` no pai | regenerável |\n| `node-modules` | `node_modules` com `package.json` no pai | regenerável |\n| `pnpm-store` | `%LOCALAPPDATA%\\pnpm` (via `pnpm store prune`, não exclusão bruta) | regenerável (comando da ferramenta) |\n| `playwright-browsers` | `%LOCALAPPDATA%\\ms-playwright` (versões antigas) | regenerável |\n| `cargo-registry` | `%USERPROFILE%\\.cargo\\registry\\cache` e `src` | regenerável |\n| `rustup-old-toolchains` | toolchains não usadas por nenhum `rust-toolchain` de projeto | incerto |\n| `user-temp` | `%LOCALAPPDATA%\\Temp` (itens com mais de N dias) | regenerável |\n| `windows-temp` | `C:\\Windows\\Temp`, `SoftwareDistribution\\Download` (exige elevação) | regenerável |\n| `docker-prune` | imagens dangling, build cache, volumes e containers sem uso (via `docker` CLI) | regenerável (comando da ferramenta) |\n| `docker-vhdx-compact` | `docker_data.vhdx` maior que o uso real | operação especial |\n| `codex-sessions` | `%USERPROFILE%\\.codex\\sessions` com mais de 30 dias (F8) | incerto (histórico) → quarentena |\n| `claude-transcripts` | transcrições em `%USERPROFILE%\\.claude\\projects` com mais de 30 dias (F8), **excluindo `memory/`** | incerto (histórico) → quarentena |\n| `build-outputs` | `dist`, `coverage`, `test-results` em projetos | regenerável |\n| `release-artifacts` | `release-artifacts` em projetos | protegido por padrão |\n| `stray-path-dirs` | pastas `C:`/`Program Files` aninhadas dentro de projetos | incerto |\n\nEscopo da varredura (F9): `C:\\dev\\**` mais os locais do catálogo; raízes extras podem ser adicionadas nas configurações.\n\n**Ampliação do catálogo por pesquisa (nota do dono na F9):** o catálogo deve cobrir também WSL, Docker e as pastas do Windows que costumam acumular lixo (por exemplo, caches, logs e dumps em `AppData\\Local` e `AppData\\Roaming`). Antes de fechar a lista de regras no PRD, o @product pesquisa os locais comuns de acúmulo no Windows 11 e nas ferramentas de dev e cita as fontes (pergunta 16). A tabela acima é o piso medido, não o teto.\n\n### Tema 3 — Análise com IA (revisora, D-01)\n- Entrada: lista de candidatos com metadados (caminho, tamanho, idade, regra, data do último commit do projeto). **Sem conteúdo de arquivos.**\n- Saída: JSON validado por schema, com risco, explicação, se é regenerável, custo de regenerar e recomendação.\n- Invocação: `claude -p --no-session-persistence --output-format json --json-schema …` com ferramentas desabilitadas, ou `codex exec --ephemeral --sandbox read-only --output-schema …`. As duas flags de não persistir são obrigatórias, para a IA não gerar sessões novas no `C:` (F7).\n- Provedor (F1): seletor nas configurações, com Claude Code como padrão e fallback encadeado (Claude Code → Codex → só regras).\n- Momento (F3): roda automaticamente ao cruzar o aviso, uma chamada agrupada por cruzamento, e também sob demanda pelo botão \"Analisar agora\".\n- IA lenta (F12): a lista por regras aparece assim que a varredura termina, e as explicações da IA chegam depois e atualizam os itens. Após um timeout (ex.: 120 s), a lista segue sem IA, com o aviso \"revisão por IA indisponível\".\n- Custo de regenerar (F13): campo obrigatório da resposta da IA; sem IA, vale o texto fixo da regra.\n- **Limite de autoridade (F11):** a regra define a categoria. A IA só classifica candidatos que o scanner encontrou. Ela pode rebaixar um item (de apagar para quarentena ou manter), mas nunca promover para exclusão definitiva algo que a regra marcou como incerto ou protegido. A IA nunca executa a remoção.\n- Fallback: sem IA disponível, o app usa as explicações fixas de cada regra.\n\n### Tema 4 — Revisão e confirmação\n- Fila de revisão agrupada por categoria e fonte, com total recuperável no topo.\n- Seleção individual e em lote; \"ignorar\" e \"ignorar sempre\" (vira caminho protegido).\n- Confirmação explícita do lote, com resumo do que será apagado de vez e do que vai para a quarentena. Nada de `confirm()` nativo: modal do próprio design.\n- Estado vazio: \"nada a limpar\" com o espaço atual.\n\n### Tema 5 — Execução segura\n- Exclusão por categoria (D-02): o regenerável é apagado de vez; o incerto vai para `D:\\CleanDev\\quarantine` com retenção padrão de 7 dias (F10), e pode ser restaurado ou expirado. Se o `D:` estiver indisponível, os itens incertos são pulados, nunca apagados de vez.\n- **Revalidação antes de executar (F4):** imediatamente antes de remover ou mover, cada item é conferido de novo: existe, a regra ainda casa, não está protegido e o projeto não está ativo. Se falhar, o item é pulado e o motivo aparece no resultado do lote.\n- **Quarentena, cancelamento e interrupção (F5):** por item, o app copia, verifica e só então apaga a origem. \"Cancelar\" para entre itens e mantém o que já foi feito. Ao reabrir depois de uma interrupção (app fechado, queda de energia), o app retoma ou desfaz o item interrompido e mostra o estado do lote.\n- **Projeto ativo (F11):** commit ou arquivo modificado nos últimos 14 dias. Itens de projeto ativo nunca vêm pré-selecionados.\n- Caminhos protegidos embutidos: pastas `memory/` do Claude Code, credenciais e configs das CLIs (`auth.json`, `config.toml`, `settings.json`), bancos `*.sqlite` ativos, `release-artifacts`, `.git`.\n- Tratamento de arquivos em uso (ex.: `target` com `rust-analyzer` rodando, Docker ativo): falha por item, sem abortar o lote.\n- Elevação UAC só sob demanda, para operações de sistema (`C:\\Windows\\Temp`, compactar `.vhdx`). O app roda sem elevação no dia a dia (F11).\n- Log de auditoria local: o que foi removido, quando, quanto e por qual regra.\n\n### Tema 6 — Docker e discos virtuais (D-03)\n- Mostrar o tamanho físico do `.vhdx` e o uso real dentro dele (`docker system df`).\n- Limpeza em etapas explícitas (F6): (1) prune pelos comandos do próprio Docker, com o Docker rodando; (2) confirmação de parada, mostrando os containers em execução; (3) compactação do `.vhdx` com o Docker e o WSL parados, sob elevação; (4) oferta de reiniciar o Docker. O @product cita o procedimento pesquisado na pergunta 7 antes de fechar os critérios de aceite da compactação.\n- Prevenção: guia para mudar a \"Disk image location\" do Docker Desktop para o `D:`, com ganho estimado de ~118 GB no `C:`.\n- As distros WSL no `D:` ficam fora do escopo de limpeza do `C:`, mas podem ser exibidas como informação.\n\n### Tema 7 — Instalação e ciclo de vida\n- Instalador Windows gerado pelo bundler do Tauri (MSI ou NSIS, a definir).\n- Iniciar com o Windows (opcional, configurável), minimizado na bandeja.\n- Dados do app (config, histórico, índice da quarentena) em `%APPDATA%`; conteúdo da quarentena no `D:`.",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "risks",
+      "title": "Risks",
+      "source_path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+      "original_text": "1. **Apagar algo valioso por engano** (valor/segurança). `release-artifacts` pode ser a única cópia de um build assinado; `.claude\\projects\\*\\memory\\` guarda memória persistente; `aios.sqlite` é estado de runtime. Mitigação: proteção embutida, categoria \"incerto\" vai para a quarentena, IA sem poder de promover exclusão, confirmação obrigatória.\n2. **Prune do Docker não libera o `C:`** (viabilidade). Sem compactar o `.vhdx`, os ~39 GB recuperáveis continuam ocupando o `C:`. Compactar exige parar o Docker e ter permissão de admin, e corromper o disco seria catastrófico (perda de volumes com dados). Mitigação: pesquisar o procedimento oficial (pergunta 7) e exigir o Docker parado com verificação antes.\n3. **Limite de 5 GB tarde demais** (viabilidade). Compactar o `.vhdx` e mover itens para a quarentena podem precisar de espaço temporário, e a chamada de IA escreve sessões no próprio `C:`. Mitigado pelo nível de aviso em ~15 GB (D-04); validar se é suficiente.\n4. **A própria IA gera lixo no `C:`** (viabilidade). Cada `claude -p`/`codex exec` pode persistir uma nova sessão em `.claude`/`.codex`, que já somam 12,7 GB. Mitigação: verificar como desativar a persistência de sessão em execuções headless (pergunta 11).\n5. **Privacidade** (viabilidade). Nomes de pastas e projetos vão para o provedor da IA. Mitigação: só metadados, sem conteúdo; opção de rodar sem IA.\n6. **Custo e cota da IA** (viabilidade). Usa a assinatura do dono; listas grandes (73 `node_modules`) podem gastar tokens. Mitigação: agrupar candidatos por regra/projeto antes de enviar e limitar o tamanho do lote (pergunta 10).\n7. **Remover o build de um projeto ativo** (usabilidade). Apagar o `target` do `aioson-play` força recompilar tudo (minutos). Mitigação: sinal de \"projeto ativo\", não pré-selecionar e mostrar o custo de regenerar.\n8. **Varredura lenta ou pesada** (usabilidade/viabilidade). Medir `C:\\dev` com `du` levou vários minutos nesta sessão. Mitigação: varredura incremental, IO em baixa prioridade, não somar dentro de `node_modules` de forma recursiva desnecessária, cache entre varreduras (pergunta 10).\n9. **Exclusão direta de caches de ferramenta quebra a ferramenta** (viabilidade). Ex.: apagar o store do pnpm em vez de usar `pnpm store prune`. Mitigação: preferir o comando oficial da ferramenta quando existir.\n10. **Mover para a quarentena entre discos é lento** (usabilidade). Copiar dezenas de GB do `C:` para o `D:` leva tempo. Mitigação: só o incerto vai para a quarentena (D-02), com progresso visível.",
+      "original_hash": "4de23133d11b58bc95a5b39c8189787f8e415b233acb567a3f8d8def301b6e5f",
+      "current_text": "1. **Apagar algo valioso por engano** (valor/segurança). `release-artifacts` pode ser a única cópia de um build assinado; `.claude\\projects\\*\\memory\\` guarda memória persistente; `aios.sqlite` é estado de runtime. Mitigação: proteção embutida, categoria \"incerto\" vai para a quarentena, IA sem poder de promover exclusão, confirmação obrigatória.\n2. **Prune do Docker não libera o `C:`** (viabilidade). Sem compactar o `.vhdx`, os ~39 GB recuperáveis continuam ocupando o `C:`. Compactar exige parar o Docker e ter permissão de admin, e corromper o disco seria catastrófico (perda de volumes com dados). Mitigação: pesquisar o procedimento oficial (pergunta 7) e exigir o Docker parado com verificação antes.\n3. **Limite de 5 GB tarde demais** (viabilidade). Compactar o `.vhdx` e mover itens para a quarentena podem precisar de espaço temporário, e a chamada de IA escreve sessões no próprio `C:`. Mitigado pelo nível de aviso em ~15 GB (D-04); validar se é suficiente.\n4. **A própria IA gera lixo no `C:`** (viabilidade). Cada `claude -p`/`codex exec` pode persistir uma nova sessão em `.claude`/`.codex`, que já somam 12,7 GB. Mitigação resolvida (F7): toda chamada usa `claude -p --no-session-persistence` ou `codex exec --ephemeral`, que não gravam sessão em disco.\n5. **Privacidade** (viabilidade). Nomes de pastas e projetos vão para o provedor da IA. Mitigação: só metadados, sem conteúdo; opção de rodar sem IA.\n6. **Custo e cota da IA** (viabilidade). Usa a assinatura do dono; listas grandes (73 `node_modules`) podem gastar tokens. Mitigação: agrupar candidatos por regra/projeto antes de enviar e limitar o tamanho do lote (pergunta 10).\n7. **Remover o build de um projeto ativo** (usabilidade). Apagar o `target` do `aioson-play` força recompilar tudo (minutos). Mitigação: sinal de \"projeto ativo\", não pré-selecionar e mostrar o custo de regenerar.\n8. **Varredura lenta ou pesada** (usabilidade/viabilidade). Medir `C:\\dev` com `du` levou vários minutos nesta sessão. Mitigação: varredura incremental, IO em baixa prioridade, não somar dentro de `node_modules` de forma recursiva desnecessária, cache entre varreduras (pergunta 10).\n9. **Exclusão direta de caches de ferramenta quebra a ferramenta** (viabilidade). Ex.: apagar o store do pnpm em vez de usar `pnpm store prune`. Mitigação: preferir o comando oficial da ferramenta quando existir.\n10. **Mover para a quarentena entre discos é lento** (usabilidade). Copiar dezenas de GB do `C:` para o `D:` leva tempo. Mitigação: só o incerto vai para a quarentena (D-02), com progresso visível.",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "identified-gaps",
+      "title": "Identified gaps",
+      "source_path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+      "original_text": "| Dimensão | Hoje | Desejado | Delta mensurável |\n|---|---|---|---|\n| Visibilidade | O dono descobre que o `C:` encheu quando algo falha | Aviso em ~15 GB e alerta crítico em 5 GB | 0 eventos de \"disco cheio\" sem aviso prévio |\n| Diagnóstico | Caça manual; o Docker de 118 GB é invisível no Explorer | Lista ranqueada por tamanho, com fonte e explicação | Top-10 de fontes identificadas em uma varredura |\n| Recuperação | Manual, sem saber o risco | Lote confirmado em poucos cliques | Recuperar ≥ 20 GB em menos de 5 min de interação (hipótese a validar) |\n| Segurança | Exclusão manual irreversível | Proteção, quarentena e auditoria | 0 perdas de item protegido |\n| Causa raiz | Docker continua crescendo no `C:` | Docker no `D:` | `C:\\WSL\\DockerDesktopData\\disk` ausente ou < 1 GB após a mudança |\n\n**Gap de autoridade visual (sq-002):** a superfície é visível (bandeja, painel, fila de revisão, configurações), e não há protótipo próprio nem registro de identidade. Rota nomeada: o `@refiner` conduz uma origem com intenção definida (intent-first), aprova um protótipo próprio e declara os anti-objetivos, por exemplo \"nada de visual de 'otimizador milagroso' de PC\" e \"nada de botão único 'Limpar tudo' sem revisão\".\n\n**Restrições de superfície que viram critérios (sq-003), para o @product transformar em linhas de aceite:** estados vazio, varrendo, IA indisponível, falha parcial e elevação recusada; ícone da bandeja legível em tema claro e escuro; app ocioso com baixo uso de recursos.",
+      "original_hash": "b38070224725a06699c25b1e1ecbcadf5083c3902d65bb587392bb64a4f27ca0",
+      "current_text": "| Dimensão | Hoje | Desejado | Delta mensurável |\n|---|---|---|---|\n| Visibilidade | O dono descobre que o `C:` encheu quando algo falha | Aviso em ~15 GB e alerta crítico em 5 GB | 0 eventos de \"disco cheio\" sem aviso prévio |\n| Diagnóstico | Caça manual; o Docker de 118 GB é invisível no Explorer | Lista ranqueada por tamanho, com fonte e explicação | Top-10 de fontes identificadas em uma varredura |\n| Recuperação | Manual, sem saber o risco | Lote confirmado em poucos cliques | Recuperar ≥ 20 GB em menos de 5 min de interação (hipótese a validar) |\n| Segurança | Exclusão manual irreversível | Proteção, quarentena e auditoria | 0 perdas de item protegido |\n| Causa raiz | Docker continua crescendo no `C:` | Docker no `D:` | `C:\\WSL\\DockerDesktopData\\disk` ausente ou < 1 GB após a mudança |\n\n**Autoridade visual (sq-002), decidida na F15:** a identidade nasce do protótipo aceito (identity-intent), tendo como referência o Design-DNA v1 \"Tinta & Ouro\" do dono, em `C:\\dev\\aioson-com\\.aioson\\explorations\\aioson-ecosystem-identity\\runs\\variant-d\\design-dna\\` (`DESIGN-DNA.md`, `tokens.css`, `tokens.json`; a variant-d foi a selecionada naquela exploração). O `identity.md` da mesma exploração traz a paleta azul anterior, que o próprio DNA proíbe, e não vale como referência. O `@refiner` monta o protótipo próprio com esses tokens, consolida o `identity.md` deste projeto depois da aceitação e mantém os anti-objetivos: nada de visual de \"otimizador milagroso\" de PC e nada de botão único \"Limpar tudo\" sem revisão.\n\n**Restrições de superfície que viram critérios (sq-003), para o @product transformar em linhas de aceite:** estados vazio, varrendo, IA indisponível, falha parcial e elevação recusada; ícone da bandeja legível em tema claro e escuro; app ocioso com baixo uso de recursos.",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "sources",
+      "title": "Sources",
+      "source_path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+      "original_text": "Não houve pesquisa web nesta sessão. As evidências vêm da medição somente leitura da máquina do dono e da conversa.\n\n- Conversa com o dono, 2026-12-03 (mensagem de abertura do `@briefing` e respostas às 4 decisões D-01 a D-04).\n- Sessão de `@setup`, 2026-12-03: app instalável Windows, Rust/Tauri 2 + Svelte/TS (`.aioson/context/project.context.md`).\n- `manifest.json` (raiz): \"monitorar o drive C: SSD + WSL + Docker + Logs + Caches e limpar sempre que o C: ficar abaixo de 5GB ou como configurado\".\n- Medições locais: `Get-PSDrive`; `du -sm` (projetos Play); `robocopy /L /BYTES` (caches, CLIs de IA, temp do Windows); `docker system df`; `wsl -l -v`; registro `HKCU\\…\\Lxss` (BasePath das distros); `Get-ChildItem C:\\WSL`; `find` (`CACHEDIR.TAG`, contagem de `node_modules`).\n- Versões e flags das CLIs: `claude --version` / `--help`; `codex --version` / `codex exec --help`.\n- Artefatos derivados: `solution-options.md`, `expansion-scout.md` (nesta pasta).\n\n### Source Inventory\n\nBriefing conversacional: não há arquivos em `plans/` nem em `researchs/` para inventariar. As fontes não-arquivo estão listadas acima e citadas diretamente no mapa de promessas: a conversa do `@briefing` (2026-12-03), a conversa do `@setup` (2026-12-03) e a declaração do usuário em `manifest.json`. A medição somente leitura da máquina (2026-12-03) está transcrita em `## Context`.\n\n| Source | Path | Type | Role | Fingerprint | Usage | Purpose |\n|---|---|---|---|---|---|---|\n\n### Source Promise Map\n\n| PROM | Source | Locator | Approved intent | State |\n|---|---|---|---|---|\n| PROM-001 | conversa @briefing 2026-12-03 | \"quero que este app instalado no computador fique monitorando isso\" | Monitorar o `C:` continuamente como app instalado | required |\n| PROM-002 | conversa @briefing 2026-12-03 | \"no padrão quando o disco C: ficar abaixo de 5GB ele começa analisar e encontrar arquivos para serem removidos\" | Ao ficar abaixo de 5 GB (padrão), analisar e encontrar arquivos removíveis. Refinado por D-04 com nível de aviso adicional | required |\n| PROM-003 | conversa @briefing 2026-12-03 | \"analisar os projetos aioson-play e o aioson-play-online … cache do cargo … outros que possa ficar dentro da pasta c:/dev/**\" | Detectar cache de build (Cargo e afins) em `C:\\dev\\**`, incluindo os dois projetos Play | required |\n| PROM-004 | conversa @briefing 2026-12-03 | \"o WSL a todo o momento gera muitos arquivos inúteis\" | Tratar o crescimento dos discos WSL. Hoje só o `docker-desktop` continua no `C:` (medição em `## Context`) | required |\n| PROM-005 | conversa @briefing 2026-12-03 | \"também o docker\" | Limpar o Docker e, por D-03, guiar a mudança do disco para o `D:` | required |\n| PROM-006 | conversa @briefing 2026-12-03 | \"outros arquivos temp e cache dos projetos e do windows\" | Cobrir temp e caches de projetos e do Windows | required |\n| PROM-007 | conversa @briefing 2026-12-03 | \"tudo o que faz com que gere arquivos inúteis no windows que fica ocupando espaço à toa\" | Catálogo amplo de fontes de lixo, não só as citadas | required |\n| PROM-008 | conversa @briefing 2026-12-03 | \"fazer limpeza para liberar espaço\" | Executar a limpeza, e não só relatar | required |\n| PROM-009 | conversa @briefing 2026-12-03 | \"usar claude code ou codex por baixo para ficar inteligente esta funcionalidade\" | Usar Claude Code ou Codex na análise; por D-01, como revisor de candidatos | required |\n| PROM-010 | conversa @briefing 2026-12-03 | \"nunca apagar sozinho, sempre com a confirmação do usuário\" | Nenhuma remoção sem confirmação explícita | required |\n| PROM-011 | conversa @setup 2026-12-03 | \"aplicação instalável, inicialmente … para meu windows\" | Instalador Windows para uso pessoal | required |\n| PROM-012 | declaracao do usuario em manifest.json | `description`: \"ou como configurado\" | Limite configurável pelo usuário | required |",
+      "original_hash": "4accae47100e3e349c54ef6c7d82ab668b0e79917e402643e06ac43dde5e7e9f",
+      "current_text": "Não houve pesquisa web nesta sessão. As evidências vêm da medição somente leitura da máquina do dono e da conversa.\n\n- Conversa com o dono, 2026-12-03 (mensagem de abertura do `@briefing` e respostas às 4 decisões D-01 a D-04).\n- Sessão de `@setup`, 2026-12-03: app instalável Windows, Rust/Tauri 2 + Svelte/TS (`.aioson/context/project.context.md`).\n- `manifest.json` (raiz): \"monitorar o drive C: SSD + WSL + Docker + Logs + Caches e limpar sempre que o C: ficar abaixo de 5GB ou como configurado\".\n- Medições locais: `Get-PSDrive`; `du -sm` (projetos Play); `robocopy /L /BYTES` (caches, CLIs de IA, temp do Windows); `docker system df`; `wsl -l -v`; registro `HKCU\\…\\Lxss` (BasePath das distros); `Get-ChildItem C:\\WSL`; `find` (`CACHEDIR.TAG`, contagem de `node_modules`).\n- Versões e flags das CLIs: `claude --version` / `--help`; `codex --version` / `codex exec --help`.\n- Artefatos derivados: `solution-options.md`, `expansion-scout.md` (nesta pasta).\n\n### Source Inventory\n\nBriefing conversacional: não há arquivos em `plans/` nem em `researchs/` para inventariar. As fontes não-arquivo estão listadas acima e citadas diretamente no mapa de promessas: a conversa do `@briefing` (2026-12-03), a conversa do `@setup` (2026-12-03) e a declaração do usuário em `manifest.json`. A medição somente leitura da máquina (2026-12-03) está transcrita em `## Context`.\n\n| Source | Path | Type | Role | Fingerprint | Usage | Purpose |\n|---|---|---|---|---|---|---|\n\n### Source Promise Map\n\n| PROM | Source | Locator | Approved intent | State |\n|---|---|---|---|---|\n| PROM-001 | conversa @briefing 2026-12-03 | \"quero que este app instalado no computador fique monitorando isso\" | Monitorar o `C:` continuamente como app instalado | required |\n| PROM-002 | conversa @briefing 2026-12-03 | \"no padrão quando o disco C: ficar abaixo de 5GB ele começa analisar e encontrar arquivos para serem removidos\" | Ao ficar abaixo de 5 GB (padrão), analisar e encontrar arquivos removíveis. Refinado por D-04 com nível de aviso adicional | required |\n| PROM-003 | conversa @briefing 2026-12-03 | \"analisar os projetos aioson-play e o aioson-play-online … cache do cargo … outros que possa ficar dentro da pasta c:/dev/**\" | Detectar cache de build (Cargo e afins) em `C:\\dev\\**`, incluindo os dois projetos Play | required |\n| PROM-004 | conversa @briefing 2026-12-03 | \"o WSL a todo o momento gera muitos arquivos inúteis\" | Tratar o crescimento dos discos WSL. Hoje só o `docker-desktop` continua no `C:` (medição em `## Context`) | required |\n| PROM-005 | conversa @briefing 2026-12-03 | \"também o docker\" | Limpar o Docker e, por D-03, guiar a mudança do disco para o `D:` | required |\n| PROM-006 | conversa @briefing 2026-12-03 | \"outros arquivos temp e cache dos projetos e do windows\" | Cobrir temp e caches de projetos e do Windows | required |\n| PROM-007 | conversa @briefing 2026-12-03 | \"tudo o que faz com que gere arquivos inúteis no windows que fica ocupando espaço à toa\" | Catálogo amplo de fontes de lixo, não só as citadas | required |\n| PROM-008 | conversa @briefing 2026-12-03 | \"fazer limpeza para liberar espaço\" | Executar a limpeza, e não só relatar | required |\n| PROM-009 | conversa @briefing 2026-12-03 | \"usar claude code ou codex por baixo para ficar inteligente esta funcionalidade\" | Usar Claude Code ou Codex na análise; por D-01, como revisor de candidatos | required |\n| PROM-010 | conversa @briefing 2026-12-03 | \"nunca apagar sozinho, sempre com a confirmação do usuário\" | Nenhuma remoção sem confirmação explícita | required |\n| PROM-011 | conversa @setup 2026-12-03 | \"aplicação instalável, inicialmente … para meu windows\" | Instalador Windows para uso pessoal | required |\n| PROM-012 | declaracao do usuario em manifest.json | `description`: \"ou como configurado\" | Limite configurável pelo usuário | required |",
+      "status": "unchanged",
+      "comments_count": 0
+    },
+    {
+      "id": "open-questions",
+      "title": "Open questions",
+      "source_path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+      "original_text": "1. [decision-required] **Escopo da varredura:** além de `C:\\dev\\**` e dos locais conhecidos do Tema 2, incluir outras raízes (ex.: `Downloads`, o perfil inteiro do usuário)? Recomendação: começar com `C:\\dev\\**` + catálogo, e raízes extras configuráveis.\n2. [decision-required] **Provedor de IA padrão:** Claude Code, Codex, ou seletor com fallback automático para o outro e depois para \"sem IA\"? Recomendação: seletor, Claude Code como padrão, fallback encadeado.\n3. [decision-required] **Valores padrão dos limites:** aviso em 15 GB e crítico em 5 GB estão bons para um `C:` de ~465 GB? E o intervalo de leitura?\n4. [decision-required] **Quarentena:** pasta de destino no `D:` e retenção padrão (sugestão: 7 dias). O que fazer se o `D:` não estiver disponível?\n5. [decision-required] **Quem define a categoria:** regra fixa (proposta: a regra define a categoria, a IA só pode rebaixar) ou a IA pode reclassificar livremente?\n6. [decision-required] **Elevação:** aceitar UAC sob demanda para `C:\\Windows\\Temp` e compactação do `.vhdx`, com o app sem elevação no dia a dia?\n7. [research-able] **Docker:** procedimento oficial e seguro para (a) compactar `docker_data.vhdx` no Windows 11 Pro (`Optimize-VHD`, `diskpart compact vdisk` ou disco esparso) e (b) mudar a \"Disk image location\" para o `D:` sem perder volumes.\n8. [research-able] **Windows:** quais limpezas oficiais usar (`DISM /StartComponentCleanup`, `cleanmgr /sagerun`, Storage Sense) em vez de exclusão direta, e se valem a pena aqui (hoje as pastas do sistema somam < 10 MB).\n9. [decision-required] **Regras próprias do usuário:** o MVP precisa de CRUD de regras personalizadas, ou o catálogo embutido mais \"ignorar sempre\" e caminhos protegidos bastam? Se entrar, vira objeto gerenciável Core.\n10. [testable] **Desempenho e custo:** tempo de varredura de `C:\\dev` em Rust (meta: menos de 60 s, incremental) e tokens por análise de IA com metadados agrupados.\n11. [research-able] **Lixo gerado pela própria IA:** como evitar que `claude -p` e `codex exec` headless persistam novas sessões em `.claude`/`.codex` (flags ou config de não persistir).\n12. [decision-required] **Sessões das CLIs de IA (12,7 GB):** tratar transcrições antigas de `.codex\\sessions` e `.claude\\projects` como incertas (quarentena) após N dias, ou nunca tocar?\n13. [decision-required] **Projeto ativo:** qual sinal define \"ativo\" (commit ou modificação nos últimos N dias; sugestão: 14)? Projetos ativos nunca são pré-selecionados.\n14. [out-of-scope] Distribuição para outras pessoas, assinatura de código, atualização automática e multiusuário: fora do escopo inicial (uso pessoal).\n15. [out-of-scope] Limpeza automática sem confirmação, mesmo agendada: contradiz PROM-010.",
+      "original_hash": "45242608f1539daf6d73d6fe30fca7a46ea7121249dd28959e0ba379e899d062",
+      "current_text": "7. [research-able] **Docker:** procedimento oficial e seguro para (a) compactar `docker_data.vhdx` no Windows 11 Pro (`Optimize-VHD`, `diskpart compact vdisk` ou disco esparso) e (b) mudar a \"Disk image location\" para o `D:` sem perder volumes. Dono: @product, antes dos critérios de aceite da compactação (F6).\n8. [research-able] **Windows:** quais limpezas oficiais usar (`DISM /StartComponentCleanup`, `cleanmgr /sagerun`, Storage Sense) em vez de exclusão direta, e se valem a pena aqui (hoje as pastas do sistema somam < 10 MB).\n10. [testable] **Desempenho e custo:** tempo de varredura de `C:\\dev` em Rust (meta: menos de 60 s, incremental) e tokens por análise de IA com metadados agrupados.\n14. [out-of-scope] Distribuição para outras pessoas, assinatura de código, atualização automática e multiusuário: fora do escopo inicial (uso pessoal).\n15. [out-of-scope] Limpeza automática sem confirmação, mesmo agendada: contradiz PROM-010.\n16. [research-able] **Catálogo ampliado (nota do dono na F9):** pesquisar os locais onde o Windows 11 e as ferramentas de dev costumam acumular lixo (WSL, Docker, `AppData\\Local`/`Roaming`: caches de apps, logs, crash dumps) e transformar o resultado em regras com detecção e categoria. Dono: @product, com fontes citadas, antes de fechar o catálogo no PRD.\n\n### Resolvidas na rodada 1 de refinamento (2026-12-03)\n\n- Pergunta 1, escopo da varredura (F9): `C:\\dev\\**` mais os locais do catálogo, com raízes extras configuráveis. O catálogo será ampliado por pesquisa (pergunta 16).\n- Pergunta 2, provedor de IA (F1): seletor, com Claude Code como padrão e fallback encadeado (Codex, depois só regras).\n- Perguntas 3 e 4, padrões (F10): aviso 15 GB, crítico 5 GB, leitura a cada 60 s, quarentena em `D:\\CleanDev\\quarantine` com 7 dias de retenção; sem o `D:`, itens incertos são pulados.\n- Pergunta 5, autoridade da categoria (F11): a regra define a categoria; a IA só rebaixa.\n- Pergunta 6, elevação (F11): UAC sob demanda; o app roda sem admin.\n- Pergunta 9, regras próprias (F2): ficam para a V2; o MVP usa o catálogo embutido, mais \"ignorar sempre\" e caminhos protegidos.\n- Pergunta 11, lixo gerado pela IA (F7): `claude -p --no-session-persistence` e `codex exec --ephemeral`.\n- Pergunta 12, sessões das CLIs de IA (F8): transcrições com mais de 30 dias vão para a quarentena; `memory/`, config e credenciais ficam protegidos.\n- Pergunta 13, projeto ativo (F11): commit ou modificação nos últimos 14 dias; nunca vem pré-selecionado.\n- Momento da IA (F3): automática ao cruzar o aviso, uma chamada por cruzamento.\n- Identidade visual (F15): consolidar a partir do protótipo aceito, com referência no Design-DNA v1 \"Tinta & Ouro\" do dono.\n",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "additional-files",
+      "title": "Additional files",
+      "source_path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+      "original_text": "- `solution-options.md`: quatro formatos de solução (A a D), comparação e recomendação.\n- `expansion-scout.md`: mapa de possibilidades, mapa operacional, forma provável do MVP e buckets.",
+      "original_hash": "aefb1883579b04fbd1eb5bd9efaf786bb3cd1e6a34b9bc60de234c52031a6e36",
+      "current_text": "- `solution-options.md`: quatro formatos de solução (A a D), comparação e recomendação.\n- `expansion-scout.md`: mapa de possibilidades, mapa operacional, forma provável do MVP e buckets.",
+      "status": "unchanged",
+      "comments_count": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "section_id": "open-questions",
+      "category": "pending-decision",
+      "severity": "high",
+      "blocking": true,
+      "text": "Pergunta 2 (provedor de IA) define qual CLI o app integra, os critérios de aceite de fallback e a tela de configurações. Os dois estão instalados: Claude Code 2.1.322 e Codex CLI 0.173.0, ambos com execução headless e saída validada por JSON Schema.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "Qual provedor de IA o app usa para revisar os candidatos de limpeza?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "provider-selector-claude-default",
+          "label": "Seletor, Claude Code padrão, fallback encadeado",
+          "description": "Configuração escolhe o provedor; padrão Claude Code. Se a chamada falhar ou não houver login, tenta o Codex; se nenhum responder, segue só com as regras.",
+          "impact": "Mais resiliente; exige dois adaptadores e testar os dois formatos de saída. Mantém PROM-009 mesmo com um provedor fora do ar.",
+          "recommended": true,
+          "defers": false,
+          "evidence_refs": [
+            "claude --help: -p, --output-format, --json-schema",
+            "codex exec --help: --sandbox read-only, --output-schema",
+            "PROM-009"
+          ]
+        },
+        {
+          "id": "provider-claude-only",
+          "label": "Só Claude Code",
+          "description": "Integra apenas o Claude Code; sem ele, o app usa só as regras.",
+          "impact": "Um adaptador a menos; perde a IA quando o Claude Code estiver indisponível ou sem cota.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": [
+            "claude --version: 2.1.322"
+          ]
+        },
+        {
+          "id": "provider-codex-only",
+          "label": "Só Codex",
+          "description": "Integra apenas o Codex CLI; sem ele, o app usa só as regras.",
+          "impact": "Um adaptador a menos; perde a IA quando o Codex estiver indisponível ou sem cota.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": [
+            "codex --version: codex-cli 0.173.0"
+          ]
+        }
+      ],
+      "selected_option_ids": [
+        "provider-selector-claude-default"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/briefings/c-drive-space-guard/briefings.md#open-questions item 2"
+      ]
+    },
+    {
+      "id": "F2",
+      "section_id": "open-questions",
+      "category": "pending-decision",
+      "severity": "high",
+      "blocking": true,
+      "text": "Pergunta 9 (regras próprias do usuário) muda o conjunto de objetos gerenciáveis do MVP. Se entrar, 'Regra de limpeza do usuário' vira objeto Core com criar/listar/editar/excluir, validação de padrão e estados de erro, e a classificação pode subir de SMALL para MEDIUM.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "O MVP precisa de um editor de regras de limpeza próprias?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "rules-builtin-plus-ignore",
+          "label": "Catálogo embutido + 'ignorar sempre' + protegidos",
+          "description": "MVP usa só as regras do Tema 2. O usuário controla o resultado com 'ignorar sempre' e caminhos protegidos. Regras próprias ficam para a V2.",
+          "impact": "Mantém SMALL e menos telas; uma fonte nova de lixo só entra por atualização do app até a V2.",
+          "recommended": true,
+          "defers": false,
+          "evidence_refs": [
+            ".aioson/briefings/c-drive-space-guard/expansion-scout.md#missing-management-surfaces"
+          ]
+        },
+        {
+          "id": "rules-user-crud-mvp",
+          "label": "Editor mínimo de regras no MVP",
+          "description": "Tela para criar, editar, desativar e excluir regras próprias: caminho ou padrão glob, categoria (regenerável ou incerto) e idade mínima.",
+          "impact": "Cobre qualquer fonte nova sem esperar atualização; adiciona um objeto Core com CRUD completo, validação e testes, e pode levar a MEDIUM.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "rules-builtin-plus-ignore"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/briefings/c-drive-space-guard/briefings.md#open-questions item 9"
+      ]
+    },
+    {
+      "id": "F3",
+      "section_id": "proposed-solution",
+      "category": "pending-decision",
+      "severity": "medium",
+      "blocking": false,
+      "text": "O briefing diz que ao cruzar o aviso a análise roda em segundo plano (D-04), mas não diz se isso inclui a chamada de IA. Cada chamada consome cota da assinatura (Risco 6) e pode levar dezenas de segundos.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "Quando a revisão por IA deve rodar?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "ai-auto-on-warning",
+          "label": "Automática ao cruzar o aviso",
+          "description": "Ao cruzar o aviso, a varredura por regras e a revisão por IA rodam em segundo plano, uma vez por cruzamento. Ao abrir o app, a lista já vem explicada.",
+          "impact": "Melhor experiência no momento crítico; gasta cota sem clique (uma chamada agrupada por cruzamento).",
+          "recommended": true,
+          "defers": false,
+          "evidence_refs": [
+            ".aioson/briefings/c-drive-space-guard/briefings.md#context D-04",
+            "PROM-002",
+            "PROM-009"
+          ]
+        },
+        {
+          "id": "ai-on-demand",
+          "label": "Só quando eu pedir",
+          "description": "A varredura por regras é automática; a IA só roda quando o usuário clica em 'Revisar com IA'.",
+          "impact": "Nenhum gasto automático; a primeira lista vem só com as explicações fixas das regras.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": []
+        },
+        {
+          "id": "ai-auto-critical-only",
+          "label": "Automática só no crítico",
+          "description": "No aviso, só regras; abaixo do crítico, a IA roda automaticamente.",
+          "impact": "Gasta cota só quando o espaço já está apertado; no aviso, a lista não tem explicação da IA.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "ai-auto-on-warning"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/briefings/c-drive-space-guard/briefings.md#risks item 6"
+      ]
+    },
+    {
+      "id": "F4",
+      "section_id": "themes",
+      "category": "gap",
+      "severity": "high",
+      "blocking": false,
+      "text": "Entre a varredura, a revisão da IA e o clique de confirmação, um candidato pode mudar: o projeto volta a ser ativo, o caminho é protegido, o tamanho muda ou um arquivo fica em uso. O Tema 5 não exige conferir de novo antes de remover.",
+      "recommendation": "Adicionar ao Tema 5: imediatamente antes de remover ou mover, cada item é revalidado (existe, a regra ainda casa, não está protegido, o projeto não está ativo). Se falhar, o item é pulado e o motivo aparece no resultado do lote. Isso sustenta PROM-010.",
+      "status": "accepted",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/context/features/c-drive-space-guard/reviews/reports/briefing-2b06dcf442e494aa-f24545cdf979052a.json REVIEW-BRF-002",
+        "PROM-010"
+      ]
+    },
+    {
+      "id": "F5",
+      "section_id": "themes",
+      "category": "gap",
+      "severity": "medium",
+      "blocking": false,
+      "text": "Cancelar ou interromper um lote (app fechado, queda de energia) não está descrito, em especial a cópia entre discos para a quarentena. Um item copiado pela metade pode ficar inconsistente nos dois lugares.",
+      "recommendation": "Adicionar ao Tema 5: a quarentena faz, por item, copiar → verificar → só então apagar a origem. 'Cancelar' para entre itens e mantém o que já foi feito. Ao reabrir, o app retoma ou desfaz o item interrompido e mostra o estado do lote.",
+      "status": "accepted",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/briefings/c-drive-space-guard/expansion-scout.md#operational-surface-map",
+        "REVIEW-BRF-003"
+      ]
+    },
+    {
+      "id": "F6",
+      "section_id": "themes",
+      "category": "gap",
+      "severity": "medium",
+      "blocking": false,
+      "text": "No Tema 6, o prune precisa do Docker rodando e a compactação do .vhdx precisa do Docker e do WSL parados. Hoje há 8 containers ativos (docker system df). Desligar sem aviso derruba serviços em uso. O procedimento de compactação ainda não foi pesquisado (pergunta 7).",
+      "recommendation": "Descrever o fluxo do Docker em etapas explícitas: prune (Docker rodando) → confirmar a parada mostrando os containers em execução → compactar → oferecer reiniciar. O @product deve citar o procedimento pesquisado na pergunta 7 antes de fechar os critérios de aceite da compactação.",
+      "status": "accepted",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "docker system df (2026-12-03): 18 containers, 8 ativos",
+        "REVIEW-BRF-004"
+      ]
+    },
+    {
+      "id": "F7",
+      "section_id": "risks",
+      "category": "risk",
+      "severity": "medium",
+      "blocking": false,
+      "text": "Risco 4 (a própria IA gerar lixo) e a pergunta 11 têm resposta verificável na máquina: `claude --help` oferece `--no-session-persistence` (sessões não são gravadas em disco) e `codex exec --help` oferece `--ephemeral` (roda sem persistir arquivos de sessão).",
+      "recommendation": "Registrar como requisito: toda chamada de IA do app usa `claude -p --no-session-persistence` ou `codex exec --ephemeral`. Marcar a pergunta 11 como resolvida.",
+      "status": "accepted",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "claude --help: --no-session-persistence",
+        "codex exec --help: --ephemeral"
+      ]
+    },
+    {
+      "id": "F8",
+      "section_id": "open-questions",
+      "category": "pending-decision",
+      "severity": "medium",
+      "blocking": false,
+      "text": "Pergunta 12: as transcrições do Codex (`.codex\\sessions`, 5,65 GB) e do Claude Code (`.claude\\projects`, 4,47 GB) são histórico, não cache. Dentro de `.claude\\projects` há pastas `memory/` que nunca podem sair.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "O que fazer com as sessões antigas do Codex e do Claude Code?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "sessions-quarantine-30d",
+          "label": "Quarentena após 30 dias",
+          "description": "Transcrições com mais de 30 dias entram como 'incerto' e vão para a quarentena no D:. `memory/`, config e credenciais ficam sempre protegidos.",
+          "impact": "Recupera até ~10 GB com volta possível; mover entre discos leva alguns minutos.",
+          "recommended": true,
+          "defers": false,
+          "evidence_refs": [
+            "robocopy /L: .codex\\sessions 5649 MB; .claude\\projects 4469 MB"
+          ]
+        },
+        {
+          "id": "sessions-protected",
+          "label": "Nunca tocar",
+          "description": "Sessões das CLIs de IA ficam fora da limpeza.",
+          "impact": "Zero risco de perder histórico; ~10 GB continuam crescendo no C:.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": []
+        },
+        {
+          "id": "sessions-delete-60d",
+          "label": "Apagar de vez após 60 dias",
+          "description": "Transcrições com mais de 60 dias são apagadas definitivamente, sem quarentena.",
+          "impact": "Mais rápido e sem uso do D:; irreversível para histórico que pode ser útil.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "sessions-quarantine-30d"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/briefings/c-drive-space-guard/briefings.md#open-questions item 12"
+      ]
+    },
+    {
+      "id": "F9",
+      "section_id": "open-questions",
+      "category": "pending-decision",
+      "severity": "low",
+      "blocking": false,
+      "text": "Pergunta 1: o escopo da varredura afeta o tempo de varredura (medir C:\\dev com du levou minutos; há 73 node_modules) e o volume de metadados enviados à IA.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "wsl, docker, appData do windows, lugares que geralmente acumula lixo, pesquisar para fazer a lista e regras",
+      "question": "Onde o app deve procurar lixo?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "scope-dev-plus-catalog",
+          "label": "C:\\dev + locais do catálogo",
+          "description": "Varre C:\\dev\\** e os locais fixos do Tema 2. Outras raízes podem ser adicionadas nas configurações.",
+          "impact": "Varredura rápida e focada no que foi medido; lixo fora dessas raízes só aparece se você adicionar a pasta.",
+          "recommended": true,
+          "defers": false,
+          "evidence_refs": [
+            "PROM-003",
+            "PROM-006"
+          ]
+        },
+        {
+          "id": "scope-whole-profile",
+          "label": "Perfil inteiro + C:\\dev",
+          "description": "Também varre todo o %USERPROFILE% (Downloads, Documentos, AppData).",
+          "impact": "Acha mais coisas; varredura mais lenta e mais caminhos pessoais enviados à IA.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "scope-dev-plus-catalog"
+      ],
+      "rationale": "wsl, docker, appData do windows, lugares que geralmente acumula lixo, pesquisar para fazer a lista e regras",
+      "evidence_refs": []
+    },
+    {
+      "id": "F10",
+      "section_id": "open-questions",
+      "category": "ambiguity",
+      "severity": "low",
+      "blocking": false,
+      "text": "Perguntas 3 e 4 pedem valores padrão. Sem eles, o @product teria de inventar números para os critérios de aceite.",
+      "recommendation": "Padrões propostos (todos configuráveis): aviso 15 GB livres; crítico 5 GB; leitura do espaço a cada 60 s; quarentena em D:\\CleanDev\\quarantine com retenção de 7 dias. Se o D: estiver indisponível, itens 'incerto' são pulados, nunca apagados de vez.",
+      "status": "accepted",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "Get-PSDrive (2026-12-03): C: 40,1 GB livres; D: 840,9 GB livres"
+      ]
+    },
+    {
+      "id": "F11",
+      "section_id": "themes",
+      "category": "ambiguity",
+      "severity": "medium",
+      "blocking": false,
+      "text": "Perguntas 5, 6 e 13 tratam das salvaguardas de seleção e execução: quem define a categoria de um item, quando o app pede elevação e o que conta como projeto ativo. O briefing propõe respostas, mas elas ainda aparecem como perguntas em aberto.",
+      "recommendation": "Fixar no Tema 5: (a) a regra define a categoria; a IA pode rebaixar (apagar → quarentena → manter), mas nunca promover. (b) O app roda sem admin; a elevação UAC é pedida só para C:\\Windows\\Temp e para a compactação do .vhdx. (c) Projeto ativo = commit ou arquivo modificado nos últimos 14 dias; nunca vem pré-selecionado.",
+      "status": "accepted",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/briefings/c-drive-space-guard/briefings.md#themes Tema 3",
+        "PROM-010"
+      ]
+    },
+    {
+      "id": "F12",
+      "section_id": "themes",
+      "category": "gap",
+      "severity": "low",
+      "blocking": false,
+      "text": "O Tema 3 cobre a IA indisponível, mas não a IA lenta. Uma chamada headless pode levar de dezenas de segundos a minutos, e no estado crítico o usuário não deveria esperar por ela.",
+      "recommendation": "A lista por regras aparece assim que a varredura termina; as explicações da IA chegam depois e atualizam os itens. Com timeout (ex.: 120 s), a lista segue sem IA e mostra o aviso 'revisão por IA indisponível'.",
+      "status": "accepted",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "PROM-009",
+        "PROM-002"
+      ]
+    },
+    {
+      "id": "F13",
+      "section_id": "proposed-solution",
+      "category": "scope-suggestion",
+      "severity": "low",
+      "blocking": false,
+      "text": "Candidato do expansion-scout: mostrar o 'custo de regenerar' de cada item (ex.: 'o próximo cargo build do aioson-play recompila do zero'). Hoje o medo de apagar o target de 19,6 GB vem justamente de não saber esse custo.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "Cada candidato deve mostrar quanto custa regenerá-lo?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "regen-cost-in-ai-schema",
+          "label": "Incluir na resposta da IA",
+          "description": "O schema de resposta da IA ganha o campo 'custo de regenerar', e cada regra tem um texto fixo para o caso sem IA.",
+          "impact": "Decisão mais informada com custo baixo (um campo a mais); a estimativa é aproximada.",
+          "recommended": true,
+          "defers": false,
+          "evidence_refs": [
+            "PROM-009",
+            ".aioson/briefings/c-drive-space-guard/expansion-scout.md#possibility-map"
+          ]
+        },
+        {
+          "id": "regen-cost-skip",
+          "label": "Não mostrar",
+          "description": "A revisão mostra só risco e explicação, sem custo de regenerar.",
+          "impact": "Um campo a menos; o usuário decide sem saber o tempo de rebuild ou reinstalação.",
+          "recommended": false,
+          "defers": true,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "regen-cost-in-ai-schema"
+      ],
+      "rationale": "",
+      "evidence_refs": []
+    },
+    {
+      "id": "F14",
+      "section_id": "proposed-solution",
+      "category": "scope-suggestion",
+      "severity": "low",
+      "blocking": false,
+      "text": "Candidato do expansion-scout (Optional V1): um diagnóstico de 'quem encheu o C:', com o crescimento por fonte entre leituras. Também serviria para medir a velocidade de recrescimento dos caches, que ainda não foi medida (REVIEW-BRF-005), e recalibrar os limites padrão.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "O diagnóstico de crescimento por fonte entra no MVP?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "growth-diagnostic-later",
+          "label": "Deixar para depois do MVP",
+          "description": "O MVP guarda só o histórico de limpezas; o painel de crescimento por fonte fica para a V1.",
+          "impact": "MVP menor; a calibragem dos limites continua manual nas primeiras semanas.",
+          "recommended": true,
+          "defers": true,
+          "evidence_refs": []
+        },
+        {
+          "id": "growth-diagnostic-mvp",
+          "label": "Incluir no MVP",
+          "description": "Cada varredura guarda o tamanho por fonte, e o painel mostra as 3 fontes que mais cresceram desde a última leitura.",
+          "impact": "Explica a causa e mede o recrescimento; adiciona armazenamento de séries e um componente de painel.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "growth-diagnostic-later"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/briefings/c-drive-space-guard/expansion-scout.md#possibility-map"
+      ]
+    },
+    {
+      "id": "F15",
+      "section_id": "identified-gaps",
+      "category": "pending-decision",
+      "severity": "low",
+      "blocking": false,
+      "text": "A superfície é visível (bandeja, painel, fila de revisão, quarentena, configurações) e ainda não há identidade visual registrada. Salvar cores, tipografia, espaçamento e regras de componentes evita refazer a cada tela nova.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "Local do design system identity arquivos \"C:\\dev\\aioson-com\\.aioson\\explorations\\aioson-ecosystem-identity\\runs\\variant-d\\design-dna\"",
+      "question": "Como definir a identidade visual reutilizável do app?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "identity-intent",
+          "label": "Consolidar a partir do protótipo aprovado",
+          "description": "Sem referências externas: a direção aceita no protótipo vira o registro de identidade do projeto.",
+          "impact": "Não exige que você junte referências; a identidade nasce do que você aprovar na tela.",
+          "recommended": true,
+          "defers": false,
+          "evidence_refs": [
+            ".aioson/context/project.context.md design_skill: interface-design"
+          ]
+        },
+        {
+          "id": "identity-references",
+          "label": "Criar a partir de referências",
+          "description": "Você fornece prints ou links de apps cujo visual gosta, e a identidade é extraída deles.",
+          "impact": "Visual mais próximo do seu gosto; exige juntar referências antes do protótipo.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": []
+        },
+        {
+          "id": "identity-later",
+          "label": "Decidir depois",
+          "description": "O protótipo segue sem registro de identidade; decide-se mais tarde.",
+          "impact": "Nada a fazer agora; telas futuras podem divergir.",
+          "recommended": false,
+          "defers": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "identity-intent"
+      ],
+      "rationale": "Local do design system identity arquivos \"C:\\dev\\aioson-com\\.aioson\\explorations\\aioson-ecosystem-identity\\runs\\variant-d\\design-dna\"",
+      "evidence_refs": []
+    }
+  ],
+  "arrived_decided": [],
+  "comments": [],
+  "decisions": [],
+  "blocking_items": []
+}

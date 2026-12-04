@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "generator": "aioson design:seed@1.4.1",
+  "project": "clean-dev",
+  "project_id": "9ac83b938387e58c",
+  "slug": "c-drive-space-guard",
+  "register": "technical",
+  "pole": "dark",
+  "seed": 0,
+  "basis": "9ac83b938387e58c|c-drive-space-guard|technical|0|pole:dark",
+  "identity": ".aioson/briefings/c-drive-space-guard/identity.md",
+  "drawn_at": "2026-12-03T23:44:18.885Z",
+  "candidates": [
+    {
+      "label": "duo-accent-148",
+      "register": "technical",
+      "pole": "dark",
+      "scheme": "duo-accent",
+      "base_hue": 148,
+      "accent_hue": 322,
+      "display": "Schibsted Grotesk",
+      "ui": "Archivo",
+      "hero": "index-and-feature",
+      "material": "rule hierarchy",
+      "motion": "static",
+      "diversity": {
+        "accent_separation_deg": null,
+        "base_separation_deg": null,
+        "recent_palette_matches": 0,
+        "palette_trials": 3,
+        "display_uses": 0,
+        "recent_display_uses": 0,
+        "hero_uses": 0,
+        "recent_hero_uses": 0,
+        "recent_material_uses": 0,
+        "recent_motion_uses": 0
+      }
+    },
+    {
+      "label": "mono-285",
+      "register": "technical",
+      "pole": "dark",
+      "scheme": "mono",
+      "base_hue": 285,
+      "accent_hue": 282,
+      "display": "Fragment Mono",
+      "ui": "Archivo",
+      "hero": "working-surface",
+      "material": "restrained status wash",
+      "motion": "state feedback",
+      "diversity": {
+        "accent_separation_deg": 40,
+        "base_separation_deg": 138,
+        "recent_palette_matches": 0,
+        "palette_trials": 3,
+        "display_uses": 0,
+        "recent_display_uses": 0,
+        "hero_uses": 0,
+        "recent_hero_uses": 0,
+        "recent_material_uses": 0,
+        "recent_motion_uses": 0
+      }
+    },
+    {
+      "label": "mono-115",
+      "register": "technical",
+      "pole": "dark",
+      "scheme": "mono",
+      "base_hue": 115,
+      "accent_hue": 112,
+      "display": "Sora",
+      "ui": "Hanken Grotesk",
+      "hero": "process-sequence",
+      "material": "tonal steps",
+      "motion": "state feedback",
+      "diversity": {
+        "accent_separation_deg": 150,
+        "base_separation_deg": 32,
+        "recent_palette_matches": 1,
+        "palette_trials": 36,
+        "display_uses": 0,
+        "recent_display_uses": 0,
+        "hero_uses": 0,
+        "recent_hero_uses": 0,
+        "recent_material_uses": 0,
+        "recent_motion_uses": 0
+      }
+    }
+  ],
+  "warnings": [
+    "mono-115: palette overlaps 1 recent fingerprint(s) after 36 trials; least-conflicting sampled palette used, chosen pole preserved"
+  ],
+  "history": []
+}

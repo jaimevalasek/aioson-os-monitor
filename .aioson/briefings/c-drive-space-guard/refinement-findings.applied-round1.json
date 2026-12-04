@@ -1,0 +1,354 @@
+[
+  {
+    "id": "F1",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "Pergunta 2 (provedor de IA) define qual CLI o app integra, os critérios de aceite de fallback e a tela de configurações. Os dois estão instalados: Claude Code 2.1.322 e Codex CLI 0.173.0, ambos com execução headless e saída validada por JSON Schema.",
+    "question": "Qual provedor de IA o app usa para revisar os candidatos de limpeza?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "provider-selector-claude-default",
+        "label": "Seletor, Claude Code padrão, fallback encadeado",
+        "description": "Configuração escolhe o provedor; padrão Claude Code. Se a chamada falhar ou não houver login, tenta o Codex; se nenhum responder, segue só com as regras.",
+        "impact": "Mais resiliente; exige dois adaptadores e testar os dois formatos de saída. Mantém PROM-009 mesmo com um provedor fora do ar.",
+        "recommended": true,
+        "evidence_refs": ["claude --help: -p, --output-format, --json-schema", "codex exec --help: --sandbox read-only, --output-schema", "PROM-009"]
+      },
+      {
+        "id": "provider-claude-only",
+        "label": "Só Claude Code",
+        "description": "Integra apenas o Claude Code; sem ele, o app usa só as regras.",
+        "impact": "Um adaptador a menos; perde a IA quando o Claude Code estiver indisponível ou sem cota.",
+        "recommended": false,
+        "evidence_refs": ["claude --version: 2.1.322"]
+      },
+      {
+        "id": "provider-codex-only",
+        "label": "Só Codex",
+        "description": "Integra apenas o Codex CLI; sem ele, o app usa só as regras.",
+        "impact": "Um adaptador a menos; perde a IA quando o Codex estiver indisponível ou sem cota.",
+        "recommended": false,
+        "evidence_refs": ["codex --version: codex-cli 0.173.0"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/briefings/c-drive-space-guard/briefings.md#open-questions item 2"]
+  },
+  {
+    "id": "F2",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "Pergunta 9 (regras próprias do usuário) muda o conjunto de objetos gerenciáveis do MVP. Se entrar, 'Regra de limpeza do usuário' vira objeto Core com criar/listar/editar/excluir, validação de padrão e estados de erro, e a classificação pode subir de SMALL para MEDIUM.",
+    "question": "O MVP precisa de um editor de regras de limpeza próprias?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "rules-builtin-plus-ignore",
+        "label": "Catálogo embutido + 'ignorar sempre' + protegidos",
+        "description": "MVP usa só as regras do Tema 2. O usuário controla o resultado com 'ignorar sempre' e caminhos protegidos. Regras próprias ficam para a V2.",
+        "impact": "Mantém SMALL e menos telas; uma fonte nova de lixo só entra por atualização do app até a V2.",
+        "recommended": true,
+        "evidence_refs": [".aioson/briefings/c-drive-space-guard/expansion-scout.md#missing-management-surfaces"]
+      },
+      {
+        "id": "rules-user-crud-mvp",
+        "label": "Editor mínimo de regras no MVP",
+        "description": "Tela para criar, editar, desativar e excluir regras próprias: caminho ou padrão glob, categoria (regenerável ou incerto) e idade mínima.",
+        "impact": "Cobre qualquer fonte nova sem esperar atualização; adiciona um objeto Core com CRUD completo, validação e testes, e pode levar a MEDIUM.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/briefings/c-drive-space-guard/briefings.md#open-questions item 9"]
+  },
+  {
+    "id": "F3",
+    "section_id": "proposed-solution",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "O briefing diz que ao cruzar o aviso a análise roda em segundo plano (D-04), mas não diz se isso inclui a chamada de IA. Cada chamada consome cota da assinatura (Risco 6) e pode levar dezenas de segundos.",
+    "question": "Quando a revisão por IA deve rodar?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "ai-auto-on-warning",
+        "label": "Automática ao cruzar o aviso",
+        "description": "Ao cruzar o aviso, a varredura por regras e a revisão por IA rodam em segundo plano, uma vez por cruzamento. Ao abrir o app, a lista já vem explicada.",
+        "impact": "Melhor experiência no momento crítico; gasta cota sem clique (uma chamada agrupada por cruzamento).",
+        "recommended": true,
+        "evidence_refs": [".aioson/briefings/c-drive-space-guard/briefings.md#context D-04", "PROM-002", "PROM-009"]
+      },
+      {
+        "id": "ai-on-demand",
+        "label": "Só quando eu pedir",
+        "description": "A varredura por regras é automática; a IA só roda quando o usuário clica em 'Revisar com IA'.",
+        "impact": "Nenhum gasto automático; a primeira lista vem só com as explicações fixas das regras.",
+        "recommended": false,
+        "evidence_refs": []
+      },
+      {
+        "id": "ai-auto-critical-only",
+        "label": "Automática só no crítico",
+        "description": "No aviso, só regras; abaixo do crítico, a IA roda automaticamente.",
+        "impact": "Gasta cota só quando o espaço já está apertado; no aviso, a lista não tem explicação da IA.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/briefings/c-drive-space-guard/briefings.md#risks item 6"]
+  },
+  {
+    "id": "F4",
+    "section_id": "themes",
+    "category": "gap",
+    "severity": "high",
+    "blocking": false,
+    "text": "Entre a varredura, a revisão da IA e o clique de confirmação, um candidato pode mudar: o projeto volta a ser ativo, o caminho é protegido, o tamanho muda ou um arquivo fica em uso. O Tema 5 não exige conferir de novo antes de remover.",
+    "recommendation": "Adicionar ao Tema 5: imediatamente antes de remover ou mover, cada item é revalidado (existe, a regra ainda casa, não está protegido, o projeto não está ativo). Se falhar, o item é pulado e o motivo aparece no resultado do lote. Isso sustenta PROM-010.",
+    "evidence_refs": [".aioson/context/features/c-drive-space-guard/reviews/reports/briefing-2b06dcf442e494aa-f24545cdf979052a.json REVIEW-BRF-002", "PROM-010"]
+  },
+  {
+    "id": "F5",
+    "section_id": "themes",
+    "category": "gap",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Cancelar ou interromper um lote (app fechado, queda de energia) não está descrito, em especial a cópia entre discos para a quarentena. Um item copiado pela metade pode ficar inconsistente nos dois lugares.",
+    "recommendation": "Adicionar ao Tema 5: a quarentena faz, por item, copiar → verificar → só então apagar a origem. 'Cancelar' para entre itens e mantém o que já foi feito. Ao reabrir, o app retoma ou desfaz o item interrompido e mostra o estado do lote.",
+    "evidence_refs": [".aioson/briefings/c-drive-space-guard/expansion-scout.md#operational-surface-map", "REVIEW-BRF-003"]
+  },
+  {
+    "id": "F6",
+    "section_id": "themes",
+    "category": "gap",
+    "severity": "medium",
+    "blocking": false,
+    "text": "No Tema 6, o prune precisa do Docker rodando e a compactação do .vhdx precisa do Docker e do WSL parados. Hoje há 8 containers ativos (docker system df). Desligar sem aviso derruba serviços em uso. O procedimento de compactação ainda não foi pesquisado (pergunta 7).",
+    "recommendation": "Descrever o fluxo do Docker em etapas explícitas: prune (Docker rodando) → confirmar a parada mostrando os containers em execução → compactar → oferecer reiniciar. O @product deve citar o procedimento pesquisado na pergunta 7 antes de fechar os critérios de aceite da compactação.",
+    "evidence_refs": ["docker system df (2026-12-03): 18 containers, 8 ativos", "REVIEW-BRF-004"]
+  },
+  {
+    "id": "F7",
+    "section_id": "risks",
+    "category": "risk",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Risco 4 (a própria IA gerar lixo) e a pergunta 11 têm resposta verificável na máquina: `claude --help` oferece `--no-session-persistence` (sessões não são gravadas em disco) e `codex exec --help` oferece `--ephemeral` (roda sem persistir arquivos de sessão).",
+    "recommendation": "Registrar como requisito: toda chamada de IA do app usa `claude -p --no-session-persistence` ou `codex exec --ephemeral`. Marcar a pergunta 11 como resolvida.",
+    "evidence_refs": ["claude --help: --no-session-persistence", "codex exec --help: --ephemeral"]
+  },
+  {
+    "id": "F8",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Pergunta 12: as transcrições do Codex (`.codex\\sessions`, 5,65 GB) e do Claude Code (`.claude\\projects`, 4,47 GB) são histórico, não cache. Dentro de `.claude\\projects` há pastas `memory/` que nunca podem sair.",
+    "question": "O que fazer com as sessões antigas do Codex e do Claude Code?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "sessions-quarantine-30d",
+        "label": "Quarentena após 30 dias",
+        "description": "Transcrições com mais de 30 dias entram como 'incerto' e vão para a quarentena no D:. `memory/`, config e credenciais ficam sempre protegidos.",
+        "impact": "Recupera até ~10 GB com volta possível; mover entre discos leva alguns minutos.",
+        "recommended": true,
+        "evidence_refs": ["robocopy /L: .codex\\sessions 5649 MB; .claude\\projects 4469 MB"]
+      },
+      {
+        "id": "sessions-protected",
+        "label": "Nunca tocar",
+        "description": "Sessões das CLIs de IA ficam fora da limpeza.",
+        "impact": "Zero risco de perder histórico; ~10 GB continuam crescendo no C:.",
+        "recommended": false,
+        "evidence_refs": []
+      },
+      {
+        "id": "sessions-delete-60d",
+        "label": "Apagar de vez após 60 dias",
+        "description": "Transcrições com mais de 60 dias são apagadas definitivamente, sem quarentena.",
+        "impact": "Mais rápido e sem uso do D:; irreversível para histórico que pode ser útil.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/briefings/c-drive-space-guard/briefings.md#open-questions item 12"]
+  },
+  {
+    "id": "F9",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "low",
+    "blocking": false,
+    "text": "Pergunta 1: o escopo da varredura afeta o tempo de varredura (medir C:\\dev com du levou minutos; há 73 node_modules) e o volume de metadados enviados à IA.",
+    "question": "Onde o app deve procurar lixo?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "scope-dev-plus-catalog",
+        "label": "C:\\dev + locais do catálogo",
+        "description": "Varre C:\\dev\\** e os locais fixos do Tema 2. Outras raízes podem ser adicionadas nas configurações.",
+        "impact": "Varredura rápida e focada no que foi medido; lixo fora dessas raízes só aparece se você adicionar a pasta.",
+        "recommended": true,
+        "evidence_refs": ["PROM-003", "PROM-006"]
+      },
+      {
+        "id": "scope-whole-profile",
+        "label": "Perfil inteiro + C:\\dev",
+        "description": "Também varre todo o %USERPROFILE% (Downloads, Documentos, AppData).",
+        "impact": "Acha mais coisas; varredura mais lenta e mais caminhos pessoais enviados à IA.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": []
+  },
+  {
+    "id": "F10",
+    "section_id": "open-questions",
+    "category": "ambiguity",
+    "severity": "low",
+    "blocking": false,
+    "text": "Perguntas 3 e 4 pedem valores padrão. Sem eles, o @product teria de inventar números para os critérios de aceite.",
+    "recommendation": "Padrões propostos (todos configuráveis): aviso 15 GB livres; crítico 5 GB; leitura do espaço a cada 60 s; quarentena em D:\\CleanDev\\quarantine com retenção de 7 dias. Se o D: estiver indisponível, itens 'incerto' são pulados, nunca apagados de vez.",
+    "evidence_refs": ["Get-PSDrive (2026-12-03): C: 40,1 GB livres; D: 840,9 GB livres"]
+  },
+  {
+    "id": "F11",
+    "section_id": "themes",
+    "category": "ambiguity",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Perguntas 5, 6 e 13 tratam das salvaguardas de seleção e execução: quem define a categoria de um item, quando o app pede elevação e o que conta como projeto ativo. O briefing propõe respostas, mas elas ainda aparecem como perguntas em aberto.",
+    "recommendation": "Fixar no Tema 5: (a) a regra define a categoria; a IA pode rebaixar (apagar → quarentena → manter), mas nunca promover. (b) O app roda sem admin; a elevação UAC é pedida só para C:\\Windows\\Temp e para a compactação do .vhdx. (c) Projeto ativo = commit ou arquivo modificado nos últimos 14 dias; nunca vem pré-selecionado.",
+    "evidence_refs": [".aioson/briefings/c-drive-space-guard/briefings.md#themes Tema 3", "PROM-010"]
+  },
+  {
+    "id": "F12",
+    "section_id": "themes",
+    "category": "gap",
+    "severity": "low",
+    "blocking": false,
+    "text": "O Tema 3 cobre a IA indisponível, mas não a IA lenta. Uma chamada headless pode levar de dezenas de segundos a minutos, e no estado crítico o usuário não deveria esperar por ela.",
+    "recommendation": "A lista por regras aparece assim que a varredura termina; as explicações da IA chegam depois e atualizam os itens. Com timeout (ex.: 120 s), a lista segue sem IA e mostra o aviso 'revisão por IA indisponível'.",
+    "evidence_refs": ["PROM-009", "PROM-002"]
+  },
+  {
+    "id": "F13",
+    "section_id": "proposed-solution",
+    "category": "scope-suggestion",
+    "severity": "low",
+    "blocking": false,
+    "text": "Candidato do expansion-scout: mostrar o 'custo de regenerar' de cada item (ex.: 'o próximo cargo build do aioson-play recompila do zero'). Hoje o medo de apagar o target de 19,6 GB vem justamente de não saber esse custo.",
+    "question": "Cada candidato deve mostrar quanto custa regenerá-lo?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "regen-cost-in-ai-schema",
+        "label": "Incluir na resposta da IA",
+        "description": "O schema de resposta da IA ganha o campo 'custo de regenerar', e cada regra tem um texto fixo para o caso sem IA.",
+        "impact": "Decisão mais informada com custo baixo (um campo a mais); a estimativa é aproximada.",
+        "recommended": true,
+        "evidence_refs": ["PROM-009", ".aioson/briefings/c-drive-space-guard/expansion-scout.md#possibility-map"]
+      },
+      {
+        "id": "regen-cost-skip",
+        "label": "Não mostrar",
+        "description": "A revisão mostra só risco e explicação, sem custo de regenerar.",
+        "impact": "Um campo a menos; o usuário decide sem saber o tempo de rebuild ou reinstalação.",
+        "recommended": false,
+        "defers": true,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": []
+  },
+  {
+    "id": "F14",
+    "section_id": "proposed-solution",
+    "category": "scope-suggestion",
+    "severity": "low",
+    "blocking": false,
+    "text": "Candidato do expansion-scout (Optional V1): um diagnóstico de 'quem encheu o C:', com o crescimento por fonte entre leituras. Também serviria para medir a velocidade de recrescimento dos caches, que ainda não foi medida (REVIEW-BRF-005), e recalibrar os limites padrão.",
+    "question": "O diagnóstico de crescimento por fonte entra no MVP?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "growth-diagnostic-later",
+        "label": "Deixar para depois do MVP",
+        "description": "O MVP guarda só o histórico de limpezas; o painel de crescimento por fonte fica para a V1.",
+        "impact": "MVP menor; a calibragem dos limites continua manual nas primeiras semanas.",
+        "recommended": true,
+        "defers": true,
+        "evidence_refs": []
+      },
+      {
+        "id": "growth-diagnostic-mvp",
+        "label": "Incluir no MVP",
+        "description": "Cada varredura guarda o tamanho por fonte, e o painel mostra as 3 fontes que mais cresceram desde a última leitura.",
+        "impact": "Explica a causa e mede o recrescimento; adiciona armazenamento de séries e um componente de painel.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/briefings/c-drive-space-guard/expansion-scout.md#possibility-map"]
+  },
+  {
+    "id": "F15",
+    "section_id": "identified-gaps",
+    "category": "pending-decision",
+    "severity": "low",
+    "blocking": false,
+    "text": "A superfície é visível (bandeja, painel, fila de revisão, quarentena, configurações) e ainda não há identidade visual registrada. Salvar cores, tipografia, espaçamento e regras de componentes evita refazer a cada tela nova.",
+    "question": "Como definir a identidade visual reutilizável do app?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "identity-intent",
+        "label": "Consolidar a partir do protótipo aprovado",
+        "description": "Sem referências externas: a direção aceita no protótipo vira o registro de identidade do projeto.",
+        "impact": "Não exige que você junte referências; a identidade nasce do que você aprovar na tela.",
+        "recommended": true,
+        "evidence_refs": [".aioson/context/project.context.md design_skill: interface-design"]
+      },
+      {
+        "id": "identity-references",
+        "label": "Criar a partir de referências",
+        "description": "Você fornece prints ou links de apps cujo visual gosta, e a identidade é extraída deles.",
+        "impact": "Visual mais próximo do seu gosto; exige juntar referências antes do protótipo.",
+        "recommended": false,
+        "evidence_refs": []
+      },
+      {
+        "id": "identity-later",
+        "label": "Decidir depois",
+        "description": "O protótipo segue sem registro de identidade; decide-se mais tarde.",
+        "impact": "Nada a fazer agora; telas futuras podem divergir.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": []
+  }
+]

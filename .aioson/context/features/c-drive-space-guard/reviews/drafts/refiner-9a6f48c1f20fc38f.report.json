@@ -1,0 +1,104 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:9a6f48c1f20fc38f9856d802754968827215e8580303bf9372f0fd8de7f53115",
+  "feature_slug": "c-drive-space-guard",
+  "agent": "refiner",
+  "profile": "framing",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+    "sha256": "392ed716d2e5f944a94e3f711202ef1d428309d0b82fa728b1abbadbed51a03a"
+  },
+  "passes_completed": 2,
+  "review_status": "decision_required",
+  "summary": "Independent framing review. Problem is falsifiable and grounded in measured sizes; the source check passes with 12 conversational promises, none dropped. Pass 1 confirmed scope boundaries and owner decisions D-01..D-04, and found that the AI run trigger (warning vs on demand) is ambiguous against D-04. Pass 2 (finished app used under a critical threshold) found missing pre-execution revalidation, batch cancellation and interrupted-quarantine recovery, Docker stop consent, and slow-AI behavior. Local evidence resolved open question 11 (claude --no-session-persistence, codex exec --ephemeral). Two user-owned choices block a responsible PRD: AI provider (F1) and user-defined rules (F2). All items are on the review surface as F1-F15.",
+  "findings": [
+    {
+      "id": "REVIEW-REF-001",
+      "lens": "scope",
+      "status": "decision_required",
+      "severity": "blocking",
+      "description": "AI provider choice (open question 2) determines integration adapters, fallback acceptance criteria and the settings surface.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/c-drive-space-guard/refinement-findings.json",
+          "detail": "F1 with three options; recommended: provider-selector-claude-default."
+        },
+        {
+          "type": "command",
+          "command": "claude --help; codex exec --help",
+          "status": "recorded",
+          "detail": "Both CLIs support headless runs with schema-validated output."
+        }
+      ],
+      "impact": "Product cannot write provider and fallback acceptance criteria without it.",
+      "recommendation": "Owner selects an option in review.html; recommended is the selector with Claude Code default and chained fallback.",
+      "alternatives": ["Claude Code only", "Codex only"],
+      "confidence": "high",
+      "owner": "user",
+      "residual_risk": "None once selected."
+    },
+    {
+      "id": "REVIEW-REF-002",
+      "lens": "scope",
+      "status": "decision_required",
+      "severity": "blocking",
+      "description": "User-defined cleanup rules (open question 9) add a Core managed object with full CRUD if accepted, and can move classification from SMALL toward MEDIUM.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/c-drive-space-guard/refinement-findings.json",
+          "detail": "F2; recommended: rules-builtin-plus-ignore."
+        }
+      ],
+      "impact": "The capability map and operational surface differ materially between the two options.",
+      "recommendation": "Owner selects in review.html; recommended is built-in catalog plus 'ignore always' and protected paths, with user rules in V2.",
+      "alternatives": ["Minimal user rules editor in MVP"],
+      "confidence": "high",
+      "owner": "user",
+      "residual_risk": "None once selected."
+    },
+    {
+      "id": "REVIEW-REF-003",
+      "lens": "future-state",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "Execution-time safety gaps: no revalidation between scan and removal (F4), no cancellation or interrupted-quarantine recovery (F5), no consent step before stopping Docker for VHDX compaction (F6), no slow-AI behavior (F12).",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/c-drive-space-guard/refinement-findings.json",
+          "detail": "F4, F5, F6, F12 carry concrete recommendations for Theme 5, Theme 6 and Theme 3."
+        }
+      ],
+      "impact": "Without them, PROM-010 (never delete without confirmation) can be violated by stale state or interruption.",
+      "recommendation": "Owner accepts the recommendations in review.html; Product turns them into acceptance criteria.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Low once encoded as acceptance criteria."
+    },
+    {
+      "id": "REVIEW-REF-004",
+      "lens": "assumptions",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Docker VHDX compaction procedure (open question 7) remains unresearched; a wrong procedure risks losing Docker volumes.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+          "detail": "Risks item 2; Open questions item 7 [research-able]."
+        }
+      ],
+      "impact": "Compaction acceptance criteria cannot be finalized without a cited procedure.",
+      "recommendation": "Product researches and cites the official procedure before closing the compaction criteria (F6).",
+      "alternatives": ["Ship relocation guide only and defer compaction"],
+      "confidence": "medium",
+      "owner": "product",
+      "residual_risk": "Medium until researched."
+    }
+  ],
+  "completed_at": "2026-12-03T22:08:00.000Z"
+}

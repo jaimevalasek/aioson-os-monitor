@@ -1,0 +1,131 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:3b5764872cee45b152970da40d7acda94c3574ea0699cab2a5c3e2a491a834be",
+  "feature_slug": "resource-pressure-guard",
+  "agent": "briefing",
+  "profile": "framing",
+  "review_mode": "self_review",
+  "artifact": {
+    "path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+    "sha256": "6921c605855afd54fec6077150922a89fcf8a1c621e9881176bee156c18d0bd3"
+  },
+  "passes_completed": 2,
+  "review_status": "decision_required",
+  "summary": "O problema está separado da solução e apoiado em medição local e nos paliativos já aplicados pelo dono. A autoridade por modo está fixada por R-01 a R-04. A passada 2 achou um risco de processo preso em pausa depois de queda ou reinício, já corrigido no artefato (Tema 3, risco 12, pergunta 1). Continuam abertos: a falta de linha de base de travamentos, duas crenças não testadas das quais depende a autonomia do modo ausente (pausa e detecção de órfãos) e a decisão do dono sobre notificação remota.",
+  "findings": [
+    {
+      "id": "REVIEW-001",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "blocking",
+      "description": "Um processo suspenso pelo app ficaria suspenso para sempre se o Clean Dev caísse, fosse fechado ou o Windows reiniciasse durante a pausa, parando a implementação que o modo ausente deveria proteger.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+          "detail": "Tema 3 agora exige registro em disco das ações ativas, retomada/restauração ao iniciar e ao sair; risco 12 e pergunta 1 cobrem reinício noturno do Windows."
+        }
+      ],
+      "impact": "Sem a recuperação, o degrau 2 transformaria uma pausa curta num travamento permanente do trabalho do agente.",
+      "recommendation": "O @product deve transformar a recuperação de pausas e freios em critério de aceite observável (iniciar o app com um processo marcado como pausado o retoma).",
+      "alternatives": [
+        "Remover o degrau 2 do modo ausente se a pergunta 4 mostrar que a pausa quebra o harness."
+      ],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Queda do app entre suspender e gravar o registro; o @planner deve gravar antes de suspender."
+    },
+    {
+      "id": "REVIEW-002",
+      "lens": "assumptions",
+      "status": "open",
+      "severity": "warning",
+      "description": "A autonomia do modo ausente depende de duas crenças não testadas: que pausar um build sob um agente não quebra o harness (pergunta 4) e que órfãos e esquecidos podem ser detectados sem matar trabalho vivo (pergunta 5).",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+          "detail": "Perguntas 4 [testable] e 5 [research-able]; riscos 1 e 2."
+        },
+        {
+          "type": "research-cache",
+          "path": "researchs/windows-process-pressure-relief-2026/summary.md",
+          "detail": "Memória só tem alívio real por pausa ou encerramento; trim não libera commit."
+        }
+      ],
+      "impact": "Se a pausa quebrar agentes, a principal ferramenta de alívio de memória no modo ausente se reduz a encerrar órfãos, que pode não bastar.",
+      "recommendation": "Rodar o teste da pergunta 4 antes de fechar os critérios do degrau 2; o @product pode fatiar o MVP começando pelo degrau 1 e pelos órfãos.",
+      "alternatives": [
+        "Opção D (observar e gravar) como primeira fatia, coletando evidência antes de automatizar."
+      ],
+      "confidence": "medium",
+      "owner": "product",
+      "residual_risk": "Escopo do modo ausente pode encolher depois do teste."
+    },
+    {
+      "id": "REVIEW-003",
+      "lens": "problem",
+      "status": "open",
+      "severity": "warning",
+      "description": "Não existe linha de base de quantas vezes a máquina trava nem de quais processos estavam no pico; o sucesso (zero implementações interrompidas) não tem medida inicial.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+          "detail": "Identified gaps: 'Sem linha de base de travamentos'; a medição desta sessão foi feita em estado tranquilo (61,7% de RAM)."
+        }
+      ],
+      "impact": "O @product não consegue definir métricas de sucesso numéricas nem confirmar quais trabalhos causam os picos.",
+      "recommendation": "Considerar o gravador de voo (expansion-scout) como Recommended MVP ou definir a métrica de sucesso em termos de episódios registrados pelo próprio app.",
+      "alternatives": [
+        "Registrar manualmente os próximos travamentos antes do PRD."
+      ],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Limiar e degraus calibrados por suposição até haver dados."
+    },
+    {
+      "id": "REVIEW-004",
+      "lens": "user-value",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "A promessa de notificar em tempo real para tomar providência (PROM-005) não alcança o dono justamente no modo ausente, quando ele saiu de casa ou está dormindo.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+          "detail": "Risco 10 e pergunta 9 [decision-required]; expansion-scout classifica notificação remota como V2 / Later."
+        }
+      ],
+      "impact": "No modo ausente, a reação depende só das ações automáticas e do relatório na volta.",
+      "recommendation": "Dono decide no @refiner: aceitar relatório da ausência como substituto no MVP (recomendado) ou incluir um canal remoto.",
+      "alternatives": [
+        "Canal remoto simples (ntfy) só para episódios críticos não resolvidos."
+      ],
+      "confidence": "high",
+      "owner": "user",
+      "residual_risk": "Episódio crítico sem solução automática fica sem ninguém avisado até a volta."
+    },
+    {
+      "id": "REVIEW-005",
+      "lens": "ownership",
+      "status": "resolved",
+      "severity": "info",
+      "description": "A limpeza sem confirmação no modo ausente contraria a regra PROM-010 da feature irmã c-drive-space-guard.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+          "detail": "R-02 registra a exceção opt-in autorizada pelo dono, limitada ao regenerável e ao modo ausente; a feature irmã não é alterada."
+        }
+      ],
+      "impact": "Sem o registro explícito, @product e QA poderiam tratar a limpeza automática como violação.",
+      "recommendation": "O PRD desta feature deve citar a exceção e manter intacto o comportamento do modo presente.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Nenhum além do risco 5 do briefing."
+    }
+  ],
+  "completed_at": "2026-12-04T08:05:00.000Z"
+}

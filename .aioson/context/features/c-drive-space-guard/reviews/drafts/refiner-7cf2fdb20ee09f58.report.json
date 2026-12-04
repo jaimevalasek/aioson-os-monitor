@@ -1,0 +1,67 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:7cf2fdb20ee09f58a7dd7ad0b8b6de39869ea0760f55d74664f56e16d240b54c",
+  "feature_slug": "c-drive-space-guard",
+  "agent": "refiner",
+  "profile": "framing",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+    "sha256": "4111bccb7dd027da15fbb5ea0bb7a724a3284c912d2e49400329059fd764d0e6"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Independent framing review of the round-1 applied briefing. Pass 1: all decision-required questions from round 1 are resolved by accepted options (provider selector, built-in rules only, AI on warning, safety defaults, session quarantine, scan scope with catalog research, identity from the owner's DNA); remaining open questions are research-able or testable with Product as owner (7, 8, 10, 16) or out of scope (14, 15). Sources verify with 12 promises and no drift. Pass 2 used the owned prototype and a first-contact walkthrough: the experience matches the promises (73/73 walkthrough steps, PROM-001 to PROM-012 pass). Two items move to Product: quarantine expiry semantics in acceptance criteria and research gating for Docker compaction and the expanded catalog. No user decision blocks the PRD.",
+  "findings": [
+    {
+      "id": "REVIEW-REF2-001",
+      "lens": "future-state",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "Quarantined items expire after the retention period and leave D: without a new prompt. A first-time user read that as the app deleting on its own, which conflicts with PROM-010 unless the authorization at batch confirmation is stated.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+          "detail": "Themes, Tema 5: quarantine retention 7 days, restore or expire."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/c-drive-space-guard/prototype.html",
+          "detail": "Confirm modal and quarantine screen now state that leaving D: at expiry was authorized when the batch was confirmed."
+        }
+      ],
+      "impact": "Without explicit wording, the product can appear to violate 'never delete without confirmation'.",
+      "recommendation": "Product writes an acceptance criterion that the batch confirmation names the expiry consequence and the quarantine screen repeats it, as in the prototype.",
+      "alternatives": [
+        "Ask again before purging expired items"
+      ],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Low once encoded in acceptance criteria."
+    },
+    {
+      "id": "REVIEW-REF2-002",
+      "lens": "assumptions",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "Docker VHDX compaction (question 7) and the expanded junk catalog (question 16, owner note on F9) still rest on research that has not been done; the prototype shows the flow but labels the procedure as simulated.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+          "detail": "Open questions 7 and 16 are research-able with Product as owner."
+        }
+      ],
+      "impact": "Compaction criteria and the final rule catalog cannot be closed responsibly without cited sources.",
+      "recommendation": "Product researches and cites both before closing those capabilities in the PRD.",
+      "alternatives": [
+        "Ship only the relocation guide in MVP and defer compaction"
+      ],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Medium until researched."
+    }
+  ],
+  "completed_at": "2026-12-03T23:58:00.000Z"
+}

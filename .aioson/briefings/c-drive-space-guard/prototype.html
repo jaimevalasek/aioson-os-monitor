@@ -1,0 +1,1780 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clean Dev · protótipo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* ============================================================
+   Clean Dev · tokens
+   Base: AIOSON Design-DNA v1 "Tinta & Ouro" (references/identity/tokens.css)
+   Material do produto: Zinco (novo). Ouro só no gate de confirmação.
+   ============================================================ */
+:root, [data-theme="dark"] {
+  color-scheme: dark;
+  --tinta: #0b0a08;
+  --tinta-2: #0f0d0a;
+  --superficie: #161310;
+  --superficie-2: #1d1914;
+  --solido: #242019;
+  --marfim: #f5f1e8;
+  --marfim-2: #cdc5b4;
+  --fumaca: #8f8674;
+  --linha: rgba(224, 203, 163, .14);
+  --linha-2: rgba(233, 214, 177, .28);
+  --ouro: #e8ba52;
+  --cobre: #d8895b;
+  --patina: #6ec6a2;
+  --perigo: #e25d5d;
+  --zinco: #9fbdb6;
+  --on-ouro: #0b0a08;
+  --on-zinco: #0b0a08;
+  --zinco-wash: #282926;
+  --zinco-wash-2: #3a3f3b;
+  --cobre-wash: #2d2119;
+  --perigo-wash: #2e1c19;
+  --patina-wash: #212822;
+  --ouro-wash: #2f2718;
+  --cobre-ink: #d8895b;
+  --patina-ink: #6ec6a2;
+  --perigo-ink: #e25d5d;
+  --ouro-ink: #e8ba52;
+  --zinco-ink: #9fbdb6;
+  --scrim: rgba(5, 4, 3, .74);
+  --hatch: rgba(205, 197, 180, .10);
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --tinta: #f1ede3;
+  --tinta-2: #e9e4d6;
+  --superficie: #f9f6ee;
+  --superficie-2: #fffdf7;
+  --solido: #fffdf7;
+  --marfim: #1c1710;
+  --marfim-2: #4c4436;
+  --fumaca: #6f6555;
+  --linha: rgba(92, 74, 44, .14);
+  --linha-2: rgba(92, 74, 44, .28);
+  --ouro: #8a6512;
+  --cobre: #a55a30;
+  --patina: #177a58;
+  --perigo: #bf3d47;
+  --zinco: #3f6b63;
+  --on-ouro: #fffdf7;
+  --on-zinco: #fffdf7;
+  --zinco-wash: #e6e8e0;
+  --zinco-wash-2: #d0d7cf;
+  --cobre-wash: #f1e6db;
+  --perigo-wash: #f3e4dd;
+  --patina-wash: #e2eadf;
+  --ouro-wash: #eee8d8;
+  --cobre-ink: #8f4a22;
+  --patina-ink: #0f6247;
+  --perigo-ink: #a32f39;
+  --ouro-ink: #6e500d;
+  --zinco-ink: #3f6b63;
+  --scrim: rgba(28, 23, 16, .46);
+  --hatch: rgba(76, 68, 54, .10);
+}
+:root {
+  --f-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  --f-serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+  --t-11: 11px; --t-12: 12px; --t-13: 13px; --t-14: 14px; --t-16: 16px; --t-20: 20px; --t-28: 28px; --t-44: 44px;
+  --lh-tight: 1.15; --lh-ui: 1.45; --lh-read: 1.55;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px;
+  --r-1: 3px; --r-2: 6px; --r-3: 10px;
+  --m-fast: 120ms; --m-mid: 220ms; --ease: cubic-bezier(.2, .7, .2, 1);
+  --nav-w: 232px; --top-h: 56px; --detail-w: 360px;
+}
+
+/* ---------- base + browser chrome ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--tinta); }
+body {
+  margin: 0; background: var(--tinta); color: var(--marfim);
+  font: 400 var(--t-14)/var(--lh-ui) var(--f-sans);
+  -webkit-font-smoothing: antialiased; caret-color: var(--zinco);
+  scrollbar-color: var(--linha-2) transparent;
+}
+::selection { background: var(--zinco-wash-2); color: var(--marfim); }
+:focus-visible { outline: 2px solid var(--zinco); outline-offset: 2px; border-radius: var(--r-1); }
+a { color: var(--zinco); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--linha-2); border-radius: 10px; border: 2px solid var(--tinta); }
+::-webkit-scrollbar-track { background: transparent; }
+button, input, select { font: inherit; color: inherit; }
+.num, .mono { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--f-mono); font-size: var(--t-12); letter-spacing: 0; }
+.muted { color: var(--fumaca); }
+.soft { color: var(--marfim-2); }
+.voice-human { font-family: var(--f-serif); font-style: italic; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+svg.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+svg.i.lg { width: 20px; height: 20px; }
+
+/* ---------- eyebrow (DNA D-01 Batuta) ---------- */
+.eyebrow { display: inline-flex; align-items: center; gap: var(--s-2); font: 500 var(--t-11)/1 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--fumaca); }
+.eyebrow::before { content: ""; width: 26px; height: 2px; background: linear-gradient(90deg, transparent, currentColor); }
+.eyebrow.zinco { color: var(--zinco-ink); }
+
+/* ---------- buttons ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); height: 34px; padding: 0 var(--s-4); border-radius: var(--r-2); border: 1px solid var(--linha-2); background: transparent; color: var(--marfim); font-weight: 500; font-size: var(--t-13); cursor: pointer; white-space: nowrap; transition: background var(--m-fast) var(--ease), border-color var(--m-fast) var(--ease), color var(--m-fast) var(--ease); text-decoration: none; }
+.btn:hover { background: var(--superficie-2); border-color: var(--linha-2); }
+.btn.zinco { border-color: var(--zinco); color: var(--zinco-ink); }
+.btn.zinco:hover { background: var(--zinco-wash); }
+.btn.solid-zinco { background: var(--zinco); color: var(--on-zinco); border-color: var(--zinco); }
+.btn.solid-zinco:hover { filter: brightness(1.06); background: var(--zinco); }
+.btn.gate { background: var(--ouro); color: var(--on-ouro); border-color: var(--ouro); font-weight: 600; height: 38px; padding: 0 var(--s-5); }
+.btn.gate:hover { filter: brightness(1.05); background: var(--ouro); }
+.btn.danger { border-color: var(--perigo); color: var(--perigo-ink); }
+.btn.danger:hover { background: var(--perigo-wash); }
+.btn.solid-danger { background: var(--perigo); border-color: var(--perigo); color: var(--on-ouro); font-weight: 600; }
+.btn.ghost { border-color: transparent; color: var(--marfim-2); }
+.btn.ghost:hover { background: var(--superficie-2); color: var(--marfim); }
+.btn.sm { height: 28px; padding: 0 var(--s-3); font-size: var(--t-12); }
+.btn.icon { width: 34px; padding: 0; }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; filter: none; }
+
+/* ---------- chips ---------- */
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 var(--s-2); border-radius: 999px; border: 1px solid var(--linha); font: 500 var(--t-11)/1 var(--f-mono); color: var(--marfim-2); white-space: nowrap; }
+.chip .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.chip.ok { color: var(--patina-ink); border-color: color-mix(in srgb, var(--patina) 40%, transparent); background: var(--patina-wash); }
+.chip.warn { color: var(--cobre-ink); border-color: color-mix(in srgb, var(--cobre) 40%, transparent); background: var(--cobre-wash); }
+.chip.crit { color: var(--perigo-ink); border-color: color-mix(in srgb, var(--perigo) 40%, transparent); background: var(--perigo-wash); }
+.chip.zinco { color: var(--zinco-ink); border-color: color-mix(in srgb, var(--zinco) 40%, transparent); background: var(--zinco-wash); }
+.chip.gold { color: var(--ouro-ink); border-color: color-mix(in srgb, var(--ouro) 40%, transparent); background: var(--ouro-wash); }
+.rule-id { font: 500 var(--t-11)/1 var(--f-mono); color: var(--fumaca); border: 1px solid var(--linha); border-radius: var(--r-1); padding: 3px 5px; white-space: nowrap; }
+
+/* ---------- shell ---------- */
+.app { display: grid; grid-template-columns: var(--nav-w) minmax(0, 1fr); min-height: 100vh; }
+.nav { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-4) var(--s-3); background: var(--tinta-2); border-right: 1px solid var(--linha); }
+.brand { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-1) var(--s-2) var(--s-5); text-decoration: none; color: var(--marfim); }
+.brand-mark { width: 30px; height: 30px; border: 1px solid var(--linha-2); border-radius: var(--r-2); display: grid; place-items: center; background: var(--superficie); }
+.brand-name { font-weight: 600; font-size: var(--t-16); letter-spacing: -.005em; line-height: 1.1; }
+.brand-sub { display: block; font: 400 var(--t-11)/1.2 var(--f-mono); color: var(--fumaca); margin-top: 2px; }
+.nav-link { display: flex; align-items: center; gap: var(--s-3); height: 36px; padding: 0 var(--s-3); border-radius: var(--r-2); color: var(--marfim-2); text-decoration: none; font-size: var(--t-13); font-weight: 500; position: relative; }
+.nav-link:hover { background: var(--superficie); color: var(--marfim); }
+.nav-link[aria-current="page"] { background: var(--superficie); color: var(--marfim); }
+.nav-link[aria-current="page"]::before { content: ""; position: absolute; left: -12px; top: 9px; bottom: 9px; width: 2px; background: var(--zinco); border-radius: 2px; }
+.nav-link[aria-current="page"] svg { color: var(--zinco); }
+.nav-link .count { margin-left: auto; font: 500 var(--t-11)/1 var(--f-mono); color: var(--zinco-ink); }
+.nav-sep { height: 1px; background: var(--linha); margin: var(--s-3) var(--s-2); }
+.nav-foot { margin-top: auto; padding: var(--s-3) var(--s-2) 0; border-top: 1px solid var(--linha); display: grid; gap: var(--s-2); }
+.nav-foot .mono { color: var(--fumaca); font-size: var(--t-11); }
+.main { min-width: 0; display: flex; flex-direction: column; }
+.topbar { position: sticky; top: 0; z-index: 30; height: var(--top-h); display: flex; align-items: center; gap: var(--s-3); padding: 0 var(--s-6); background: color-mix(in srgb, var(--tinta) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--linha); }
+.topbar .title { font-weight: 600; font-size: var(--t-16); margin-right: auto; display: flex; align-items: center; gap: var(--s-3); min-width: 0; overflow: hidden; white-space: nowrap; }
+.topbar .title .mono { color: var(--fumaca); font-weight: 400; }
+.topbar .reading { color: var(--fumaca); white-space: nowrap; }
+.view { padding: var(--s-6); width: 100%; max-width: 1440px; }
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-4); margin-bottom: var(--s-5); flex-wrap: wrap; }
+.page-ctx { margin: var(--s-1) 0 0 !important; font: 400 var(--t-12)/1.4 var(--f-mono); color: var(--fumaca) !important; }
+.page-head h1 { margin: 0; font-size: var(--t-28); line-height: var(--lh-tight); font-weight: 600; letter-spacing: -.01em; }
+.page-head p { margin: var(--s-2) 0 0; color: var(--marfim-2); max-width: 70ch; }
+
+/* ---------- panels ---------- */
+.panel { background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--r-3); padding: var(--s-5); min-width: 0; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-4); }
+.panel-head h2 { margin: 0; font-size: var(--t-16); font-weight: 600; }
+.panel.link { cursor: pointer; transition: border-color var(--m-fast) var(--ease); }
+.panel.link:hover { border-color: var(--linha-2); }
+.pauta { height: 33px; background-image: repeating-linear-gradient(to bottom, var(--linha) 0 1px, transparent 1px 8px); background-size: 100% 33px; background-repeat: no-repeat; }
+.divider-pauta { height: 33px; margin: var(--s-6) 0; position: relative; background-image: repeating-linear-gradient(to bottom, var(--linha) 0 1px, transparent 1px 8px); background-size: 100% 33px; background-repeat: no-repeat; }
+.divider-pauta::after { content: ""; position: absolute; left: 0; top: 16px; width: 48px; height: 2px; background: var(--zinco); }
+
+/* ---------- Régua do C: (assinatura) ---------- */
+.ruler { background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--r-3); padding: var(--s-5) var(--s-6) var(--s-4); }
+.ruler-head { display: flex; align-items: flex-end; gap: var(--s-6); flex-wrap: wrap; }
+.ruler-drive { font: 600 var(--t-20)/1 var(--f-mono); color: var(--marfim-2); padding-bottom: 6px; }
+.free-num { font: 600 var(--t-44)/1 var(--f-sans); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.free-num small { font-size: var(--t-20); font-weight: 500; color: var(--marfim-2); margin-left: 4px; }
+.ruler-meta { display: grid; gap: 6px; padding-bottom: 4px; justify-items: start; }
+.ruler-after { margin-left: auto; text-align: right; padding-bottom: 4px; }
+.ruler-after .after-num { font: 600 var(--t-28)/1 var(--f-sans); color: var(--zinco-ink); font-variant-numeric: tabular-nums; transition: color var(--m-fast); }
+.ruler-after .after-num.idle { color: var(--fumaca); }
+.drive-mini { margin-top: var(--s-4); display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s-3); }
+.drive-mini .bar { height: 4px; background: var(--superficie-2); border-radius: 2px; overflow: hidden; }
+.drive-mini .bar span { display: block; height: 100%; background: var(--marfim-2); opacity: .5; }
+.track-wrap { position: relative; margin-top: 34px; padding-bottom: 26px; }
+.track { position: relative; height: 33px; background-image: repeating-linear-gradient(to bottom, var(--linha) 0 1px, transparent 1px 8px); background-size: 100% 33px; background-repeat: no-repeat; }
+.zone { position: absolute; top: 0; height: 33px; }
+.zone.crit { background: repeating-linear-gradient(135deg, var(--perigo-wash) 0 6px, transparent 6px 10px); }
+.zone.warn { background: var(--cobre-wash); }
+.thr { position: absolute; top: -6px; height: 45px; width: 1px; }
+.thr.warn { background: var(--cobre); }
+.thr.crit { background: var(--perigo); }
+.thr-label { position: absolute; top: -26px; transform: translateX(-50%); font: 500 var(--t-11)/1 var(--f-mono); white-space: nowrap; }
+.thr-label.warn { color: var(--cobre-ink); }
+.thr-label.crit { color: var(--perigo-ink); }
+.proj { position: absolute; top: 10px; height: 13px; background: var(--zinco); border-radius: 0 2px 2px 0; transition: width var(--m-mid) var(--ease); }
+.proj.hidden { opacity: 0; }
+.now { position: absolute; top: -8px; height: 49px; width: 2px; background: var(--marfim); border-radius: 1px; }
+.now-label { position: absolute; top: 42px; transform: translateX(-50%); font: 600 var(--t-11)/1 var(--f-mono); color: var(--marfim); white-space: nowrap; }
+.tick { position: absolute; top: 42px; font: 400 var(--t-11)/1 var(--f-mono); color: var(--fumaca); white-space: nowrap; }
+.tick.end { transform: translateX(-100%); }
+.tick-mark { position: absolute; top: 33px; height: 5px; width: 1px; background: var(--linha-2); }
+.ruler-legend { display: flex; gap: var(--s-5); flex-wrap: wrap; margin-top: var(--s-2); color: var(--fumaca); font: 400 var(--t-11)/1.4 var(--f-mono); }
+.ruler-legend i { display: inline-block; width: 10px; height: 10px; vertical-align: -1px; margin-right: 6px; border-radius: 2px; }
+.ruler.compact { padding: var(--s-4) var(--s-5) var(--s-3); }
+.ruler.compact .free-num { font-size: var(--t-28); }
+.ruler.compact .free-num small { font-size: var(--t-16); }
+.ruler.compact .ruler-after .after-num { font-size: var(--t-20); }
+.ruler.compact .drive-mini { display: none; }
+
+/* ---------- painel (home) ---------- */
+.home-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--s-4); }
+.span-12 { grid-column: span 12; } .span-8 { grid-column: span 8; } .span-7 { grid-column: span 7; } .span-5 { grid-column: span 5; } .span-4 { grid-column: span 4; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); align-content: start; }
+.attn-num { font: 600 var(--t-28)/1.1 var(--f-sans); font-variant-numeric: tabular-nums; }
+.attn-num .zinco { color: var(--zinco-ink); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px var(--s-4); margin: var(--s-4) 0; font-size: var(--t-13); }
+.kv dt { color: var(--fumaca); font-family: var(--f-mono); font-size: var(--t-12); }
+.kv dd { margin: 0; color: var(--marfim-2); }
+.src-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.src-row { display: grid; grid-template-columns: 190px minmax(0, 1fr) 72px; align-items: center; gap: var(--s-3); padding: 7px var(--s-2); border-radius: var(--r-2); cursor: pointer; border: 0; background: transparent; text-align: left; width: 100%; }
+.src-row:hover { background: var(--superficie-2); }
+.src-row .lbl { font-size: var(--t-13); color: var(--marfim-2); line-height: 1.3; }
+.src-row .bar { height: 10px; background: var(--superficie-2); border-radius: 2px; position: relative; overflow: hidden; }
+.src-row .bar span { position: absolute; inset: 0 auto 0 0; background: var(--zinco); opacity: .8; border-radius: 2px; }
+.src-row .bar span.prot { background: repeating-linear-gradient(135deg, var(--fumaca) 0 3px, transparent 3px 6px); opacity: .7; }
+.src-row .val { text-align: right; font: 500 var(--t-12)/1 var(--f-mono); }
+.chart-summary { margin: var(--s-3) var(--s-2) 0; color: var(--marfim-2); font-size: var(--t-13); }
+.mini-stat { display: flex; align-items: baseline; gap: var(--s-2); margin: var(--s-2) 0 var(--s-1); }
+.mini-stat b { font: 600 var(--t-20)/1.1 var(--f-sans); font-variant-numeric: tabular-nums; }
+
+/* ---------- revisão ---------- */
+.review { display: grid; grid-template-columns: minmax(0, 1fr) var(--detail-w); gap: var(--s-5); align-items: start; }
+.review-main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+.toolbar { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--linha); border-radius: var(--r-2); padding: 2px; background: var(--superficie); }
+.seg button { height: 28px; padding: 0 var(--s-3); border: 0; background: transparent; color: var(--marfim-2); border-radius: 4px; font-size: var(--t-12); font-weight: 500; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.seg button[aria-pressed="true"] { background: var(--solido); color: var(--marfim); outline: 1px solid var(--linha-2); outline-offset: -1px; }
+.seg button .mono { color: var(--fumaca); font-size: var(--t-11); }
+.search { display: flex; align-items: center; gap: var(--s-2); height: 34px; padding: 0 var(--s-3); border: 1px solid var(--linha); border-radius: var(--r-2); background: var(--superficie); min-width: 200px; flex: 1; max-width: 340px; }
+.toolbar .seg { max-width: 100%; overflow-x: auto; }
+.search input { border: 0; background: transparent; outline: none; width: 100%; height: 100%; font-size: var(--t-13); }
+.search:focus-within { border-color: var(--zinco); }
+.scan-meta { display: flex; gap: var(--s-4); flex-wrap: wrap; align-items: center; color: var(--fumaca); font: 400 var(--t-12)/1.4 var(--f-mono); }
+.list { border: 1px solid var(--linha); border-radius: var(--r-3); background: var(--superficie); overflow: clip; }
+.group-head { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--tinta-2); border-bottom: 1px solid var(--linha); position: sticky; top: var(--top-h); z-index: 5; }
+.group-head h3 { margin: 0; font-size: var(--t-13); font-weight: 600; }
+.group-head .mono { color: var(--fumaca); }
+.group-head .dest { margin-left: auto; }
+.row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 168px 76px 84px; align-items: center; gap: var(--s-3); min-height: 56px; padding: var(--s-2) var(--s-4); border-bottom: 1px solid var(--linha); cursor: pointer; transition: background var(--m-fast) var(--ease); }
+.row:hover { background: var(--superficie-2); }
+.row { position: relative; }
+.row[data-current="true"] { background: var(--zinco-wash); }
+.row[data-current="true"] .rule-id, .row[data-current="true"] .age, .row[data-current="true"] .muted { color: var(--marfim-2); }
+.row[data-current="true"]::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--zinco); }
+.row button.path { border: 0; background: transparent; padding: 0; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.row:last-child { border-bottom: 0; }
+.row .path { min-width: 0; display: grid; gap: 5px; }
+.row .path .p { font: 500 var(--t-12)/1.35 var(--f-mono); color: var(--marfim); overflow-wrap: anywhere; }
+.row .path .p bdi { direction: ltr; unicode-bidi: isolate; }
+.row .tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.row .ai { display: grid; gap: 4px; font-size: var(--t-12); color: var(--marfim-2); }
+.row .ai .rec { display: inline-flex; align-items: center; gap: 6px; }
+.row .age { font: 400 var(--t-12)/1 var(--f-mono); color: var(--fumaca); text-align: right; }
+.row .size { font: 600 var(--t-13)/1 var(--f-mono); text-align: right; font-variant-numeric: tabular-nums; }
+.row.is-protected { cursor: default; }
+.row.is-protected .size { color: var(--fumaca); }
+.risk { display: inline-flex; align-items: center; gap: 6px; font: 500 var(--t-11)/1 var(--f-mono); }
+.risk::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.risk.baixo { color: var(--patina-ink); } .risk.medio { color: var(--cobre-ink); } .risk.alto { color: var(--perigo-ink); }
+.cb { width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid var(--linha-2); display: grid; place-items: center; background: transparent; cursor: pointer; padding: 0; }
+.cb[aria-checked="true"] { background: var(--zinco); border-color: var(--zinco); color: var(--on-zinco); }
+.cb[aria-checked="true"] svg { width: 12px; height: 12px; stroke-width: 2.4; }
+.cb[aria-disabled="true"] { opacity: .35; cursor: not-allowed; }
+.skel { height: 10px; border-radius: 3px; background: linear-gradient(90deg, var(--superficie-2), var(--solido), var(--superficie-2)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.list-banners { display: grid; gap: var(--s-2); padding: var(--s-3); border-bottom: 1px solid var(--linha); background: var(--tinta-2); }
+.docker-strip { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-3) var(--s-4); border: 1px dashed var(--linha-2); border-radius: var(--r-3); background: var(--tinta-2); flex-wrap: wrap; }
+.docker-strip b { font: 600 var(--t-13)/1.2 var(--f-mono); }
+.gate { position: sticky; bottom: 0; z-index: 8; display: flex; align-items: center; gap: var(--s-5); padding: var(--s-4) var(--s-5); background: var(--solido); border: 1px solid var(--linha-2); border-radius: var(--r-3); flex-wrap: wrap; }
+.gate .totals { display: grid; gap: 4px; }
+.gate .totals b { font: 600 var(--t-20)/1.1 var(--f-sans); font-variant-numeric: tabular-nums; }
+.gate .split { color: var(--fumaca); font: 400 var(--t-12)/1.4 var(--f-mono); }
+.gate .intent { margin-left: auto; color: var(--ouro-ink); font-size: var(--t-16); }
+.detail { position: sticky; top: calc(var(--top-h) + var(--s-5)); max-height: calc(100vh - var(--top-h) - 40px); overflow: auto; }
+.detail .p { font: 500 var(--t-12)/1.5 var(--f-mono); overflow-wrap: anywhere; color: var(--marfim); margin: var(--s-2) 0 var(--s-4); }
+.detail h3 { margin: var(--s-5) 0 var(--s-2); font-size: var(--t-12); font-family: var(--f-mono); font-weight: 500; color: var(--fumaca); text-transform: uppercase; letter-spacing: .06em; }
+.detail p { margin: 0; color: var(--marfim-2); line-height: var(--lh-read); }
+.detail .actions { display: flex; gap: var(--s-2); flex-wrap: wrap; margin-top: var(--s-5); padding-top: var(--s-4); border-top: 1px solid var(--linha); }
+.detail-close { display: none; }
+.ai-src { display: flex; align-items: center; gap: 6px; font: 400 var(--t-11)/1 var(--f-mono); color: var(--fumaca); margin-top: var(--s-2); }
+.banner { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-3) var(--s-4); border-radius: var(--r-3); border: 1px solid var(--linha-2); background: var(--superficie); }
+.banner.err { border-color: var(--perigo); background: var(--perigo-wash); }
+.banner.err > svg { color: var(--perigo-ink); margin-top: 2px; }
+.banner.warn { border-color: var(--cobre); background: var(--cobre-wash); }
+.banner.warn > svg { color: var(--cobre-ink); margin-top: 2px; }
+.banner.ok { border-color: var(--patina); background: var(--patina-wash); }
+.banner.ok > svg { color: var(--patina-ink); margin-top: 2px; }
+.banner .b-body { flex: 1; min-width: 0; }
+.banner b { display: block; margin-bottom: 2px; }
+.banner p { margin: 0; color: var(--marfim-2); font-size: var(--t-13); }
+.banner .b-actions { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.scan-panel { display: grid; gap: var(--s-3); padding: var(--s-5); }
+.progress { height: 6px; background: var(--superficie-2); border-radius: 3px; overflow: hidden; }
+.progress span { display: block; height: 100%; background: var(--zinco); width: 0; transition: width var(--m-mid) linear; }
+.scan-log { display: grid; gap: 4px; font: 400 var(--t-12)/1.4 var(--f-mono); color: var(--fumaca); }
+.scan-log .cur { color: var(--marfim-2); }
+.empty-state { display: grid; justify-items: start; gap: var(--s-3); padding: var(--s-10) var(--s-8); }
+.empty-state h2 { margin: 0; font-size: var(--t-28); font-weight: 400; }
+.empty-state p { margin: 0; color: var(--marfim-2); max-width: 56ch; }
+
+/* ---------- execução ---------- */
+.exec-list { list-style: none; margin: 0; padding: 0; }
+.exec-item { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto 84px; gap: var(--s-3); align-items: center; padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--linha); }
+.exec-item:last-child { border-bottom: 0; }
+.exec-item .p { font: 500 var(--t-12)/1.35 var(--f-mono); overflow-wrap: anywhere; }
+.exec-item .st { font: 400 var(--t-12)/1.3 var(--f-mono); color: var(--fumaca); }
+.exec-item .st.ok { color: var(--patina-ink); } .exec-item .st.skip { color: var(--cobre-ink); } .exec-item .st.run { color: var(--zinco-ink); } .exec-item .st.fail { color: var(--perigo-ink); }
+.exec-item .size { text-align: right; font: 600 var(--t-12)/1 var(--f-mono); }
+.steps-mini { display: flex; gap: 6px; font: 400 var(--t-11)/1 var(--f-mono); color: var(--fumaca); margin-top: 4px; }
+.steps-mini span.done { color: var(--patina-ink); } .steps-mini span.cur { color: var(--zinco-ink); }
+.st-icon { width: 18px; height: 18px; display: grid; place-items: center; color: var(--fumaca); }
+.st-icon.ok { color: var(--patina-ink); } .st-icon.skip { color: var(--cobre-ink); } .st-icon.run { color: var(--zinco-ink); }
+.result-head { display: flex; align-items: flex-end; gap: var(--s-8); flex-wrap: wrap; }
+.result-head .big { font: 600 var(--t-44)/1 var(--f-sans); font-variant-numeric: tabular-nums; color: var(--patina); }
+
+/* ---------- docker ---------- */
+.stepper { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.step { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: var(--s-4); padding: var(--s-5) 0; border-bottom: 1px solid var(--linha); }
+.step:last-child { border-bottom: 0; }
+.step-n { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--linha-2); display: grid; place-items: center; font: 600 var(--t-12)/1 var(--f-mono); color: var(--fumaca); }
+.step.cur .step-n { border-color: var(--zinco); color: var(--zinco-ink); }
+.step.done .step-n { border-color: var(--patina); background: var(--patina-wash); color: var(--patina-ink); }
+.step h3 { margin: 2px 0 var(--s-2); font-size: var(--t-16); font-weight: 600; }
+.step p { margin: 0 0 var(--s-3); color: var(--marfim-2); max-width: 72ch; }
+.step.locked { opacity: .5; }
+.opt-list { display: grid; gap: var(--s-2); margin: var(--s-3) 0 var(--s-4); }
+.opt { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: var(--s-3); align-items: center; padding: var(--s-2) var(--s-3); border: 1px solid var(--linha); border-radius: var(--r-2); }
+.opt .lbl { font-size: var(--t-13); }
+.opt .hint { font-size: var(--t-12); color: var(--fumaca); }
+.vhdx { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); }
+.vhdx .cell { border: 1px solid var(--linha); border-radius: var(--r-2); padding: var(--s-3) var(--s-4); min-width: 0; }
+.vhdx .cell .mono { word-break: break-all; display: block; }
+.vhdx .cell b { font: 600 var(--t-20)/1.1 var(--f-sans); font-variant-numeric: tabular-nums; display: block; margin-top: 4px; }
+.ctr-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px var(--s-4); margin: var(--s-3) 0; padding: 0; list-style: none; font: 400 var(--t-12)/1.6 var(--f-mono); color: var(--marfim-2); }
+.ctr-list li::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--patina); margin-right: 8px; vertical-align: 1px; }
+.guide-steps { margin: var(--s-3) 0; padding-left: 20px; color: var(--marfim-2); display: grid; gap: 6px; }
+.guide-steps code { font: 500 var(--t-12)/1 var(--f-mono); color: var(--marfim); }
+
+/* ---------- tabelas genéricas (quarentena, histórico) ---------- */
+.tbl { width: 100%; border-collapse: collapse; }
+.tbl th { text-align: left; font: 500 var(--t-11)/1 var(--f-mono); color: var(--fumaca); text-transform: uppercase; letter-spacing: .06em; padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--linha); background: var(--tinta-2); white-space: nowrap; }
+.tbl td { padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--linha); vertical-align: middle; font-size: var(--t-13); }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl td.p { font: 500 var(--t-12)/1.4 var(--f-mono); word-break: break-all; }
+.tbl td.r { text-align: right; font-family: var(--f-mono); font-size: var(--t-12); white-space: nowrap; }
+.tbl tr.clickable { cursor: pointer; }
+.chev { display: inline-flex; vertical-align: -3px; margin-right: 6px; color: var(--fumaca); }
+.chev svg { transition: transform var(--m-fast) var(--ease); }
+.chev.open svg { transform: rotate(90deg); color: var(--zinco-ink); }
+.tbl tr.clickable:hover td { background: var(--superficie-2); }
+.tbl .act { display: flex; gap: var(--s-2); justify-content: flex-end; }
+.tbl-wrap { border: 1px solid var(--linha); border-radius: var(--r-3); background: var(--superficie); overflow: auto; }
+
+/* ---------- configurações ---------- */
+.cfg { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--s-8); align-items: start; }
+.cfg-toc { position: sticky; top: calc(var(--top-h) + var(--s-5)); display: grid; gap: 2px; }
+.cfg-toc a { color: var(--marfim-2); text-decoration: none; font-size: var(--t-13); padding: 6px var(--s-3); border-radius: var(--r-2); }
+.cfg-toc a:hover { background: var(--superficie); color: var(--marfim); }
+.cfg-sec { padding: var(--s-6) 0; border-bottom: 1px solid var(--linha); scroll-margin-top: calc(var(--top-h) + 16px); }
+.cfg-sec:first-child { padding-top: 0; }
+.cfg-sec h2 { margin: 0 0 var(--s-1); font-size: var(--t-16); font-weight: 600; }
+.cfg-sec > p { margin: 0 0 var(--s-5); color: var(--marfim-2); font-size: var(--t-13); max-width: 68ch; }
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s-5); }
+.field { display: grid; gap: 6px; align-content: start; }
+.field label { font-size: var(--t-13); font-weight: 500; }
+.field .help { font-size: var(--t-12); color: var(--fumaca); }
+.input { display: flex; align-items: center; height: 36px; border: 1px solid var(--linha-2); border-radius: var(--r-2); background: var(--superficie); padding: 0 var(--s-3); gap: var(--s-2); transition: border-color var(--m-fast); }
+.input:focus-within { border-color: var(--zinco); outline: 2px solid var(--zinco-wash-2); outline-offset: 1px; }
+.input input { border: 0; outline: none; background: transparent; width: 100%; font: 500 var(--t-13)/1 var(--f-mono); font-variant-numeric: tabular-nums; min-width: 0; }
+.input .unit { font: 400 var(--t-12)/1 var(--f-mono); color: var(--fumaca); }
+.input.is-error { border-color: var(--perigo); }
+.input.is-valid { border-color: color-mix(in srgb, var(--patina) 60%, transparent); }
+.input.is-loading { border-style: dashed; }
+.err-msg { font-size: var(--t-12); color: var(--perigo-ink); display: flex; gap: 6px; align-items: flex-start; }
+.ok-msg { font-size: var(--t-12); color: var(--patina-ink); display: flex; gap: 6px; align-items: center; }
+.load-msg { font-size: var(--t-12); color: var(--zinco-ink); font-family: var(--f-mono); }
+.radio-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s-3); }
+.rc { display: grid; gap: 6px; padding: var(--s-4); border: 1px solid var(--linha-2); border-radius: var(--r-3); background: var(--superficie); cursor: pointer; text-align: left; }
+.rc[aria-checked="true"] { border-color: var(--zinco); outline: 1px solid var(--zinco); outline-offset: -2px; background: var(--zinco-wash); }
+.rc .t { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); font-weight: 600; }
+.rc .d { font-size: var(--t-12); color: var(--marfim-2); }
+.toggle-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); padding: var(--s-3) 0; border-top: 1px solid var(--linha); }
+.toggle-row:first-of-type { border-top: 0; }
+.switch { width: 38px; height: 22px; border-radius: 11px; border: 1px solid var(--linha-2); background: var(--superficie-2); position: relative; cursor: pointer; flex: none; padding: 0; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--fumaca); transition: transform var(--m-fast) var(--ease), background var(--m-fast); }
+.switch[aria-checked="true"] { background: var(--zinco-wash-2); border-color: var(--zinco); }
+.switch[aria-checked="true"]::after { transform: translateX(16px); background: var(--zinco); }
+.path-list { list-style: none; margin: 0 0 var(--s-3); padding: 0; border: 1px solid var(--linha); border-radius: var(--r-2); }
+.path-list li { display: flex; align-items: center; gap: var(--s-2) var(--s-3); flex-wrap: wrap; padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--linha); font: 500 var(--t-12)/1.4 var(--f-mono); word-break: break-all; }
+.path-list li:last-child { border-bottom: 0; }
+.path-list li .why { margin-left: auto; font-family: var(--f-sans); font-size: var(--t-12); color: var(--fumaca); text-align: right; }
+.add-row { display: flex; gap: var(--s-2); align-items: flex-start; flex-wrap: wrap; }
+.add-row .field { flex: 1; min-width: 240px; }
+.cmd-label { font: 500 var(--t-11)/1 var(--f-mono); color: var(--fumaca); }
+.cmd { font: 400 var(--t-12)/1.6 var(--f-mono); color: var(--marfim-2); background: var(--tinta-2); border: 1px solid var(--linha); border-radius: var(--r-2); padding: var(--s-3); overflow-x: auto; white-space: pre; }
+.save-bar { position: sticky; bottom: 0; display: flex; align-items: center; gap: var(--s-3); padding: var(--s-4) 0; background: var(--tinta); border-top: 1px solid var(--linha); margin-top: var(--s-4); }
+
+/* ---------- bandeja ---------- */
+.tray-stage { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5); }
+.desk { border-radius: var(--r-3); border: 1px solid var(--linha); overflow: hidden; display: grid; grid-template-rows: 1fr auto; min-height: 420px; }
+.desk.dark { background: #1b1a19; }
+.desk.light { background: #dcd8cf; }
+.desk .area { position: relative; padding: var(--s-5); display: flex; justify-content: flex-end; align-items: flex-end; min-width: 0; }
+.taskbar { height: 44px; display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 0 var(--s-4); font: 400 12px/1 "Segoe UI", system-ui, sans-serif; }
+.desk.dark .taskbar { background: #202020; color: #f2f2f2; }
+.desk.light .taskbar { background: #f3f3f3; color: #1a1a1a; }
+.tray-btn { width: 32px; height: 32px; border-radius: 4px; display: grid; place-items: center; border: 0; background: transparent; cursor: pointer; position: relative; }
+.desk.dark .tray-btn:hover, .desk.dark .tray-btn[aria-expanded="true"] { background: #2d2d2d; }
+.desk.light .tray-btn:hover, .desk.light .tray-btn[aria-expanded="true"] { background: #e2e2e2; }
+.tray-glyph { width: 18px; height: 18px; }
+.tray-dot { position: absolute; right: 5px; bottom: 6px; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid; }
+.desk.dark .tray-dot { border-color: #202020; } .desk.light .tray-dot { border-color: #f3f3f3; }
+.popover { width: min(300px, 100%); background: var(--solido); border: 1px solid var(--linha-2); border-radius: var(--r-3); padding: var(--s-4); display: grid; gap: var(--s-3); color: var(--marfim); }
+.popover .pnum { font: 600 var(--t-28)/1 var(--f-sans); font-variant-numeric: tabular-nums; }
+.popover .mini-track { height: 8px; border-radius: 2px; background: var(--superficie-2); position: relative; overflow: hidden; }
+.popover .mini-track span { position: absolute; inset: 0 auto 0 0; background: var(--marfim-2); opacity: .55; }
+.popover .mini-track i { position: absolute; top: 0; bottom: 0; width: 2px; }
+.popover .p-actions { display: grid; gap: var(--s-2); }
+.wtoast { width: min(360px, 100%); background: #2b2b2b; color: #f2f2f2; border-radius: 8px; padding: 14px 16px; display: grid; gap: 8px; font: 400 13px/1.4 "Segoe UI", system-ui, sans-serif; border: 1px solid #3a3a3a; }
+.desk.light .wtoast { background: #fafafa; color: #1a1a1a; border-color: #d6d6d6; }
+.wtoast .app-l { display: flex; align-items: center; gap: 8px; font-size: 12px; opacity: .8; }
+.wtoast b { font-size: 14px; }
+.wtoast .wa { display: flex; gap: 8px; }
+.wtoast .wa button { flex: 1; height: 30px; border-radius: 4px; border: 1px solid #555; background: #3a3a3a; color: inherit; cursor: pointer; font: inherit; }
+.desk.light .wtoast .wa button { background: #ececec; border-color: #c8c8c8; }
+
+/* ---------- modal, toast, menu, tour ---------- */
+.scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 80; display: grid; place-items: center; padding: var(--s-5); animation: fade var(--m-mid) var(--ease); }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.modal { width: min(560px, 100%); max-height: calc(100vh - 40px); overflow: auto; background: var(--solido); border: 1px solid var(--linha-2); border-radius: var(--r-3); padding: var(--s-6); }
+.modal h2 { margin: 0 0 var(--s-2); font-size: var(--t-20); font-weight: 600; line-height: 1.25; }
+.modal .conseq { margin: 0 0 var(--s-4); color: var(--marfim-2); }
+.modal .m-rows { display: grid; gap: var(--s-2); margin: var(--s-4) 0; }
+.modal .m-row { display: flex; justify-content: space-between; gap: var(--s-4); padding: var(--s-3); border: 1px solid var(--linha); border-radius: var(--r-2); }
+.modal .m-row b { font-variant-numeric: tabular-nums; }
+.modal .m-row.kill { border-color: color-mix(in srgb, var(--perigo) 35%, transparent); }
+.modal .m-row.quar { border-color: color-mix(in srgb, var(--zinco) 45%, transparent); }
+.modal .m-list { max-height: 150px; overflow: auto; margin: 0; padding: var(--s-2) var(--s-3); list-style: none; border: 1px solid var(--linha); border-radius: var(--r-2); font: 400 var(--t-11)/1.7 var(--f-mono); color: var(--marfim-2); }
+.modal .m-actions { display: flex; gap: var(--s-3); justify-content: space-between; align-items: center; margin-top: var(--s-6); flex-wrap: wrap; }
+.modal .m-actions .right { display: flex; gap: var(--s-3); }
+.modal .intent-line { color: var(--ouro-ink); font-size: var(--t-16); }
+.uac { width: min(460px, 100%); background: #f3f3f3; color: #1a1a1a; border-radius: 8px; overflow: hidden; font: 400 13px/1.45 "Segoe UI", system-ui, sans-serif; }
+.uac .uac-top { background: #fff; padding: 18px 20px; }
+.uac .uac-top b { font-size: 18px; font-weight: 600; display: block; margin-bottom: 12px; }
+.uac .uac-app { display: flex; gap: 12px; align-items: center; }
+.uac .uac-app .ic { width: 36px; height: 36px; border-radius: 6px; background: #0b0a08; display: grid; place-items: center; }
+.uac .uac-btns { display: flex; gap: 8px; padding: 14px 20px; justify-content: flex-end; }
+.uac .uac-btns button { min-width: 96px; height: 32px; border-radius: 4px; border: 1px solid #c8c8c8; background: #fdfdfd; cursor: pointer; font: inherit; }
+.uac .uac-btns button.primary { background: #3d3d3d; color: #fff; border-color: #3d3d3d; }
+.toasts { position: fixed; right: var(--s-5); bottom: var(--s-5); display: grid; gap: var(--s-2); z-index: 90; }
+.toast { display: flex; align-items: center; gap: var(--s-3); min-width: 280px; max-width: 420px; padding: var(--s-3) var(--s-4); background: var(--solido); border: 1px solid var(--linha-2); border-radius: var(--r-2); animation: rise var(--m-mid) var(--ease); font-size: var(--t-13); }
+.toast svg { color: var(--zinco-ink); }
+.toast .btn { margin-left: auto; }
+.view.entering > * { animation: enter var(--m-mid) var(--ease) both; }
+@keyframes enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+.menu { position: absolute; top: calc(100% + 6px); right: 0; width: 300px; background: var(--solido); border: 1px solid var(--linha-2); border-radius: var(--r-3); padding: var(--s-4); z-index: 60; display: grid; gap: var(--s-4); }
+.menu h4 { margin: 0 0 6px; font: 500 var(--t-11)/1 var(--f-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--fumaca); }
+.menu .seg { width: 100%; }
+.menu .seg button { flex: 1; justify-content: center; }
+.menu .note { font-size: var(--t-12); color: var(--fumaca); }
+.rel { position: relative; }
+.tour-scrim { position: fixed; inset: 0; z-index: 94; }
+.tour-shade { position: fixed; background: var(--scrim); z-index: 95; }
+.tour-hole { position: fixed; border-radius: var(--r-3); outline: 2px solid var(--zinco); outline-offset: 3px; pointer-events: none; z-index: 96; }
+.tour-card { position: fixed; z-index: 97; width: min(380px, calc(100vw - 32px)); background: var(--solido); border: 1px solid var(--linha-2); border-radius: var(--r-3); padding: var(--s-5); }
+.tour-card h3 { margin: var(--s-2) 0; font-size: var(--t-16); }
+.tour-card p { margin: 0; color: var(--marfim-2); line-height: var(--lh-read); }
+.tour-card .prom { margin-top: var(--s-3); font: 400 var(--t-11)/1 var(--f-mono); color: var(--fumaca); }
+.tour-card .t-actions { display: flex; align-items: center; gap: var(--s-2); margin-top: var(--s-4); }
+.tour-card .t-actions .count { margin-right: auto; font: 500 var(--t-11)/1 var(--f-mono); color: var(--fumaca); }
+.proto-flag { font: 400 var(--t-11)/1.4 var(--f-mono); color: var(--fumaca); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0ms !important; scroll-behavior: auto !important; }
+  .skel { animation: none; }
+}
+@media (max-width: 1180px) {
+  .review { grid-template-columns: minmax(0, 1fr); }
+  .detail { position: fixed; left: 0; right: 0; bottom: 0; top: auto; max-height: 72vh; z-index: 70; border-radius: var(--r-3) var(--r-3) 0 0; border-bottom: 0; border-top: 1px solid var(--linha-2); }
+  .detail.closed { display: none; }
+  .detail-close { display: inline-flex; }
+  .span-7, .span-5, .span-8, .span-4 { grid-column: span 12; }
+}
+@media (max-width: 860px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .nav { position: static; height: auto; flex-direction: row; align-items: center; overflow-x: auto; padding: var(--s-2) var(--s-3); border-right: 0; border-bottom: 1px solid var(--linha); gap: 2px; }
+  .brand { padding: 0 var(--s-2) 0 0; }
+  .brand-sub, .brand-name, .nav-sep, .nav-foot { display: none; }
+  .nav { overflow-x: visible; justify-content: space-between; }
+  .nav-link { flex: none; height: 44px; width: 44px; padding: 0; justify-content: center; }
+  .nav-link > span:not(.count) { display: none; }
+  .nav .brand { display: none; }
+  .nav { padding: var(--s-2); }
+  #top-title { display: none; }
+  .btn { min-width: 44px; }
+  .scan-meta, .ruler-legend, .ruler-meta .mono, .hide-sm-row { display: none; }
+  .only-sm { display: flex !important; }
+  .track-wrap { margin-top: 28px; }
+  .ruler-head { gap: var(--s-3); }
+  .page-head { margin-bottom: var(--s-3); }
+  .nav-link .count { position: absolute; top: 4px; right: 2px; margin: 0; }
+  .brand { width: 44px; height: 44px; padding: 0; justify-content: center; }
+  .btn { min-height: 44px; }
+  .btn.sm { min-height: 44px; }
+  .btn.icon { width: 44px; }
+  .seg button { min-height: 44px; }
+  .cb { width: 44px; height: 44px; border: 0; background: transparent; position: relative; }
+  .cb::before { content: ""; position: absolute; inset: 12px; border: 1.5px solid var(--linha-2); border-radius: 4px; }
+  .cb[aria-checked="true"] { background: transparent; }
+  .cb[aria-checked="true"]::before { background: var(--zinco); border-color: var(--zinco); }
+  .cb svg { position: relative; z-index: 1; }
+  .opt { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .switch { width: 48px; height: 28px; }
+  .switch::after { width: 22px; height: 22px; }
+  .switch[aria-checked="true"]::after { transform: translateX(20px); }
+  .search { min-width: 0; flex: 1 1 100%; max-width: none; height: 46px; }
+  .input { height: 46px; }
+  .input input { height: 100%; }
+  .toolbar { gap: var(--s-2); }
+  .topbar .title #top-state .mono { display: none; }
+  .tbl thead { display: none; }
+  .tbl, .tbl tbody, .tbl tr, .tbl td { display: block; width: 100%; }
+  .tbl tr { padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--linha); }
+  .tbl td { border: 0; padding: 3px 0; text-align: left !important; }
+  .tbl .act { justify-content: flex-start; margin-top: var(--s-2); }
+  .src-row .lbl { font-size: var(--t-12); }
+  .nav-link[aria-current="page"]::before { left: 10px; right: 10px; top: auto; bottom: -1px; width: auto; height: 2px; }
+  .topbar { padding: 0 var(--s-4); }
+  .topbar .reading, .topbar .hide-sm { display: none; }
+  .view { padding: var(--s-4); }
+  .page-head h1 { font-size: var(--t-20); }
+  .free-num { font-size: var(--t-28); }
+  .ruler { padding: var(--s-4); }
+  .ruler-after { margin-left: 0; text-align: left; }
+  .thr-label .w { display: none; }
+  .row { grid-template-columns: 44px minmax(0, 1fr) 64px; gap: var(--s-2); padding-left: var(--s-2); }
+  .row .ai, .row .age { display: none; }
+  .row .ai-inline { display: flex !important; }
+  .src-row { grid-template-columns: 108px minmax(0, 1fr) 64px; min-height: 44px; }
+  .gate { padding: var(--s-2) var(--s-3); gap: var(--s-3); flex-wrap: nowrap; }
+  .gate .intent, .gate .split, .gate .eyebrow { display: none; }
+  .gate .totals b { font-size: var(--t-16); }
+  .gate .btn.gate { margin-left: auto; padding: 0 var(--s-4); }
+  .cfg { grid-template-columns: minmax(0, 1fr); }
+  .cfg-toc { display: none; }
+  .tray-stage { grid-template-columns: minmax(0, 1fr); }
+  .vhdx { grid-template-columns: minmax(0, 1fr); }
+  .ctr-list { grid-template-columns: minmax(0, 1fr); }
+  .exec-item { grid-template-columns: 22px minmax(0, 1fr) 64px; }
+  .exec-item .st-col { grid-column: 2 / 4; }
+  .tbl-wrap { font-size: var(--t-12); }
+  .hide-sm-col { display: none; }
+}
+.ai-inline { display: none !important; }
+.only-sm { display: none !important; gap: var(--s-2); flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M3 18h18"/><path d="M3 14h18" opacity=".5"/><path d="M3 10h18" opacity=".35"/><path d="M15 6v14"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+    <symbol id="i-tray" viewBox="0 0 24 24"><rect x="3" y="14" width="18" height="6" rx="1"/><path d="M7 17h.01M11 17h.01"/><path d="M12 3v7M9 7l3 3 3-3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M4 12h16"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4V5a1 1 0 0 1 1-1z"/><path d="M8 9h8M8 12h5"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17h.01"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="M4 12h12M12 8l4 4-4 4"/><path d="M20 5v14"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+  <nav class="nav" aria-label="Navegação principal" data-aioson-id="nav">
+    <a class="brand" href="#/painel" aria-label="Clean Dev, painel">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke-linecap="round"><path d="M3 7h18M3 11h18M3 15h18" stroke="var(--linha-2)" stroke-width="1"/><path d="M3 19h18" stroke="var(--marfim-2)" stroke-width="1.4"/><path d="M15 4v17" stroke="var(--zinco)" stroke-width="2"/></svg>
+      </span>
+      <span><span class="brand-name">Clean Dev</span><span class="brand-sub">guardião do C:</span></span>
+    </a>
+    <a class="nav-link" href="#/painel" data-route="/painel" aria-label="Painel"><svg class="i"><use href="#i-gauge"/></svg><span>Painel</span></a>
+    <a class="nav-link" href="#/revisao" data-route="/revisao" aria-label="Revisão"><svg class="i"><use href="#i-list"/></svg><span>Revisão</span><span class="count" id="nav-count"></span></a>
+    <a class="nav-link" href="#/docker" data-route="/docker" aria-label="Docker"><svg class="i"><use href="#i-box"/></svg><span>Docker</span></a>
+    <a class="nav-link" href="#/quarentena" data-route="/quarentena" aria-label="Quarentena"><svg class="i"><use href="#i-archive"/></svg><span>Quarentena</span></a>
+    <a class="nav-link" href="#/historico" data-route="/historico" aria-label="Histórico"><svg class="i"><use href="#i-clock"/></svg><span>Histórico</span></a>
+    <div class="nav-sep"></div>
+    <a class="nav-link" href="#/config" data-route="/config" aria-label="Configurações"><svg class="i"><use href="#i-sliders"/></svg><span>Configurações</span></a>
+    <a class="nav-link" href="#/bandeja" data-route="/bandeja" aria-label="Bandeja e alerta"><svg class="i"><use href="#i-tray"/></svg><span>Bandeja <span class="lbl-long">e alerta</span></span></a>
+    <div class="nav-foot">
+      <span class="mono">v0.1.0 · protótipo</span>
+      <span class="mono">mock: atualizar a página zera tudo</span>
+    </div>
+  </nav>
+
+  <div class="main">
+    <header class="topbar" data-aioson-id="topbar">
+      <div class="title"><span id="top-title">Painel</span><span id="top-state"></span></div>
+      <span class="reading mono" id="top-reading"></span>
+      <button class="btn zinco" data-action="scan-now" data-aioson-id="action-scan-now"><svg class="i"><use href="#i-scan"/></svg><span class="hide-sm">Analisar agora</span></button>
+      <div class="rel">
+        <button class="btn ghost" data-action="toggle-sim" aria-expanded="false" aria-haspopup="true" data-aioson-id="sim-menu-button"><svg class="i"><use href="#i-flask"/></svg><span class="hide-sm">Simular</span></button>
+        <div id="sim-menu"></div>
+      </div>
+      <button class="btn ghost icon" data-action="toggle-theme" aria-label="Alternar tema tinta ou porcelana" data-aioson-id="theme-toggle"><svg class="i" id="theme-icon"><use href="#i-sun"/></svg></button>
+      <button class="btn ghost icon" data-action="tour-open" aria-label="Como funciona (tour)" data-aioson-id="tour-reopen"><svg class="i"><use href="#i-help"/></svg></button>
+    </header>
+    <main class="view" id="view" tabindex="-1"></main>
+  </div>
+</div>
+
+<div id="modal-root"></div>
+<div class="toasts" id="toasts" aria-live="polite" role="status"></div>
+<div id="tour-root"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= utilidades ================= */
+  var nf1 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  var nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function gb(n) {
+    if (n === 0) return '0 MB';
+    if (n < 0.001) return '12 KB';
+    if (n < 1) return Math.round(n * 1024) + ' MB';
+    return nf1.format(n) + ' GB';
+  }
+  function gbn(n) { return nf1.format(n); }
+  function pathHtml(p) { return esc(p).replace(/\\/g, '\\<wbr>'); }
+  function icon(id, cls) { return '<svg class="i ' + (cls || '') + '" aria-hidden="true"><use href="#' + id + '"/></svg>'; }
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $all(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function sum(arr, f) { return arr.reduce(function (a, x) { return a + f(x); }, 0); }
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ================= dados (mock) =================
+     Tamanhos medidos na máquina do dono em 2026-12-03 quando indicados no briefing;
+     os demais são estimativas de protótipo. */
+  var TOTAL = 464.8;
+  var DISK_PRESETS = { saudavel: 40.1, aviso: 12.4, critico: 3.8 };
+
+  function seedCandidates() {
+    return [
+      { id: 'c1', rule: 'cargo-target', cat: 'regen', path: 'C:\\dev\\aioson-play\\src-tauri\\target', size: 19.57, age: 'hoje', project: 'aioson-play', active: true, commit: 'commit há 1 dia',
+        ai: { risk: 'baixo', expl: 'Saída de compilação do Cargo para o app Tauri. Tem CACHEDIR.TAG e é recriada pelo próximo build.', cost: 'Próximo cargo build recompila tudo: 6 a 9 min.', rec: 'manter', why: 'Projeto ativo. Vale apagar quando você pausar o desenvolvimento.' },
+        fixed: 'Pasta target com CACHEDIR.TAG e Cargo.toml no pai: saída de build do Cargo.' },
+      { id: 'c2', rule: 'node-modules', cat: 'regen', path: 'C:\\dev\\aioson-play\\node_modules', size: 0.99, age: 'hoje', project: 'aioson-play', active: true, commit: 'commit há 1 dia',
+        ai: { risk: 'baixo', expl: 'Dependências instaladas pelo pnpm. São recriadas com pnpm install.', cost: 'pnpm install: cerca de 40 s, usando o store local.', rec: 'manter', why: 'Projeto ativo.' },
+        fixed: 'node_modules com package.json no pai: dependências instaladas.' },
+      { id: 'c3', rule: 'node-modules', cat: 'regen', path: 'C:\\dev\\aioson-play-online\\node_modules', size: 0.82, age: '23 dias', project: 'aioson-play-online', active: false, commit: 'último commit há 23 dias', sel: true,
+        ai: { risk: 'baixo', expl: 'Dependências do monorepo pnpm. Nenhum arquivo do projeto mudou nas últimas 3 semanas.', cost: 'pnpm install na raiz do monorepo: cerca de 1 min.', rec: 'apagar', why: 'Regenerável e projeto parado.' },
+        fixed: 'node_modules com package.json no pai: dependências instaladas.' },
+      { id: 'c4', rule: 'node-modules', cat: 'regen', path: 'C:\\dev\\aioson-youtube\\node_modules', size: 0.64, age: '61 dias', project: 'aioson-youtube', active: false, commit: 'último commit há 61 dias', sel: true,
+        ai: { risk: 'baixo', expl: 'Dependências de um projeto sem mudanças há dois meses.', cost: 'npm install: cerca de 1 min.', rec: 'apagar', why: 'Regenerável e projeto parado.' },
+        fixed: 'node_modules com package.json no pai: dependências instaladas.' },
+      { id: 'c5', rule: 'node-modules', cat: 'regen', path: 'C:\\dev\\aioson-dashboard\\node_modules', size: 0.52, age: '47 dias', project: 'aioson-dashboard', active: false, commit: 'último commit há 47 dias', sel: true,
+        ai: { risk: 'baixo', expl: 'Dependências instaladas de um painel sem commits recentes.', cost: 'pnpm install: cerca de 30 s.', rec: 'apagar', why: 'Regenerável e projeto parado.' },
+        fixed: 'node_modules com package.json no pai: dependências instaladas.' },
+      { id: 'c6', rule: 'node-modules', cat: 'regen', path: 'C:\\dev\\speak-training\\node_modules', size: 0.38, age: '94 dias', project: 'speak-training', active: false, commit: 'último commit há 94 dias', sel: true,
+        ai: { risk: 'baixo', expl: 'Projeto parado há três meses. As dependências voltam com uma instalação.', cost: 'npm install: menos de 1 min.', rec: 'apagar', why: 'Regenerável e projeto parado.' },
+        fixed: 'node_modules com package.json no pai: dependências instaladas.' },
+      { id: 'c7', rule: 'pnpm-store', cat: 'regen', path: '%LOCALAPPDATA%\\pnpm\\store', size: 3.1, of: 7.54, via: 'pnpm store prune', age: '—', sel: true,
+        ai: { risk: 'baixo', expl: 'Store compartilhado do pnpm (7,5 GB). O pnpm store prune remove só os pacotes que nenhum projeto referencia: cerca de 3,1 GB.', cost: 'Nenhum para os projetos atuais. Pacotes antigos voltam a ser baixados se forem usados de novo.', rec: 'apagar', why: 'Feito pelo comando oficial do pnpm, não por exclusão direta.' },
+        fixed: 'Store do pnpm: limpeza via pnpm store prune.' },
+      { id: 'c8', rule: 'playwright-browsers', cat: 'regen', path: '%LOCALAPPDATA%\\ms-playwright\\chromium-1217, 1223, 1234', size: 1.84, age: '4 meses', sel: true,
+        ai: { risk: 'baixo', expl: 'Três versões antigas do Chromium do Playwright. Os projetos atuais usam a 1255, que fica.', cost: 'npx playwright install baixa de novo se algum projeto antigo pedir: cerca de 1 min.', rec: 'apagar', why: 'Versões sem projeto que as use.' },
+        fixed: 'Navegadores do Playwright de versões antigas.' },
+      { id: 'c9', rule: 'cargo-registry', cat: 'regen', path: '%USERPROFILE%\\.cargo\\registry\\cache', size: 1.12, age: '—', sel: true,
+        ai: { risk: 'baixo', expl: 'Arquivos .crate baixados pelo Cargo. O que faltar é baixado de novo no próximo build.', cost: 'Próximo build Rust baixa crates: 1 a 3 min com rede.', rec: 'apagar', why: 'Cache de download.' },
+        fixed: 'Cache de download do registry do Cargo.' },
+      { id: 'c10', rule: 'user-temp', cat: 'regen', path: '%LOCALAPPDATA%\\Temp (itens com mais de 7 dias)', size: 1.06, age: '> 7 dias', sel: true,
+        ai: { risk: 'baixo', expl: 'Temporários de instaladores e ferramentas com mais de uma semana.', cost: 'Nenhum.', rec: 'apagar', why: 'Temporários antigos.' },
+        fixed: 'Temp do usuário com mais de 7 dias.' },
+      { id: 'c11', rule: 'build-outputs', cat: 'regen', path: 'C:\\dev\\aioson-play\\dist', size: 0.04, age: 'hoje', project: 'aioson-play', active: true, commit: 'commit há 1 dia',
+        ai: { risk: 'baixo', expl: 'Saída do build web do Vite.', cost: 'npm run build: cerca de 20 s.', rec: 'manter', why: 'Projeto ativo e ganho pequeno.' },
+        fixed: 'Saída de build (dist).' },
+      { id: 'c12', rule: 'codex-sessions', cat: 'incerto', path: '%USERPROFILE%\\.codex\\sessions (mais de 30 dias)', size: 4.21, age: '> 30 dias',
+        ai: { risk: 'medio', expl: 'Transcrições de sessões do Codex de agosto a outubro. Não são cache: servem para retomar conversas antigas.', cost: 'Não se regenera. Na quarentena, volta por 7 dias.', rec: 'quarentena', why: 'Histórico. Melhor manter reversível.' },
+        fixed: 'Sessões do Codex com mais de 30 dias.' },
+      { id: 'c13', rule: 'claude-transcripts', cat: 'incerto', path: '%USERPROFILE%\\.claude\\projects (transcrições, sem memory\\)', size: 3.08, age: '> 30 dias',
+        ai: { risk: 'medio', expl: 'Transcrições antigas do Claude Code. As pastas memory\\ ficam de fora e seguem protegidas.', cost: 'Não se regenera. Na quarentena, volta por 7 dias.', rec: 'quarentena', why: 'Histórico. Melhor manter reversível.' },
+        fixed: 'Transcrições do Claude Code com mais de 30 dias, sem memory\\.' },
+      { id: 'c14', rule: 'rustup-old-toolchains', cat: 'incerto', path: '%USERPROFILE%\\.rustup\\toolchains\\1.89.0-x86_64-pc-windows-msvc', size: 0.68, age: '7 meses',
+        ai: { risk: 'baixo', expl: 'Toolchain Rust 1.89. Nenhum rust-toolchain em C:\\dev aponta para ela; a versão em uso é a 1.95.', cost: 'rustup toolchain install 1.89.0: cerca de 2 min.', rec: 'quarentena', why: 'A regra marca toolchains como incertas; a IA não pode promover para exclusão.' },
+        fixed: 'Toolchain Rust sem projeto que a referencie.' },
+      { id: 'c15', rule: 'stray-path-dirs', cat: 'incerto', path: 'C:\\dev\\aioson-play-online\\C:\\Program Files\\Git\\home\\jaime', size: 0.0001, age: '3 meses',
+        ai: { risk: 'baixo', expl: 'Pasta criada por engano quando um script recebeu um caminho do Git Bash convertido. Não pertence ao projeto.', cost: 'Nenhum. Vale corrigir o script que a criou.', rec: 'quarentena', why: 'Sinal de bug de ferramenta.' },
+        fixed: 'Pasta com nome de drive aninhada dentro de um projeto.' },
+      { id: 'p1', rule: 'release-artifacts', cat: 'protegido', path: 'C:\\dev\\aioson-play\\release-artifacts', size: 3.54, age: '12 dias', why: 'Pode ser a única cópia de um instalador distribuído.' },
+      { id: 'p2', rule: 'protegido', cat: 'protegido', path: '%USERPROFILE%\\.claude\\projects\\*\\memory', size: 0.02, age: '—', why: 'Memória persistente do Claude Code.' },
+      { id: 'p3', rule: 'protegido', cat: 'protegido', path: 'C:\\dev\\aioson-play\\.aioson\\runtime\\aios.sqlite', size: 0.21, age: 'agora', why: 'Banco de runtime em uso.' }
+    ];
+  }
+
+  var S = {
+    route: '/painel', state: null,
+    sim: { disk: 'aviso', ai: 'ok', d: true },
+    disk: { free: DISK_PRESETS.aviso, readAt: Date.now() },
+    scan: { status: 'ready', at: '14:32', aiSecs: 32, provider: 'Claude Code', progress: 0, log: [] },
+    cands: seedCandidates(),
+    filter: { cat: 'todos', q: '', rule: null },
+    detailId: 'c3', detailOpen: false,
+    ignored: [],
+    protectedPaths: [
+      { p: '**\\release-artifacts', why: 'artefatos de release' },
+      { p: '%USERPROFILE%\\.claude\\projects\\*\\memory', why: 'memória do Claude Code' },
+      { p: '**\\.git', why: 'repositórios' },
+      { p: '*.sqlite em uso', why: 'bancos ativos' },
+      { p: '%USERPROFILE%\\.codex\\auth.json, config.toml', why: 'credenciais e config das CLIs' }
+    ],
+    quarantine: [
+      { id: 'q1', path: '%USERPROFILE%\\.codex\\sessions\\2026\\08', size: 1.22, moved: '28/11/2026', expires: 2, rule: 'codex-sessions' },
+      { id: 'q2', path: 'C:\\dev\\temp\\bench-cmp', size: 0.41, moved: '28/11/2026', expires: 2, rule: 'build-outputs' }
+    ],
+    history: [
+      { id: 'h1', when: '28/11/2026 15:02', trigger: 'análise pedida por você · confirmada por você', freed: 22.4, items: 12, del: 9, quar: 2, skipped: 1,
+        rows: [
+          { p: 'C:\\dev\\freela\\loja-api\\target', s: 8.9, r: 'apagado', rule: 'cargo-target' },
+          { p: '%LOCALAPPDATA%\\pnpm\\store (prune)', s: 4.6, r: 'apagado', rule: 'pnpm-store' },
+          { p: 'C:\\dev\\testes\\bench\\target', s: 2.4, r: 'apagado', rule: 'cargo-target' },
+          { p: 'C:\\dev\\aioson-com-wt\\node_modules', s: 1.3, r: 'apagado', rule: 'node-modules' },
+          { p: 'C:\\dev\\mef\\node_modules', s: 1.1, r: 'apagado', rule: 'node-modules' },
+          { p: '%LOCALAPPDATA%\\Temp (itens com mais de 7 dias)', s: 0.9, r: 'apagado', rule: 'user-temp' },
+          { p: '%USERPROFILE%\\.cargo\\registry\\cache', s: 0.7, r: 'apagado', rule: 'cargo-registry' },
+          { p: '%LOCALAPPDATA%\\ms-playwright\\chromium-1208', s: 0.6, r: 'apagado', rule: 'playwright-browsers' },
+          { p: 'C:\\dev\\aioson-business-kit\\dist', s: 0.27, r: 'apagado', rule: 'build-outputs' },
+          { p: '%USERPROFILE%\\.codex\\sessions\\2026\\08', s: 1.22, r: 'quarentena', rule: 'codex-sessions' },
+          { p: 'C:\\dev\\temp\\bench-cmp', s: 0.41, r: 'quarentena', rule: 'build-outputs' },
+          { p: 'C:\\dev\\aioson-play\\src-tauri\\target\\debug', s: 0, r: 'pulado: arquivo em uso (rust-analyzer)', rule: 'cargo-target' }
+        ] },
+      { id: 'h2', when: '12/11/2026 09:41', trigger: 'análise automática no aviso · confirmada por você', freed: 14.1, items: 3, del: 3, quar: 0, skipped: 0,
+        rows: [
+          { p: 'C:\\dev\\testes\\bench\\target', s: 12.1, r: 'apagado', rule: 'cargo-target' },
+          { p: 'C:\\dev\\aioson-com-wt\\node_modules', s: 1.4, r: 'apagado', rule: 'node-modules' },
+          { p: '%LOCALAPPDATA%\\ms-playwright\\chromium-1207', s: 0.6, r: 'apagado', rule: 'playwright-browsers' }
+        ] }
+    ],
+    config: { warn: '15', crit: '5', interval: '60', provider: 'claude', fallback: true, timeout: '120', retention: '14', qpath: 'D:\\CleanDev\\quarantine', qdays: '7', autostart: true, roots: ['C:\\dev'], newRoot: '', newProt: '' },
+    cfgErrors: {}, cfgValid: {}, cfgLoading: {},
+    docker: { step: 1, prune: { images: true, cache: true, containers: true, volumes: false }, pruned: 0, stopped: false, compacted: false, uacRefused: false, restarted: false, busy: null, vhdx: 118.33 },
+    batch: null,
+    trayOpen: { dark: true, light: true }, toastOff: {},
+    menuOpen: false
+  };
+
+  /* ================= derivações ================= */
+  function visibleCands() {
+    return S.cands.filter(function (c) { return S.ignored.indexOf(c.id) < 0; });
+  }
+  function selected() { return visibleCands().filter(function (c) { return c.sel && c.cat !== 'protegido'; }); }
+  function dest(c) { return c.cat === 'regen' ? 'apagar' : (c.cat === 'incerto' ? 'quarentena' : '—'); }
+  function stateOf(free) {
+    var w = parseFloat(S.config.warn.replace(',', '.')) || 15;
+    var cr = parseFloat(S.config.crit.replace(',', '.')) || 5;
+    if (free < cr) return 'critico';
+    if (free < w) return 'aviso';
+    return 'saudavel';
+  }
+  var STATE_LABEL = { saudavel: 'saudável', aviso: 'aviso', critico: 'crítico' };
+  var STATE_CHIP = { saudavel: 'ok', aviso: 'warn', critico: 'crit' };
+  function stateChip(free) {
+    var st = stateOf(free);
+    return '<span class="chip ' + STATE_CHIP[st] + '"><span class="dot"></span>' + STATE_LABEL[st] + '</span>';
+  }
+
+  /* ================= Régua do C: ================= */
+  function ruler(opts) {
+    opts = opts || {};
+    var free = S.disk.free;
+    var selGB = opts.projection ? sum(selected(), function (c) { return c.size; }) : 0;
+    var after = free + selGB;
+    var w = parseFloat(S.config.warn.replace(',', '.')) || 15;
+    var cr = parseFloat(S.config.crit.replace(',', '.')) || 5;
+    var max = Math.max(60, Math.ceil((after + 6) / 10) * 10);
+    function pct(v) { return (Math.min(v, max) / max * 100).toFixed(3) + '%'; }
+    var ticks = '';
+    var step = max <= 60 ? 5 : 10;
+    for (var t = 0; t <= max; t += step) {
+      ticks += '<span class="tick-mark" style="left:' + pct(t) + '"></span>';
+      if (t === 0) ticks += '<span class="tick" style="left:0">0</span>';
+      if (t === max) ticks += '<span class="tick end" style="left:100%">' + max + ' GB</span>';
+    }
+    var used = TOTAL - free;
+    var st = stateOf(free);
+    var afterBlock = opts.projection
+      ? '<div class="ruler-after" data-aioson-id="ruler-projection"><span class="eyebrow zinco">depois da limpeza</span><div class="after-num ' + (selGB > 0 ? '' : 'idle') + '" id="after-num">' + gbn(after) + ' <small class="mono">GB</small></div><span class="mono muted">' + (selGB > 0 ? '+' + gb(selGB) + ' marcados' : 'nada marcado') + '</span></div>'
+      : '<div class="ruler-after"><span class="eyebrow">última leitura</span><div class="mono soft" style="margin-top:6px">' + readingAgo() + ' · a cada ' + esc(S.config.interval) + ' s</div></div>';
+    return '' +
+      '<section class="ruler ' + (opts.compact ? 'compact' : '') + '" data-aioson-id="disk-ruler" ' + (opts.tour ? 'data-aioson-tour="ruler"' : '') + ' aria-label="Régua do drive C:">' +
+        '<div class="ruler-head">' +
+          '<span class="ruler-drive">C:</span>' +
+          '<div><div class="free-num" data-aioson-id="free-now">' + gbn(free) + '<small>GB livres</small></div></div>' +
+          '<div class="ruler-meta">' + stateChip(free) + '<span class="mono muted">aviso ' + esc(S.config.warn) + ' GB · crítico ' + esc(S.config.crit) + ' GB</span></div>' +
+          afterBlock +
+        '</div>' +
+        '<div class="drive-mini"><span class="mono muted">disco inteiro</span><div class="bar" role="img" aria-label="' + gbn(used) + ' de ' + gbn(TOTAL) + ' GB usados"><span style="width:' + (used / TOTAL * 100).toFixed(2) + '%"></span></div><span class="mono muted">' + gbn(used) + ' / ' + gbn(TOTAL) + ' GB usados</span></div>' +
+        '<div class="track-wrap" role="img" aria-label="Espaço livre: ' + gbn(free) + ' GB. Aviso em ' + esc(S.config.warn) + ' GB, crítico em ' + esc(S.config.crit) + ' GB.' + (selGB > 0 ? ' Depois da limpeza marcada: ' + gbn(after) + ' GB.' : '') + '">' +
+          '<div class="track">' +
+            '<span class="zone crit" style="left:0;width:' + pct(cr) + '"></span>' +
+            '<span class="zone warn" style="left:' + pct(cr) + ';width:' + (Math.min(w, max) / max * 100 - Math.min(cr, max) / max * 100).toFixed(3) + '%"></span>' +
+            '<span class="thr crit" style="left:' + pct(cr) + '"></span><span class="thr-label crit" style="left:' + pct(cr) + '"><span class="w">crítico </span>' + esc(S.config.crit) + '</span>' +
+            '<span class="thr warn" style="left:' + pct(w) + '"></span><span class="thr-label warn" style="left:' + pct(w) + '"><span class="w">aviso </span>' + esc(S.config.warn) + '</span>' +
+            '<span class="proj ' + (selGB > 0 ? '' : 'hidden') + '" id="proj" style="left:' + pct(free) + ';width:' + (Math.min(after, max) / max * 100 - Math.min(free, max) / max * 100).toFixed(3) + '%"></span>' +
+            '<span class="now" style="left:' + pct(free) + '"></span>' +
+            (free > max * 0.07 && free < max * 0.88 ? '<span class="now-label" style="left:' + pct(free) + '">agora ' + gbn(free) + '</span>' : '') +
+            ticks +
+          '</div>' +
+        '</div>' +
+        '<div class="ruler-legend"><span><i style="background:var(--marfim)"></i>agora</span>' + (opts.projection ? '<span><i style="background:var(--zinco)"></i>ganho dos itens marcados</span>' : '') + '<span><i style="background:var(--cobre-wash);border:1px solid var(--cobre)"></i>faixa de aviso</span><span><i style="background:var(--perigo-wash);border:1px solid var(--perigo)"></i>faixa crítica</span><span>escala: últimos ' + max + ' GB livres</span></div>' +
+      '</section>';
+  }
+  function readingAgo() {
+    var s = Math.max(1, Math.round((Date.now() - S.disk.readAt) / 1000));
+    return 'lido há ' + s + ' s';
+  }
+
+  /* ================= views ================= */
+  var TITLES = { '/painel': 'Painel', '/revisao': 'Revisão', '/execucao': 'Limpeza', '/docker': 'Docker', '/quarentena': 'Quarentena', '/historico': 'Histórico', '/config': 'Configurações', '/bandeja': 'Bandeja e alerta' };
+
+  function viewPainel() {
+    var free = S.disk.free, st = stateOf(free);
+    var vis = visibleCands(), sel = selected();
+    var selGB = sum(sel, function (c) { return c.size; });
+    var cands = vis.filter(function (c) { return c.cat !== 'protegido'; });
+    var attention;
+    if (st === 'saudavel' && !S.manualScan) {
+      attention = '<span class="eyebrow">o que precisa de você</span><div class="attn-num" style="margin-top:12px">Nada pede ação.</div><p class="soft">O C: está acima do aviso. A próxima análise automática roda quando cruzar ' + esc(S.config.warn) + ' GB.</p><button class="btn zinco" data-action="scan-now">' + icon('i-scan') + 'Analisar agora</button>';
+    } else {
+      attention = '<span class="eyebrow zinco">o que precisa de você</span>' +
+        '<div class="attn-num" style="margin-top:12px">Lista pronta: <span class="zinco">' + gb(selGB) + '</span></div>' +
+        '<p class="soft" style="margin:8px 0 0">' + sel.length + ' itens marcados de ' + cands.length + ' candidatos, mais ' + (vis.length - cands.length) + ' protegidos que nunca saem. Projetos ativos não vêm marcados.</p>' +
+        '<dl class="kv"><dt>varredura</dt><dd>hoje, ' + S.scan.at + ' · ao cruzar o aviso</dd><dt>revisão por IA</dt><dd>' + (S.sim.ai === 'off' ? 'indisponível · só regras' : esc(S.scan.provider) + ' · ' + S.scan.aiSecs + ' s') + '</dd><dt>depois</dt><dd>C: com ' + gb(free + selGB) + ' livres</dd></dl>' +
+        '<a class="btn solid-zinco" href="#/revisao" data-aioson-id="open-review">Revisar a lista' + icon('i-arrow') + '</a>';
+    }
+    var sources = [
+      { l: 'Disco do Docker', g: S.docker.vhdx, go: '#/docker' },
+      { l: 'target do Cargo', g: 19.57, rule: 'cargo-target' },
+      { l: 'Sessões das CLIs de IA', g: 10.12, rule: 'sessions' },
+      { l: 'Store do pnpm', g: 7.54, rule: 'pnpm-store' },
+      { l: 'release-artifacts', g: 3.54, rule: 'protegido', prot: true },
+      { l: 'node_modules (5 maiores)', g: 3.35, rule: 'node-modules' },
+      { l: 'Navegadores do Playwright', g: 2.49, rule: 'playwright-browsers' }
+    ];
+    var maxG = sources[0].g;
+    var others = sum(sources.slice(1), function (s) { return s.g; });
+    var srcRows = sources.map(function (s) {
+      return '<li><button class="src-row" data-action="' + (s.go ? 'go' : 'filter-rule') + '" data-arg="' + (s.go || s.rule) + '" data-aioson-id="source-' + (s.rule || 'docker') + '"><span class="lbl">' + esc(s.l) + (s.prot ? ' ' + icon('i-lock') : '') + '</span><span class="bar"><span class="' + (s.prot ? 'prot' : '') + '" style="width:' + Math.max(1.2, s.g / maxG * 100).toFixed(2) + '%"></span></span><span class="val">' + gb(s.g) + '</span></button></li>';
+    }).join('');
+    var qGB = sum(S.quarantine, function (q) { return q.size; });
+    var nextExp = S.quarantine.length ? Math.min.apply(null, S.quarantine.map(function (q) { return q.expires; })) : null;
+    var last = S.history[0];
+    return '' +
+      '<div class="page-head"><div><h1>Espaço do C:</h1><p class="page-ctx">drive C: · ' + new Date().toLocaleDateString('pt-BR') + '</p></div>' +
+        '<span class="proto-flag">' + (st === 'critico' ? 'Abaixo de ' + esc(S.config.crit) + ' GB: a notificação do Windows já saiu.' : st === 'aviso' ? 'Abaixo de ' + esc(S.config.warn) + ' GB: a análise rodou em segundo plano.' : 'Acima do aviso: nada roda sozinho agora.') + '</span></div>' +
+      '<div class="home-grid">' +
+        '<div class="span-12">' + ruler({ tour: true }) + '</div>' +
+        '<section class="panel span-7" data-aioson-id="widget-attention" data-aioson-tour="attention">' + attention + '</section>' +
+        '<section class="panel span-5 link" data-action="go" data-arg="#/docker" data-aioson-id="widget-docker" data-aioson-tour="docker-widget">' +
+          '<span class="eyebrow">maior ocupante</span>' +
+          '<div class="mini-stat" style="margin-top:12px"><b>' + gb(S.docker.vhdx) + '</b><span class="mono muted">docker_data.vhdx no C:</span></div>' +
+          '<p class="soft" style="margin:8px 0 0">' + (S.docker.compacted ? 'Compactado. Mover para o D: ainda tira o resto do C:.' : 'Cerca de 36 GB podem ser recuperados dentro do disco virtual. Limpar e compactar devolve esse espaço ao C:; mover para o D: resolve a causa.') + '</p>' +
+          '<dl class="kv"><dt>em uso</dt><dd>imagens 33,6 · cache de build 46,1 · volumes 31,7 GB</dd><dt>recuperável</dt><dd>imagens 20,7 · cache de build 15,0 · containers 0,7 GB</dd><dt>local</dt><dd class="mono">C:\\WSL\\DockerDesktopData</dd></dl>' +
+          '<a class="btn zinco sm" href="#/docker">Abrir fluxo do Docker' + icon('i-arrow') + '</a>' +
+        '</section>' +
+        '<section class="panel span-8" data-aioson-id="widget-sources" data-aioson-tour="sources">' +
+          '<div class="panel-head"><h2>Maiores fontes no C:</h2><span class="mono muted">varredura de hoje, ' + S.scan.at + '</span></div>' +
+          '<ul class="src-list" aria-label="Tamanho por fonte, em GB">' + srcRows + '</ul>' +
+          '<p class="chart-summary">O Docker sozinho ocupa mais que todas as outras fontes somadas: ' + gb(S.docker.vhdx) + ' contra ' + gb(others) + '. Clique numa linha para ver os itens.</p>' +
+        '</section>' +
+        '<div class="span-4 stack">' +
+          '<section class="panel link" data-action="go" data-arg="#/quarentena" data-aioson-id="widget-quarantine"><span class="eyebrow">quarentena no D:</span><div class="mini-stat" style="margin-top:12px"><b>' + S.quarantine.length + ' itens</b><span class="mono muted">' + gb(qGB) + '</span></div><p class="soft" style="margin:4px 0 8px">' + (nextExp !== null ? 'O próximo expira em ' + nextExp + ' dias.' : 'Vazia.') + '</p><a class="btn ghost sm" href="#/quarentena">Ver a quarentena' + icon('i-arrow') + '</a></section>' +
+          '<section class="panel link" data-action="go" data-arg="#/historico" data-aioson-id="widget-last-cleanup"><span class="eyebrow">última limpeza</span><div class="mini-stat" style="margin-top:12px"><b>' + (last ? gb(last.freed) : '—') + '</b><span class="mono muted">' + (last ? esc(last.when) : 'nenhuma') + '</span></div><p class="soft" style="margin:4px 0 8px">' + (last ? last.items + ' itens · ' + last.skipped + ' pulado' + (last.skipped === 1 ? '' : 's') : '') + '</p><a class="btn ghost sm" href="#/historico">Ver o histórico' + icon('i-arrow') + '</a></section>' +
+        '</div>' +
+      '</div>';
+  }
+
+  var CAT = { regen: { t: 'Regenerável', d: 'apagar de vez', chip: 'zinco' }, incerto: { t: 'Incerto', d: 'quarentena no D:', chip: 'warn' }, protegido: { t: 'Protegido', d: 'nunca sai', chip: '' } };
+
+  function rowHtml(c) {
+    var aiBusy = S.scan.status === 'ai-pending';
+    var aiOff = S.scan.status === 'ai-off';
+    var isProt = c.cat === 'protegido';
+    var tags = '<span class="rule-id">' + esc(c.rule) + '</span>' +
+      (c.active ? '<span class="chip warn"><span class="dot"></span>projeto ativo</span>' : '') +
+      (c.via ? '<span class="chip">via ' + esc(c.via) + '</span>' : '') +
+      (c.rule === 'stray-path-dirs' ? '<span class="chip warn"><span class="dot"></span>criada por engano</span>' : '') +
+      (isProt ? '<span class="chip">' + icon('i-lock') + 'protegido</span>' : '');
+    var ai;
+    if (isProt) ai = '<span class="muted">' + esc(c.why) + '</span>';
+    else if (aiBusy) ai = '<span class="skel" style="width:120px"></span><span class="skel" style="width:80px"></span>';
+    else if (aiOff) ai = '<span class="muted">só regra · ' + (dest(c) === 'apagar' ? 'apagar de vez' : 'quarentena') + '</span>';
+    else ai = '<span class="risk ' + c.ai.risk + '">risco ' + (c.ai.risk === 'medio' ? 'médio' : c.ai.risk) + '</span><span class="rec">IA: ' + (c.ai.rec === 'manter' ? (c.active ? 'manter, projeto ativo' : 'manter por agora') : c.ai.rec === 'apagar' ? 'pode apagar' : 'quarentena, reversível') + '</span>';
+    var cb = isProt
+      ? '<span class="cb" aria-disabled="true" role="checkbox" aria-checked="false" aria-label="Protegido, não selecionável">' + icon('i-lock') + '</span>'
+      : '<button class="cb" role="checkbox" aria-checked="' + (c.sel ? 'true' : 'false') + '" aria-label="Marcar ' + esc(c.path) + '" data-action="toggle" data-arg="' + c.id + '" data-aioson-id="select-' + c.id + '">' + (c.sel ? icon('i-check') : '') + '</button>';
+    return '<div class="row ' + (isProt ? 'is-protected' : '') + '" data-current="' + (S.detailId === c.id ? 'true' : 'false') + '" data-action="detail" data-arg="' + c.id + '" data-aioson-id="cand-' + c.id + '" ' + (aiBusy && !isProt ? 'aria-busy="true"' : '') + '>' +
+      cb +
+      '<button type="button" class="path" data-action="detail" data-arg="' + c.id + '" aria-current="' + (S.detailId === c.id ? 'true' : 'false') + '" aria-label="Ver detalhe de ' + esc(c.path) + '"><span class="p" title="' + esc(c.path) + '"><bdi>' + pathHtml(c.path) + '</bdi></span><span class="tags">' + tags + '</span><span class="ai-inline tags">' + (isProt ? '' : (aiBusy ? '<span class="skel" style="width:90px"></span>' : aiOff ? '<span class="muted mono">só regra</span>' : '<span class="risk ' + c.ai.risk + '">' + (c.ai.risk === 'medio' ? 'médio' : c.ai.risk) + '</span>')) + '</span></button>' +
+      '<div class="ai">' + ai + '</div>' +
+      '<div class="age">' + esc(c.age) + '</div>' +
+      '<div class="size">' + gb(c.size) + '</div>' +
+    '</div>';
+  }
+
+  function detailHtml() {
+    var c = S.cands.filter(function (x) { return x.id === S.detailId; })[0];
+    if (!c || S.ignored.indexOf(c.id) >= 0) {
+      return '<aside class="panel detail ' + (S.detailOpen ? '' : 'closed') + '" id="detail" aria-label="Detalhe do item"><span class="eyebrow">detalhe</span><p style="margin-top:12px">Escolha um item da lista para ver a explicação, o custo de regenerar e as ações.</p></aside>';
+    }
+    var isProt = c.cat === 'protegido';
+    var aiOff = S.scan.status === 'ai-off', aiBusy = S.scan.status === 'ai-pending';
+    var body;
+    if (isProt) {
+      body = '<h3>Por que está protegido</h3><p>' + esc(c.why) + '</p><h3>Como liberar</h3><p>Só removendo a proteção em Configurações. O item então passa a aparecer na revisão como incerto.</p>';
+    } else {
+      body = '<h3>Explicação ' + (aiOff ? '(texto fixo da regra)' : '') + '</h3>' +
+        (aiBusy ? '<div style="display:grid;gap:8px" aria-busy="true"><span class="skel" style="width:100%"></span><span class="skel" style="width:85%"></span><span class="skel" style="width:60%"></span></div><div class="ai-src">' + icon('i-note') + 'IA analisando os metadados…</div>'
+          : '<p>' + esc(aiOff ? c.fixed : c.ai.expl) + '</p>' + (aiOff ? '' : '<div class="ai-src">' + icon('i-note') + esc(S.scan.provider) + ' · só metadados · sem sessão gravada</div>')) +
+        '<h3>Custo de regenerar</h3><p>' + (aiBusy ? '…' : esc(aiOff ? (c.cat === 'regen' ? 'Regenerável pela ferramenta de origem.' : 'Não se regenera.') : c.ai.cost)) + '</p>' +
+        '<h3>Destino se confirmar</h3><p>' + (c.cat === 'regen' ? 'Apagado de vez. Libera o C: na hora.' : 'Movido para a quarentena em ' + esc(S.config.qpath) + '. Volta por ' + esc(S.config.qdays) + ' dias.') + '</p>' +
+        (aiBusy || aiOff ? '' : '<h3>Recomendação</h3><p><span class="risk ' + c.ai.risk + '">risco ' + (c.ai.risk === 'medio' ? 'médio' : c.ai.risk) + '</span> · ' + esc(c.ai.why) + '</p>') +
+        (c.project ? '<h3>Projeto</h3><p class="mono">' + esc(c.project) + ' · ' + esc(c.commit) + (c.active ? ' · ativo (menos de ' + esc(S.config.retention) + ' dias)' : '') + '</p>' : '');
+    }
+    return '<aside class="panel detail ' + (S.detailOpen ? '' : 'closed') + '" id="detail" aria-label="Detalhe do item" data-aioson-id="item-detail">' +
+      '<div class="panel-head" style="margin-bottom:0"><span class="eyebrow">' + esc(CAT[c.cat].t.toLowerCase()) + ' · ' + esc(c.rule) + '</span><button class="btn ghost icon sm detail-close" data-action="detail-close" aria-label="Fechar detalhe">' + icon('i-x') + '</button></div>' +
+      '<div class="p">' + pathHtml(c.path) + '</div>' +
+      '<div class="mini-stat"><b>' + gb(c.size) + '</b><span class="mono muted">' + (c.of ? 'de ' + gb(c.of) + ' no total' : 'idade ' + esc(c.age)) + '</span></div>' +
+      body +
+      (isProt ? '' : '<div class="actions">' +
+        '<button class="btn ' + (c.sel ? '' : 'zinco') + ' sm" data-action="toggle" data-arg="' + c.id + '">' + (c.sel ? 'Desmarcar' : 'Marcar') + '</button>' +
+        '<button class="btn ghost sm" data-action="ignore" data-arg="' + c.id + '" data-aioson-id="ignore-' + c.id + '">Ignorar nesta varredura</button>' +
+        '<button class="btn ghost sm" data-action="ignore-always" data-arg="' + c.id + '" data-aioson-id="ignore-always-' + c.id + '">' + icon('i-lock') + 'Ignorar sempre</button>' +
+      '</div>') +
+    '</aside>';
+  }
+
+  function viewRevisao() {
+    var status = S.scan.status;
+    var vis = visibleCands();
+    var counts = { todos: vis.length, regen: 0, incerto: 0, protegido: 0 };
+    vis.forEach(function (c) { counts[c.cat]++; });
+    var segs = [['todos', 'Tudo'], ['regen', 'Regenerável'], ['incerto', 'Incerto'], ['protegido', 'Protegido']].map(function (s) {
+      return '<button aria-pressed="' + (S.filter.cat === s[0] && !S.filter.rule ? 'true' : 'false') + '" data-action="filter-cat" data-arg="' + s[0] + '">' + s[1] + ' <span class="mono">' + counts[s[0]] + '</span></button>';
+    }).join('');
+    var head = '<div class="page-head"><div><h1>O que pode sair do C:</h1><p class="page-ctx">revisão · nada sai sem você</p></div>' +
+      '<div class="scan-meta"><span>varredura ' + (status === 'scanning' ? 'em andamento' : 'hoje, ' + S.scan.at) + '</span><span>' + vis.filter(function (c) { return c.cat !== 'protegido'; }).length + ' candidatos · ' + vis.filter(function (c) { return c.cat === 'protegido'; }).length + ' protegidos</span><span>' + (status === 'ai-off' ? 'IA indisponível' : status === 'ai-pending' ? 'IA analisando' : 'IA: ' + esc(S.scan.provider) + ' em ' + S.scan.aiSecs + ' s') + '</span></div></div>';
+
+    if (status === 'scanning') {
+      var pr = Math.round(S.scan.progress);
+      return head + ruler({ compact: true, projection: false }) +
+        '<section class="panel scan-panel" style="margin-top:16px" data-state="loading" aria-busy="true" data-aioson-id="scan-progress">' +
+          '<div class="panel-head" style="margin:0"><h2>Varrendo o C:</h2><span class="mono">' + pr + '%</span></div>' +
+          '<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pr + '" aria-label="Progresso da varredura"><span style="width:' + pr + '%"></span></div>' +
+          '<div class="scan-log">' + S.scan.log.slice(-4).map(function (l, i, a) { return '<span class="' + (i === a.length - 1 ? 'cur' : '') + '">' + esc(l) + '</span>'; }).join('') + '</div>' +
+          '<p class="muted" style="margin:0">A lista por regras aparece assim que a varredura terminar. As explicações da IA chegam depois.</p>' +
+        '</section>';
+    }
+    if (status === 'empty') {
+      return head + ruler({ compact: true, projection: true }) +
+        '<section class="panel empty-state" style="margin-top:16px" data-state="empty" data-aioson-id="review-empty">' +
+          '<h2 class="voice-human">Nada a limpar agora.</h2>' +
+          '<p>Nenhuma regra encontrou lixo novo em C:\\dev nem nos locais do catálogo. O C: está com ' + gb(S.disk.free) + ' livres. A próxima análise automática roda quando cruzar ' + esc(S.config.warn) + ' GB.</p>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn zinco" data-action="scan-now">' + icon('i-scan') + 'Analisar de novo</button><a class="btn ghost" href="#/config#escopo">Ver o escopo da varredura</a></div>' +
+        '</section>';
+    }
+
+    var list = vis.filter(function (c) {
+      if (S.filter.rule) {
+        if (S.filter.rule === 'sessions') return c.rule === 'codex-sessions' || c.rule === 'claude-transcripts';
+        if (S.filter.rule === 'protegido') return c.cat === 'protegido';
+        return c.rule === S.filter.rule;
+      }
+      return S.filter.cat === 'todos' || c.cat === S.filter.cat;
+    }).filter(function (c) { return !S.filter.q || c.path.toLowerCase().indexOf(S.filter.q.toLowerCase()) >= 0 || c.rule.indexOf(S.filter.q.toLowerCase()) >= 0; });
+
+    var groups = ['regen', 'incerto', 'protegido'].map(function (cat) {
+      var items = list.filter(function (c) { return c.cat === cat; }).sort(function (a, b) { return b.size - a.size; });
+      if (!items.length) return '';
+      var g = sum(items, function (c) { return c.size; });
+      return '<div><div class="group-head"><h3>' + CAT[cat].t + '</h3><span class="mono">' + items.length + ' · ' + gb(g) + '</span><span class="dest chip ' + CAT[cat].chip + '">' + CAT[cat].d + '</span></div>' + items.map(rowHtml).join('') + '</div>';
+    }).join('');
+    if (!groups) {
+      groups = '<div class="empty-state" data-state="empty" style="padding:32px"><h2 style="font-size:20px">Nenhum item com esse filtro.</h2><button class="btn ghost" data-action="filter-cat" data-arg="todos">Limpar filtro</button></div>';
+    }
+
+    var banner = '';
+    if (status === 'ai-off') {
+      banner = '<div class="banner err" role="alert" data-state="error" data-aioson-id="ai-unavailable">' + icon('i-alert', 'lg') + '<div class="b-body"><b>Revisão por IA indisponível</b><p>' + (S.sim.ai === 'lenta' ? 'O Claude Code passou de ' + esc(S.config.timeout) + ' s sem responder e o Codex também. ' : 'O Claude Code não respondeu e o Codex está sem login. ') + 'A lista abaixo usa as explicações fixas de cada regra. Nada muda nas regras de segurança.</p></div><div class="b-actions"><button class="btn sm" data-action="retry-ai">Tentar de novo</button></div></div>';
+    } else if (status === 'ai-pending') {
+      banner = '<div class="banner" aria-busy="true" data-state="loading" data-aioson-id="ai-pending">' + icon('i-note', 'lg') + '<div class="b-body"><b>A IA está lendo os metadados</b><p>' + esc(S.scan.provider) + ' recebeu ' + vis.length + ' caminhos com tamanho e idade, sem conteúdo de arquivo. Você já pode marcar itens pela regra.</p></div></div>';
+    }
+    if (S.filter.rule) {
+      banner += '<div class="banner"><div class="b-body"><b>Filtrado por fonte: ' + esc(S.filter.rule) + '</b></div><button class="btn sm" data-action="filter-cat" data-arg="todos">Ver tudo</button></div>';
+    }
+
+    var sel = selected();
+    var selGB = sum(sel, function (c) { return c.size; });
+    var del = sel.filter(function (c) { return c.cat === 'regen'; }), quar = sel.filter(function (c) { return c.cat === 'incerto'; });
+    var gate = '<div class="gate" data-aioson-id="confirm-gate" data-aioson-tour="gate">' +
+      '<div class="totals"><span class="eyebrow">marcados</span><b>' + sel.length + ' itens · ' + gb(selGB) + '</b><span class="split">' + del.length + ' apagar de vez (' + gb(sum(del, function (c) { return c.size; })) + ') · ' + quar.length + ' quarentena (' + gb(sum(quar, function (c) { return c.size; })) + ')</span></div>' +
+      '<span class="intent voice-human">Você decide o que sai.</span>' +
+      '<button class="btn gate" data-action="open-confirm" ' + (sel.length ? '' : 'disabled') + ' data-aioson-id="action-review-confirm">Revisar e confirmar</button>' +
+    '</div>';
+
+    var docker = S.filter.rule || S.filter.cat !== 'todos' ? '' : '<div class="docker-strip" data-aioson-id="review-docker-strip">' + icon('i-box', 'lg') + '<div style="flex:1;min-width:200px"><b>docker_data.vhdx · ' + gb(S.docker.vhdx) + '</b><div class="soft" style="font-size:13px">O Docker tem fluxo próprio: limpar por dentro, parar, compactar. Não entra neste lote.</div></div><a class="btn zinco sm" href="#/docker">Abrir fluxo do Docker</a></div>';
+
+    return head +
+      '<div class="review">' +
+        '<div class="review-main">' +
+          ruler({ compact: true, projection: true }) +
+          '<div class="toolbar"><div class="seg" role="group" aria-label="Filtrar por categoria">' + segs + '</div>' +
+            '<label class="search">' + icon('i-search') + '<input type="search" aria-label="Buscar por caminho ou regra" inputmode="search" autocomplete="off" placeholder="Buscar caminho ou regra" value="' + esc(S.filter.q) + '" data-input="q" maxlength="120"></label>' +
+            '<span class="hide-sm-row" style="display:inline-flex;gap:8px"><button class="btn ghost sm" data-action="select-recommended">Marcar o recomendado</button><button class="btn ghost sm" data-action="select-none">Desmarcar tudo</button></span>' +
+          '</div>' +
+          '<section class="list" aria-label="Candidatos de limpeza" data-aioson-primary data-aioson-id="review-list" data-aioson-tour="review-list">' + (banner ? '<div class="list-banners">' + banner + '</div>' : '') + groups + '</section>' +
+          '<div class="only-sm"><button class="btn ghost sm" data-action="select-recommended">Marcar o recomendado</button><button class="btn ghost sm" data-action="select-none">Desmarcar tudo</button></div>' +
+          docker +
+          gate +
+        '</div>' +
+        detailHtml() +
+      '</div>';
+  }
+
+  function viewExecucao() {
+    var b = S.batch;
+    if (!b) {
+      return '<div class="page-head"><div><h1>Nenhuma limpeza em andamento</h1><p class="page-ctx">limpeza</p><p>Marque itens na revisão e confirme para começar.</p></div></div><section class="panel empty-state" data-state="empty"><h2 class="voice-human">Nada rodando.</h2><a class="btn zinco" href="#/revisao">Ir para a revisão</a></section>';
+    }
+    var done = b.status !== 'running';
+    var freed = sum(b.items.filter(function (i) { return i.st === 'ok'; }), function (i) { return i.size; });
+    var skipped = b.items.filter(function (i) { return i.st === 'skip'; });
+    var notRun = b.items.filter(function (i) { return i.st === 'cancel'; });
+    var head;
+    if (!done) {
+      var k = b.items.filter(function (i) { return i.st === 'ok' || i.st === 'skip'; }).length;
+      head = '<section class="panel" data-state="loading" aria-busy="true" data-aioson-id="batch-running"><div class="panel-head"><h2>Limpando ' + b.items.length + ' itens</h2><span class="mono">' + k + ' de ' + b.items.length + '</span></div><div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="' + b.items.length + '" aria-valuenow="' + k + '" aria-label="Itens processados"><span style="width:' + (k / b.items.length * 100) + '%"></span></div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:12px;flex-wrap:wrap"><span class="muted" style="font-size:13px">Cada item é conferido de novo antes de sair. Cancelar para depois do item atual.</span><button class="btn danger sm" data-action="cancel-batch" ' + (b.cancelRequested ? 'disabled' : '') + ' data-aioson-id="action-cancel-batch">' + icon('i-stop') + (b.cancelRequested ? 'Cancelando após este item' : 'Cancelar') + '</button></div></section>';
+    } else {
+      var partial = skipped.length || notRun.length;
+      head = '<section class="panel" data-state="success" data-aioson-id="batch-result"><span class="eyebrow">' + (b.status === 'cancelled' ? 'cancelada pelo usuário' : partial ? 'concluída com itens pulados' : 'concluída') + ' · ' + esc(b.when) + '</span><div class="result-head" style="margin-top:12px"><div><div class="big">' + gb(freed) + '</div><span class="mono muted">liberados no C:</span></div><div><div class="mini-stat"><b>' + gb(S.disk.free) + '</b><span class="mono muted">livres agora</span></div></div>' + stateChip(S.disk.free) + '</div>' +
+        (partial ? '<div class="banner warn" style="margin-top:16px" role="alert" data-state="error">' + icon('i-alert', 'lg') + '<div class="b-body"><b>' + (skipped.length ? skipped.length + ' pulado' + (skipped.length > 1 ? 's' : '') : '') + (skipped.length && notRun.length ? ' · ' : '') + (notRun.length ? notRun.length + ' não processado' + (notRun.length > 1 ? 's' : '') : '') + '</b><p>Itens pulados continuam no lugar e voltam na próxima varredura. Nada foi apagado sem passar pela conferência.</p></div></div>' : '') +
+        '<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><a class="btn zinco" href="#/painel">Voltar ao painel</a><a class="btn ghost" href="#/historico">Ver no histórico</a>' + (b.items.some(function (i) { return i.cat === 'incerto' && i.st === 'ok'; }) ? '<a class="btn ghost" href="#/quarentena">Ver a quarentena</a>' : '') + '</div></section>';
+    }
+    var recovered = b.recovered ? '<div class="banner ok" style="margin-bottom:16px" data-aioson-id="batch-recovered">' + icon('i-info', 'lg') + '<div class="b-body"><b>A limpeza anterior foi interrompida às 14:51</b><p>O app fechou enquanto movia um item para a quarentena. A cópia no D: foi conferida por inteiro, então a origem foi apagada agora. Os demais itens não tinham começado e ficaram no lugar.</p></div></div>' : '';
+    var items = b.items.map(function (i) {
+      var stTxt = { wait: 'na fila', run: i.phase || 'conferindo', ok: i.cat === 'incerto' ? 'na quarentena' : 'apagado', skip: 'pulado: ' + (i.reason || ''), cancel: 'não processado: cancelado' }[i.st];
+      var ic = { wait: '<span class="st-icon">' + icon('i-dots') + '</span>', run: '<span class="st-icon run">' + icon('i-play') + '</span>', ok: '<span class="st-icon ok">' + icon('i-check') + '</span>', skip: '<span class="st-icon skip">' + icon('i-alert') + '</span>', cancel: '<span class="st-icon">' + icon('i-stop') + '</span>' }[i.st];
+      var steps = i.cat === 'incerto'
+        ? ['conferir', 'copiar', 'verificar', 'apagar origem']
+        : (i.via ? ['conferir', i.via] : ['conferir', 'apagar']);
+      var idx = i.st === 'ok' ? steps.length : (i.st === 'run' ? (i.stepIdx || 0) : -1);
+      return '<li class="exec-item" data-aioson-id="exec-' + i.id + '">' + ic + '<div class="st-col" style="min-width:0"><div class="p" title="' + esc(i.path) + '">' + pathHtml(i.path) + '</div>' + (i.st === 'run' || i.st === 'ok' ? '<div class="steps-mini">' + steps.map(function (s, n) { return '<span class="' + (n < idx ? 'done' : n === idx && i.st === 'run' ? 'cur' : '') + '">' + esc(s) + '</span>'; }).join('<span>›</span>') + '</div>' : '') + '</div><span class="st ' + ({ ok: 'ok', skip: 'skip', run: 'run' }[i.st] || '') + '">' + esc(stTxt) + '</span><span class="size">' + gb(i.size) + '</span></li>';
+    }).join('');
+    return '<div class="page-head"><div><h1>' + (done ? 'Limpeza concluída' : 'Limpando o C:') + '</h1><p class="page-ctx">' + (done ? 'resultado do lote' : 'lote confirmado por você') + '</p></div></div>' +
+      recovered + head + '<div class="divider-pauta"></div><section class="list"><ul class="exec-list" aria-label="Itens do lote">' + items + '</ul></section>';
+  }
+
+  function viewDocker() {
+    var d = S.docker;
+    var pruneSel = (d.prune.images ? 20.68 : 0) + (d.prune.cache ? 14.98 : 0) + (d.prune.containers ? 0.73 : 0) + (d.prune.volumes ? 2.87 : 0);
+    function stepCls(n) { return n < d.step ? 'done' : n === d.step ? 'cur' : 'locked'; }
+    var opts = [
+      ['images', 'Imagens sem uso', '47 imagens, 7 em uso', 20.68],
+      ['cache', 'Cache de build', '379 entradas, nenhuma ativa', 14.98],
+      ['containers', 'Containers parados', '10 de 18 parados', 0.73],
+      ['volumes', 'Volumes sem uso', 'guardam dados de bancos: fica desmarcado', 2.87]
+    ].map(function (o) {
+      return '<div class="opt"><button class="cb" role="checkbox" aria-checked="' + (d.prune[o[0]] ? 'true' : 'false') + '" aria-label="' + o[1] + '" data-action="docker-opt" data-arg="' + o[0] + '" ' + (d.step !== 1 || d.busy ? 'aria-disabled="true" disabled' : '') + '>' + (d.prune[o[0]] ? icon('i-check') : '') + '</button><div><div class="lbl">' + o[1] + '</div><div class="hint">' + o[2] + '</div></div><span class="mono">' + gb(o[3]) + '</span></div>';
+    }).join('');
+    var s1 = d.step > 1
+      ? '<div class="banner ok" data-state="success">' + icon('i-check', 'lg') + '<div class="b-body"><b>' + gb(d.pruned) + ' liberados dentro do disco virtual</b><p>O C: ainda não mudou: o .vhdx continua com ' + gb(S.docker.vhdx) + '. Para devolver o espaço ao C:, falta compactar.</p></div></div>'
+      : (d.busy === 'prune' ? '<div data-state="loading" aria-busy="true"><div class="progress"><span style="width:' + d.prog + '%"></span></div><p class="mono muted" style="margin-top:8px">docker system prune · ' + Math.round(d.prog) + '%</p></div>'
+        : '<div class="opt-list">' + opts + '</div><button class="btn solid-zinco" data-action="docker-prune" ' + (pruneSel ? '' : 'disabled') + ' data-aioson-id="action-docker-prune">Limpar ' + gb(pruneSel) + ' dentro do Docker</button>');
+    var running = ['aioson-postgres', 'aioson-redis', 'play-online-api', 'play-online-web', 'caddy', 'minio', 'mailpit', 'n8n'];
+    var s2 = d.step > 2 ? '<p class="mono" style="color:var(--patina)">Docker Desktop parado · wsl --shutdown concluído</p>'
+      : d.step === 2 ? (d.busy === 'stop' ? '<div data-state="loading" aria-busy="true"><div class="progress"><span style="width:' + d.prog + '%"></span></div><p class="mono muted" style="margin-top:8px">parando Docker Desktop e WSL…</p></div>' : '<ul class="ctr-list" aria-label="Containers em execução">' + running.map(function (r) { return '<li>' + r + '</li>'; }).join('') + '</ul><button class="btn zinco" data-action="docker-stop-ask" data-aioson-id="action-docker-stop">Parar o Docker…</button>') : '<ul class="ctr-list" aria-label="Containers em execução">' + running.map(function (r) { return '<li>' + r + '</li>'; }).join('') + '</ul>';
+    var s3;
+    if (d.step > 3) s3 = '<div class="banner ok" data-state="success" data-aioson-id="docker-compacted">' + icon('i-check', 'lg') + '<div class="b-body"><b>docker_data.vhdx: 118,3 → ' + gb(S.docker.vhdx) + '</b><p>O C: ganhou ' + gb(d.pruned) + '.</p></div></div>';
+    else if (d.step === 3) {
+      if (d.busy === 'compact') s3 = '<div data-state="loading" aria-busy="true"><div class="progress"><span style="width:' + d.prog + '%"></span></div><p class="mono muted" style="margin-top:8px">compactando 118,3 GB · ' + Math.round(d.prog) + '%</p></div>';
+      else if (d.uacRefused) s3 = '<div class="banner err" role="alert" data-state="error" data-aioson-id="uac-refused">' + icon('i-alert', 'lg') + '<div class="b-body"><b>Permissão de administrador recusada</b><p>Nada foi alterado no disco virtual. O Docker continua parado.</p></div><div class="b-actions"><button class="btn sm" data-action="docker-compact">Tentar de novo</button><button class="btn ghost sm" data-action="docker-skip-compact">Reiniciar sem compactar</button></div></div>';
+      else s3 = '<p>Exige permissão de administrador. O Windows vai pedir confirmação.</p><button class="btn solid-zinco" data-action="docker-compact" data-aioson-id="action-docker-compact">' + icon('i-shield') + 'Compactar o disco virtual</button>';
+    } else s3 = '';
+    var s4 = d.step === 4 ? (d.restarted ? '<p class="mono" style="color:var(--patina)">Docker Desktop rodando · 8 containers de volta</p>' : '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn zinco" data-action="docker-restart">' + icon('i-play') + 'Reiniciar o Docker</button><button class="btn ghost" data-action="docker-leave">Deixar parado</button></div>') : '';
+    return '<div class="page-head"><div><h1>Disco do Docker</h1><p class="page-ctx">docker desktop · wsl</p><p>O disco virtual do Docker cresce e não encolhe sozinho. Limpar por dentro libera espaço só dentro dele; compactar devolve esse espaço ao C:.</p></div></div>' +
+      '<div class="home-grid">' +
+        '<section class="panel span-8" data-aioson-id="docker-flow" data-aioson-tour="docker-flow">' +
+          '<div class="vhdx" style="margin-bottom:8px"><div class="cell"><span class="eyebrow">tamanho no C:</span><b>' + gb(S.docker.vhdx) + '</b><span class="mono muted">C:\\WSL\\DockerDesktopData\\disk\\docker_data.vhdx</span></div><div class="cell"><span class="eyebrow">uso real dentro</span><b>' + gb(d.step > 1 ? 112.5 - d.pruned : 112.5) + '</b><span class="mono muted">imagens, cache, volumes, containers</span></div></div>' +
+          '<ol class="stepper">' +
+            '<li class="step ' + stepCls(1) + '"><span class="step-n">1</span><div><h3>Limpar dentro do Docker</h3><p>Usa os comandos do próprio Docker, com ele rodando.</p>' + (d.step >= 1 ? s1 : '') + '</div></li>' +
+            '<li class="step ' + stepCls(2) + '"><span class="step-n">2</span><div><h3>Parar o Docker e o WSL</h3><p>A compactação só funciona com o disco virtual fechado. Estes containers estão rodando agora:</p>' + s2 + '</div></li>' +
+            '<li class="step ' + stepCls(3) + '"><span class="step-n">3</span><div><h3>Compactar o disco virtual</h3>' + (d.step < 3 ? '<p>Libera de fato o espaço no C:.</p>' : s3) + '</div></li>' +
+            '<li class="step ' + stepCls(4) + '"><span class="step-n">4</span><div><h3>Reiniciar o Docker</h3><p>Opcional. Os containers voltam como estavam.</p>' + s4 + '</div></li>' +
+          '</ol>' +
+        '</section>' +
+        '<section class="panel span-4" data-aioson-id="docker-move-guide"><h2 style="margin:12px 0 8px;font-size:16px">Mover o disco do Docker para o D:</h2><p class="soft" style="margin:0">Depois de mover, o Docker cresce no D:, que tem 840,9 GB livres. Ganho no C: hoje: ' + gb(S.docker.vhdx) + '.</p>' +
+          '<ol class="guide-steps"><li>Abrir o Docker Desktop em <code>Settings › Resources › Advanced</code>.</li><li>Em <code>Disk image location</code>, escolher <code>D:\\Docker</code>.</li><li>Aplicar e reiniciar. O Docker move o .vhdx sozinho.</li></ol>' +
+          '<button class="btn zinco sm" data-action="docker-open-settings">Abrir configurações do Docker</button>' +
+          '</section>' +
+      '</div>';
+  }
+
+  function viewQuarentena() {
+    var dOk = S.sim.d;
+    var banner = dOk ? '' : '<div class="banner err" role="alert" data-state="error" style="margin-bottom:16px" data-aioson-id="d-unavailable">' + icon('i-alert', 'lg') + '<div class="b-body"><b>O D: não está acessível</b><p>Restaurar e expirar ficam pausados até o D: voltar. Nada é apagado enquanto isso, e novos itens incertos são pulados em vez de apagados.</p></div><button class="btn sm" data-action="sim-d-on">Tentar de novo</button></div>';
+    var body;
+    if (!S.quarantine.length) {
+      body = '<section class="panel empty-state" data-state="empty" data-aioson-id="quarantine-empty"><h2 class="voice-human">A quarentena está vazia.</h2><p>Itens incertos que você confirmar numa limpeza ficam aqui por ' + esc(S.config.qdays) + ' dias antes de expirar.</p><a class="btn ghost" href="#/revisao">Ir para a revisão</a></section>';
+    } else {
+      body = '<div class="tbl-wrap"><table class="tbl" aria-label="Itens em quarentena"><thead><tr><th>Caminho original</th><th class="hide-sm-col">Regra</th><th>Movido em</th><th>Expira</th><th style="text-align:right">Tamanho</th><th style="text-align:right">Ações</th></tr></thead><tbody>' +
+        S.quarantine.map(function (q) {
+          return '<tr data-aioson-id="quar-' + q.id + '"><td class="p">' + esc(q.path) + '</td><td class="hide-sm-col"><span class="rule-id">' + esc(q.rule) + '</span></td><td class="mono">' + esc(q.moved) + '</td><td><span class="chip ' + (q.expires <= 2 ? 'warn' : '') + '">em ' + q.expires + ' dias</span></td><td class="r">' + gb(q.size) + '</td><td><div class="act"><button class="btn zinco sm" data-action="quar-restore" data-arg="' + q.id + '" ' + (dOk ? '' : 'disabled') + ' data-aioson-id="restore-' + q.id + '">' + icon('i-undo') + 'Restaurar</button><button class="btn danger sm" data-action="quar-delete" data-arg="' + q.id + '" ' + (dOk ? '' : 'disabled') + ' data-aioson-id="purge-' + q.id + '">' + icon('i-trash') + 'Apagar agora</button></div></td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    return '<div class="page-head"><div><h1>Quarentena</h1><p class="page-ctx">' + esc(S.config.qpath) + '</p><p>O que é incerto não é apagado de vez: fica no D: por ' + esc(S.config.qdays) + ' dias e pode voltar para o lugar original. Ao expirar, sai do D: de vez: essa saída foi autorizada quando você confirmou o lote.</p></div><span class="mono muted">' + S.quarantine.length + ' itens · ' + gb(sum(S.quarantine, function (q) { return q.size; })) + '</span></div>' + banner + body;
+  }
+
+  function viewHistorico() {
+    if (!S.history.length || S.state === 'empty') {
+      return '<div class="page-head"><div><h1>Limpezas anteriores</h1><p class="page-ctx">histórico</p></div></div><section class="panel empty-state" data-state="empty"><h2 class="voice-human">Nenhuma limpeza ainda.</h2><p>Cada lote que você confirmar aparece aqui, com o que saiu, o que foi pulado e por qual regra.</p></section>';
+    }
+    var open = S.histOpen;
+    return '<div class="page-head"><div><h1>Limpezas anteriores</h1><p class="page-ctx">histórico · auditoria local</p><p>Somente leitura. Cada linha guarda o que saiu, quando, quanto e por qual regra. Clique numa linha para ver os itens.</p></div></div>' +
+      '<div class="tbl-wrap"><table class="tbl" aria-label="Lotes de limpeza"><thead><tr><th>Quando</th><th>Gatilho</th><th class="hide-sm-col">Itens</th><th class="hide-sm-col">Pulados</th><th style="text-align:right">Liberado</th></tr></thead><tbody>' +
+      S.history.map(function (h) {
+        var row = '<tr class="clickable" data-action="hist-toggle" data-arg="' + h.id + '" aria-expanded="' + (open === h.id) + '" tabindex="0" title="Ver os itens deste lote" data-aioson-id="hist-' + h.id + '"><td class="mono"><span class="chev' + (open === h.id ? ' open' : '') + '">' + icon('i-chev') + '</span>' + esc(h.when) + '</td><td>' + esc(h.trigger) + '</td><td class="hide-sm-col">' + h.items + ' (' + h.del + ' apagados, ' + h.quar + ' quarentena)</td><td class="hide-sm-col">' + h.skipped + '</td><td class="r">' + gb(h.freed) + '</td></tr>';
+        if (open === h.id) {
+          row += '<tr><td colspan="5" style="background:var(--tinta-2)"><ul class="exec-list">' + h.rows.map(function (r) { return '<li class="exec-item" style="grid-template-columns:minmax(0,1fr) auto 84px"><div class="p">' + esc(r.p) + '</div><span class="st ' + (r.r.indexOf('pulado') === 0 ? 'skip' : 'ok') + '">' + esc(r.r) + ' · ' + esc(r.rule) + '</span><span class="size">' + gb(r.s) + '</span></li>'; }).join('') + '</ul></td></tr>';
+        }
+        return row;
+      }).join('') + '</tbody></table></div>';
+  }
+
+  function field(id, label, unit, help, attrs) {
+    var err = S.cfgErrors[id], ok = S.cfgValid[id], ld = S.cfgLoading[id];
+    return '<div class="field"><label for="f-' + id + '">' + label + '</label><div class="input ' + (err ? 'is-error' : ok ? 'is-valid' : ld ? 'is-loading' : '') + '"><input id="f-' + id + '" data-cfg="' + id + '" value="' + esc(S.config[id]) + '" ' + attrs + ' aria-invalid="' + (err ? 'true' : 'false') + '" aria-describedby="h-' + id + '">' + (unit ? '<span class="unit">' + unit + '</span>' : '') + '</div>' +
+      (err ? '<span class="err-msg" id="h-' + id + '" role="alert">' + icon('i-alert') + esc(err) + '</span>' : ld ? '<span class="load-msg" id="h-' + id + '">' + esc(ld) + '</span>' : ok && typeof ok === 'string' ? '<span class="ok-msg" id="h-' + id + '">' + icon('i-check') + esc(ok) + '</span>' : '<span class="help" id="h-' + id + '">' + help + '</span>') + '</div>';
+  }
+
+  function viewConfig() {
+    var c = S.config;
+    var prov = [['claude', 'Claude Code', 'padrão · 2.1.322 · logado', 'claude -p --no-session-persistence --output-format json --json-schema schema.json'], ['codex', 'Codex', '0.173.0 · logado', 'codex exec --ephemeral --sandbox read-only --output-schema schema.json'], ['off', 'Sem IA', 'só as explicações fixas das regras', '(nenhuma chamada)']];
+    var provCards = prov.map(function (p) { return '<button type="button" class="rc" role="radio" aria-checked="' + (c.provider === p[0]) + '" data-action="cfg-provider" data-arg="' + p[0] + '" data-aioson-id="provider-' + p[0] + '"><span class="t">' + p[1] + (c.provider === p[0] ? icon('i-check') : '') + '</span><span class="d">' + p[2] + '</span></button>'; }).join('');
+    var cmd = prov.filter(function (p) { return p[0] === c.provider; })[0][3];
+    var catalog = ['C:\\dev\\** (target, node_modules, dist, coverage, release-artifacts protegido)', '%LOCALAPPDATA%\\pnpm, ms-playwright, Temp', '%USERPROFILE%\\.cargo\\registry, .rustup\\toolchains', '%USERPROFILE%\\.codex\\sessions, .claude\\projects (sem memory\\)', 'C:\\Windows\\Temp, SoftwareDistribution\\Download (pede admin)', 'C:\\WSL\\DockerDesktopData (fluxo do Docker)'];
+    return '<div class="page-head"><div><h1>Como o Clean Dev age</h1><p class="page-ctx">configurações</p><p>Tudo aqui é seu. As regras de segurança (nada sai sem confirmação, a IA nunca apaga) não têm chave para desligar.</p></div></div>' +
+      '<div class="cfg">' +
+        '<nav class="cfg-toc" aria-label="Seções"><a href="#/config" data-action="cfg-jump" data-arg="limites">Limites e leitura</a><a href="#/config" data-action="cfg-jump" data-arg="ia">Revisão por IA</a><a href="#/config" data-action="cfg-jump" data-arg="escopo">Escopo da varredura</a><a href="#/config" data-action="cfg-jump" data-arg="protecao">Caminhos protegidos</a><a href="#/config" data-action="cfg-jump" data-arg="quarentena">Quarentena</a><a href="#/config" data-action="cfg-jump" data-arg="app">App</a></nav>' +
+        '<form id="cfg-form" novalidate data-aioson-id="settings-form">' +
+          '<section class="cfg-sec" id="sec-limites"><h2>Limites e leitura</h2><p>Abaixo do aviso, o app analisa em segundo plano e prepara a lista. Abaixo do crítico, manda notificação do Windows.</p><div class="fields">' +
+            field('warn', 'Aviso', 'GB livres', 'De 1 a 200. Padrão: 15.', 'type="text" inputmode="decimal" autocomplete="off" maxlength="5"') +
+            field('crit', 'Crítico', 'GB livres', 'Menor que o aviso. Padrão: 5.', 'type="text" inputmode="decimal" autocomplete="off" maxlength="5"') +
+            field('interval', 'Ler o espaço a cada', 's', 'De 10 a 3600 s. Padrão: 60.', 'type="text" inputmode="numeric" autocomplete="off" maxlength="4"') +
+          '</div></section>' +
+          '<section class="cfg-sec" id="sec-ia"><h2>Revisão por IA</h2><p>A IA recebe só caminho, tamanho, idade e regra de cada candidato. Ela explica e pode rebaixar um item, mas nunca promove para exclusão nem executa nada.</p><div class="radio-cards" role="radiogroup" aria-label="Provedor de IA">' + provCards + '</div>' +
+            '<div style="margin-top:16px"><div class="toggle-row"><div><b style="font-weight:500">Se o provedor falhar, tentar o outro</b><div class="help muted" style="font-size:12px">Claude Code › Codex › só regras</div></div><button class="switch" type="button" role="switch" aria-checked="' + c.fallback + '" aria-label="Fallback para o outro provedor" data-action="cfg-toggle" data-arg="fallback"></button></div></div>' +
+            '<div class="fields" style="margin-top:8px">' + field('timeout', 'Desistir da IA após', 's', 'De 30 a 600 s. Depois disso, a lista segue só com as regras.', 'type="text" inputmode="numeric" autocomplete="off" maxlength="3"') + '</div>' +
+            '<div style="margin-top:16px"><span class="cmd-label">chamada que o app faz</span><div class="cmd" style="margin-top:8px">' + esc(cmd) + '</div></div>' +
+          '</section>' +
+          '<section class="cfg-sec" id="sec-escopo"><h2>Escopo da varredura</h2><p>O catálogo embutido cobre os locais abaixo. Raízes extras entram na busca por target, node_modules e saídas de build.</p>' +
+            '<ul class="path-list" aria-label="Catálogo embutido">' + catalog.map(function (x) { return '<li>' + icon('i-folder') + esc(x) + '<span class="why">embutido</span></li>'; }).join('') + '</ul>' +
+            '<ul class="path-list" aria-label="Raízes extras">' + c.roots.map(function (r, i) { return '<li>' + icon('i-folder') + esc(r) + (i === 0 ? '<span class="why">padrão</span>' : '<button type="button" class="btn ghost sm" style="margin-left:auto" data-action="root-remove" data-arg="' + i + '">Remover</button>') + '</li>'; }).join('') + '</ul>' +
+            '<div class="add-row">' + field('newRoot', 'Adicionar raiz', '', 'Caminho absoluto, ex.: D:\\projetos', 'type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="240" placeholder="D:\\projetos"') + '<button type="button" class="btn zinco" style="margin-top:24px" data-action="root-add">Adicionar</button></div>' +
+          '</section>' +
+          '<section class="cfg-sec" id="sec-protecao"><h2>Caminhos protegidos</h2><p>Nunca aparecem como selecionáveis. "Ignorar sempre" na revisão adiciona aqui.</p>' +
+            '<ul class="path-list" aria-label="Caminhos protegidos" data-aioson-id="protected-list">' + S.protectedPaths.map(function (p, i) { return '<li>' + icon('i-lock') + esc(p.p) + '<span class="why">' + esc(p.why) + '</span><button type="button" class="btn ghost sm" data-action="prot-remove" data-arg="' + i + '" data-aioson-id="unprotect-' + i + '">Remover</button></li>'; }).join('') + '</ul>' +
+            '<div class="add-row">' + field('newProt', 'Proteger caminho', '', 'Caminho absoluto ou padrão com *, ex.: C:\\dev\\*\\backups', 'type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="240" placeholder="C:\\dev\\*\\backups"') + '<button type="button" class="btn zinco" style="margin-top:24px" data-action="prot-add">Proteger</button></div>' +
+          '</section>' +
+          '<section class="cfg-sec" id="sec-quarentena"><h2>Quarentena e projetos ativos</h2><p>Para onde vão os itens incertos. Precisa estar fora do C:, senão não libera espaço. Itens de projeto ativo nunca vêm marcados.</p><div class="fields">' +
+            field('qpath', 'Pasta da quarentena', '', 'Fora do C:. Padrão: D:\\CleanDev\\quarantine.', 'type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="240"') +
+            field('qdays', 'Manter por', 'dias', 'De 1 a 90. Padrão: 7.', 'type="text" inputmode="numeric" autocomplete="off" maxlength="2"') +
+            field('retention', 'Projeto ativo se mexido há menos de', 'dias', 'De 1 a 90. Padrão: 14.', 'type="text" inputmode="numeric" autocomplete="off" maxlength="2"') +
+          '</div></section>' +
+          '<section class="cfg-sec" id="sec-app"><h2>App</h2><div class="toggle-row"><div><b style="font-weight:500">Iniciar com o Windows</b><div class="muted" style="font-size:12px">Minimizado na bandeja</div></div><button class="switch" type="button" role="switch" aria-checked="' + c.autostart + '" aria-label="Iniciar com o Windows" data-action="cfg-toggle" data-arg="autostart"></button></div>' +
+            '<div class="toggle-row"><div><b style="font-weight:500">Tema</b><div class="muted" style="font-size:12px">Tinta (escuro) ou porcelana (claro)</div></div><div class="seg"><button type="button" aria-pressed="' + (document.documentElement.dataset.theme === 'dark') + '" data-action="theme" data-arg="dark">' + icon('i-moon') + 'Tinta</button><button type="button" aria-pressed="' + (document.documentElement.dataset.theme === 'light') + '" data-action="theme" data-arg="light">' + icon('i-sun') + 'Porcelana</button></div></div>' +
+          '</section>' +
+          '<div class="save-bar"><button type="submit" class="btn solid-zinco" data-aioson-id="action-save-settings">Salvar configurações</button><button type="button" class="btn ghost" data-action="cfg-reset">Voltar aos padrões</button><span class="mono muted" id="save-note"></span></div>' +
+        '</form>' +
+      '</div>';
+  }
+
+  function trayGlyph(theme) {
+    var st = stateOf(S.disk.free);
+    var col = { saudavel: theme === 'dark' ? '#6ec6a2' : '#177a58', aviso: theme === 'dark' ? '#d8895b' : '#a55a30', critico: theme === 'dark' ? '#e25d5d' : '#bf3d47' }[st];
+    var fg = theme === 'dark' ? '#f2f2f2' : '#1a1a1a';
+    return '<svg class="tray-glyph" viewBox="0 0 24 24" fill="none" stroke-linecap="round" aria-hidden="true"><path d="M3 8h18M3 12h18" stroke="' + fg + '" stroke-opacity=".45" stroke-width="1.4"/><path d="M3 16h18" stroke="' + fg + '" stroke-width="1.8"/><path d="M15 4v16" stroke="' + (theme === 'dark' ? '#9fbdb6' : '#3f6b63') + '" stroke-width="2.4"/></svg><span class="tray-dot" style="background:' + col + '"></span>';
+  }
+  function popoverHtml(theme) {
+    var free = S.disk.free, sel = selected(), selGB = sum(sel, function (c) { return c.size; });
+    var st = stateOf(free);
+    var w = parseFloat(S.config.warn.replace(',', '.')) || 15;
+    return '<div class="popover" data-theme="' + theme + '" role="dialog" aria-label="Clean Dev na bandeja">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center"><span class="eyebrow">clean dev · C:</span>' + stateChip(free) + '</div>' +
+      '<div><span class="pnum">' + gbn(free) + '</span> <span class="mono muted">GB livres</span></div>' +
+      '<div class="mini-track" aria-hidden="true"><span style="width:' + Math.min(100, free / 60 * 100) + '%"></span><i style="left:' + (w / 60 * 100) + '%;background:var(--cobre)"></i><i style="left:' + (5 / 60 * 100) + '%;background:var(--perigo)"></i></div>' +
+      (st === 'saudavel' ? '<span class="soft" style="font-size:13px">Nada pede ação.</span>' : '<span class="soft" style="font-size:13px">Lista pronta: ' + gb(selGB) + ' em ' + sel.length + ' itens marcados.</span>') +
+      '<div class="p-actions"><a class="btn solid-zinco sm" href="#/revisao">Abrir revisão</a><button class="btn sm" data-action="scan-now">Analisar agora</button><a class="btn ghost sm" href="#/painel">Abrir painel</a></div>' +
+    '</div>';
+  }
+  function wToast(theme) {
+    var sel = selected(), selGB = sum(sel, function (c) { return c.size; });
+    return '<div class="wtoast" role="status" aria-label="Notificação do Windows"><span class="app-l"><svg viewBox="0 0 24 24" width="14" height="14" fill="none"><path d="M15 4v16" stroke="#9fbdb6" stroke-width="2.4"/><path d="M3 16h18" stroke="currentColor" stroke-width="1.6"/></svg>Clean Dev · agora</span><b>C: abaixo de ' + esc(S.config.crit) + ' GB</b><span>' + gbn(S.disk.free) + ' GB livres. A lista de limpeza está pronta: ' + gb(selGB) + ' em ' + sel.length + ' itens. Nada é apagado sem você.</span><div class="wa"><button data-action="go" data-arg="#/revisao">Revisar</button><button data-action="toast-dismiss" data-arg="' + theme + '">Depois</button></div></div>';
+  }
+  function viewBandeja() {
+    function desk(theme) {
+      return '<div class="desk ' + theme + '" data-aioson-id="tray-' + theme + '"><div class="area">' + (stateOf(S.disk.free) === 'critico' && !S.toastOff[theme] ? wToast(theme) : (S.trayOpen[theme] ? popoverHtml(theme) : '')) + '</div>' +
+        '<div class="taskbar"><span>PT-BR</span><span>^</span><button class="tray-btn" aria-expanded="' + S.trayOpen[theme] + '" aria-label="Clean Dev: ' + gbn(S.disk.free) + ' GB livres no C:" data-action="tray-toggle" data-arg="' + theme + '">' + trayGlyph(theme) + '</button><span>20:14<br>03/12/2026</span></div></div>';
+    }
+    return '<div class="page-head"><div><h1>Onde o Clean Dev mora</h1><p class="page-ctx">bandeja do windows · notificação</p><p>O ícone fica na bandeja e muda de cor com o estado. Clique nele para abrir o resumo. Ao lado, a notificação que sai quando o C: fica crítico.</p></div><span class="proto-flag">taskbar escura e clara lado a lado</span></div>' +
+      '<div class="tray-stage">' + desk('dark') + desk('light') + '</div>';
+  }
+
+  /* ================= render ================= */
+  function render() {
+    var v = $('#view');
+    var fn = { '/painel': viewPainel, '/revisao': viewRevisao, '/execucao': viewExecucao, '/docker': viewDocker, '/quarentena': viewQuarentena, '/historico': viewHistorico, '/config': viewConfig, '/bandeja': viewBandeja }[S.route] || viewPainel;
+    var active = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.input || document.activeElement.dataset.cfg : null;
+    var caret = active && document.activeElement.selectionStart;
+    var prevProj = document.getElementById('proj');
+    var prevW = prevProj ? prevProj.style.width : null, prevL = prevProj ? prevProj.style.left : null;
+    v.innerHTML = fn();
+    var proj = document.getElementById('proj');
+    if (proj && prevW !== null && prevL === proj.style.left && prevW !== proj.style.width && !reduced) {
+      var target = proj.style.width;
+      proj.style.width = prevW;
+      void proj.offsetWidth;
+      proj.style.width = target;
+    }
+    if (active) {
+      var el = $('[data-input="' + active + '"]') || $('[data-cfg="' + active + '"]');
+      if (el) { el.focus(); try { el.setSelectionRange(caret, caret); } catch (e) { /* noop */ } }
+    }
+    syncViewState(v);
+    $('#top-title').textContent = TITLES[S.route] || 'Painel';
+    $('#top-state').innerHTML = ' <span class="mono">C: ' + gbn(S.disk.free) + ' GB</span> ' + stateChip(S.disk.free);
+    $('#top-reading').textContent = readingAgo();
+    $all('.nav-link').forEach(function (a) { if (a.dataset.route === S.route) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    var n = selected().length;
+    $('#nav-count').textContent = n ? String(n) : '';
+    renderMenu();
+  }
+
+  function syncViewState(v) {
+    // Estado da tela exposto no contêiner principal (acessibilidade e testes).
+    if (v.querySelector('[data-state="loading"]')) v.setAttribute('data-state', 'loading');
+    else if (v.querySelector('[data-state="error"]')) v.setAttribute('data-state', 'error');
+    else if (v.querySelector('[data-state="empty"]')) v.setAttribute('data-state', 'empty');
+    else if (v.querySelector('[data-state="success"]')) v.setAttribute('data-state', 'success');
+    else v.setAttribute('data-state', 'ready');
+    v.classList.toggle('is-loading', !!v.querySelector('[data-state="loading"]'));
+    v.classList.toggle('is-empty', !!v.querySelector('[data-state="empty"]'));
+    v.classList.toggle('is-error', !!v.querySelector('[data-state="error"]'));
+    v.classList.toggle('is-success', !!v.querySelector('[data-state="success"]'));
+  }
+  function renderMenu() {
+    var m = $('#sim-menu');
+    var btn = $('[data-action="toggle-sim"]');
+    btn.setAttribute('aria-expanded', String(S.menuOpen));
+    if (!S.menuOpen) { m.innerHTML = ''; return; }
+    function seg(group, opts) {
+      return '<div class="seg" role="group">' + opts.map(function (o) { return '<button aria-pressed="' + (String(S.sim[group]) === String(o[0])) + '" data-action="sim" data-arg="' + group + ':' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
+    }
+    m.innerHTML = '<div class="menu" role="dialog" aria-label="Controles do protótipo" data-aioson-id="sim-menu"><div><h4>Espaço no C:</h4>' + seg('disk', [['saudavel', '40,1 GB'], ['aviso', '12,4 GB'], ['critico', '3,8 GB']]) + '</div><div><h4>Revisão por IA</h4>' + seg('ai', [['ok', 'responde'], ['lenta', 'lenta'], ['off', 'indisponível']]) + '</div><div><h4>Drive D:</h4>' + seg('d', [['true', 'acessível'], ['false', 'indisponível']]) + '</div><div><h4>Estados prontos</h4><div style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn sm" href="#/revisao?state=scanning">varrendo</a><a class="btn sm" href="#/revisao?state=empty">vazio</a><a class="btn sm" href="#/execucao?state=partial">lote parcial</a><a class="btn sm" href="#/execucao?state=recovered">recuperado</a></div></div><p class="note">Controles só do protótipo. No app real esses estados vêm do disco, das CLIs e do Windows.</p></div>';
+  }
+
+  /* ================= modal ================= */
+  var lastFocus = null;
+  function openModal(html, opts) {
+    lastFocus = document.activeElement;
+    var root = $('#modal-root');
+    root.innerHTML = '<div class="scrim" data-action="modal-scrim">' + html + '</div>';
+    var dlg = root.querySelector('[role="dialog"]');
+    var focusables = $all('button, a[href], input', dlg).filter(function (e) { return !e.disabled; });
+    var first = (opts && opts.focus && $(opts.focus, dlg)) || focusables[0];
+    if (first) first.focus();
+  }
+  function closeModal() {
+    $('#modal-root').innerHTML = '';
+    if (lastFocus && document.body.contains(lastFocus)) lastFocus.focus();
+  }
+  document.addEventListener('keydown', function (e) {
+    var root = $('#modal-root');
+    if (root.innerHTML) {
+      if (e.key === 'Escape') { e.preventDefault(); var esc2 = root.querySelector('[data-esc]'); if (esc2) esc2.click(); else closeModal(); return; }
+      if (e.key === 'Tab') {
+        var f = $all('button, a[href], input', root).filter(function (x) { return !x.disabled; });
+        if (!f.length) return;
+        var i = f.indexOf(document.activeElement);
+        if (e.shiftKey && (i <= 0)) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+      }
+      return;
+    }
+    if (e.key === 'Escape') {
+      if ($('#tour-root').innerHTML) { endTour(); return; }
+      if (S.menuOpen) { S.menuOpen = false; renderMenu(); return; }
+      if (S.detailOpen) { S.detailOpen = false; render(); }
+    }
+  });
+
+  function confirmBatchModal() {
+    var sel = selected();
+    var del = sel.filter(function (c) { return c.cat === 'regen'; });
+    var quar = sel.filter(function (c) { return c.cat === 'incerto'; });
+    var total = sum(sel, function (c) { return c.size; });
+    var dWarn = !S.sim.d && quar.length ? '<div class="banner err" role="alert" data-state="error" style="margin-top:12px">' + icon('i-alert') + '<div class="b-body"><b>O D: não está acessível</b><p>' + quar.length + ' itens incertos serão pulados, não apagados.</p></div></div>' : '';
+    openModal('<div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-title" data-aioson-id="confirm-modal">' +
+      '<h2 id="m-title">Limpar ' + sel.length + ' itens (' + gb(total) + ') do C:?</h2>' +
+      '<p class="conseq">Cada item é conferido de novo antes de sair. Se algo mudou desde a varredura, ele é pulado.</p>' +
+      '<div class="m-rows">' +
+        (del.length ? '<div class="m-row kill"><span>' + icon('i-trash') + ' Apagar de vez: ' + del.length + ' itens. <b>Não dá para desfazer.</b></span><b class="mono">' + gb(sum(del, function (c) { return c.size; })) + '</b></div>' : '') +
+        (quar.length ? '<div class="m-row quar"><span>' + icon('i-move') + ' Mover para a quarentena em ' + esc(S.config.qpath) + ': ' + quar.length + ' itens. Restaurável por ' + esc(S.config.qdays) + ' dias; depois sai do D: de vez, sem novo pedido.</span><b class="mono">' + gb(sum(quar, function (c) { return c.size; })) + '</b></div>' : '') +
+      '</div>' +
+      '<ul class="m-list">' + sel.map(function (c) { return '<li>' + (c.cat === 'regen' ? 'apagar · ' : 'quarentena · ') + esc(c.path) + '</li>'; }).join('') + '</ul>' + dWarn +
+      '<div class="m-actions"><span class="intent-line voice-human">Esta é a sua decisão.</span><div class="right"><button class="btn" data-action="modal-close" data-esc data-aioson-id="confirm-cancel">Cancelar</button><button class="btn gate" data-action="run-batch" data-aioson-id="confirm-run">Limpar ' + gb(total) + '</button></div></div>' +
+    '</div>', { focus: '[data-action="modal-close"]' });
+  }
+
+  /* ================= toast ================= */
+  function toast(msg, undo) {
+    var t = document.createElement('div');
+    t.className = 'toast';
+    t.innerHTML = icon('i-check') + '<span>' + esc(msg) + '</span>' + (undo ? '<button class="btn sm" data-undo>Desfazer</button>' : '');
+    $('#toasts').appendChild(t);
+    var timer = setTimeout(function () { t.remove(); }, 5200);
+    if (undo) t.querySelector('[data-undo]').addEventListener('click', function () { clearTimeout(timer); t.remove(); undo(); });
+  }
+
+  /* ================= fluxos ================= */
+  var timers = [];
+  function clearTimers() { timers.forEach(function (t) { clearTimeout(t); clearInterval(t); }); timers = []; }
+
+  var SCAN_LOG = ['C:\\dev · 31 projetos', 'C:\\dev · 73 node_modules', 'C:\\dev\\aioson-play\\src-tauri\\target', '%LOCALAPPDATA%\\pnpm · ms-playwright · Temp', '%USERPROFILE%\\.cargo · .rustup', '%USERPROFILE%\\.codex · .claude (sem memory\\)', 'C:\\WSL\\DockerDesktopData · docker system df'];
+  function startScan() {
+    clearTimers();
+    S.manualScan = true; S.scan.status = 'scanning'; S.scan.progress = 0; S.scan.log = [SCAN_LOG[0]];
+    S.cands = seedCandidates(); S.ignored = [];
+    applyProtections();
+    location.hash = '#/revisao';
+    var i = 0;
+    var iv = setInterval(function () {
+      S.scan.progress = Math.min(100, S.scan.progress + 100 / 14);
+      if (i % 2 === 0 && SCAN_LOG[i / 2 + 1]) S.scan.log.push(SCAN_LOG[i / 2 + 1]);
+      i++;
+      if (S.route === '/revisao') render();
+      if (S.scan.progress >= 100) {
+        clearInterval(iv);
+        var d = new Date(); S.scan.at = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+        if (S.sim.ai === 'off') { S.scan.status = 'ai-off'; render(); return; }
+        S.scan.status = 'ai-pending'; render();
+        timers.push(setTimeout(function () {
+          if (S.sim.ai === 'lenta') { S.scan.status = 'ai-off'; }
+          else { S.scan.status = 'ready'; S.scan.aiSecs = 28 + Math.round(Math.random() * 10); S.scan.provider = S.config.provider === 'codex' ? 'Codex' : 'Claude Code'; }
+          render();
+        }, S.sim.ai === 'lenta' ? 5200 : 2600));
+      }
+    }, 200);
+    timers.push(iv);
+  }
+  function applyProtections() {
+    S.cands.forEach(function (c) {
+      var hit = S.protectedPaths.some(function (p) { return p.fromId === c.id; });
+      if (hit) { c.cat = 'protegido'; c.sel = false; c.why = c.why || 'Você marcou "ignorar sempre".'; }
+    });
+  }
+
+  function makeBatch(sel, opts) {
+    var now = new Date();
+    return {
+      status: 'running', when: now.toLocaleDateString('pt-BR') + ' ' + ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2),
+      cancelRequested: false, recovered: !!(opts && opts.recovered),
+      items: sel.map(function (c) { return { id: c.id, path: c.path, size: c.size, cat: c.cat, via: c.via, st: 'wait', rule: c.rule }; })
+    };
+  }
+  function runBatch() {
+    var sel = selected();
+    if (!sel.length) return;
+    closeModal();
+    clearTimers();
+    S.batch = makeBatch(sel);
+    location.hash = '#/execucao';
+    var idx = 0;
+    function next() {
+      var b = S.batch;
+      if (idx >= b.items.length) { finish(); return; }
+      if (b.cancelRequested) {
+        b.items.slice(idx).forEach(function (it) { it.st = 'cancel'; });
+        b.status = 'cancelled'; finish(); return;
+      }
+      var it = b.items[idx];
+      it.st = 'run'; it.phase = 'conferindo de novo'; it.stepIdx = 0; render();
+      var steps = it.cat === 'incerto' ? ['copiando para o D:', 'verificando a cópia', 'apagando a origem'] : [it.via ? 'rodando ' + it.via : 'apagando'];
+      var s = 0;
+      function stepper() {
+        // revalidação (F4): o projeto aioson-play-online ficou ativo depois da varredura
+        if (s === 0 && it.id === 'c3') { it.st = 'skip'; it.reason = 'o projeto ficou ativo (commit há 2 min)'; idx++; render(); timers.push(setTimeout(next, 420)); return; }
+        if (it.cat === 'incerto' && !S.sim.d) { it.st = 'skip'; it.reason = 'o D: não está acessível'; idx++; render(); timers.push(setTimeout(next, 420)); return; }
+        if (s < steps.length) { it.phase = steps[s]; it.stepIdx = s + 1; s++; render(); timers.push(setTimeout(stepper, 520)); return; }
+        it.st = 'ok'; idx++; render(); timers.push(setTimeout(next, 260));
+      }
+      timers.push(setTimeout(stepper, 480));
+    }
+    function finish() {
+      var b = S.batch;
+      if (b.status === 'running') b.status = 'done';
+      var okItems = b.items.filter(function (i) { return i.st === 'ok'; });
+      var freed = sum(okItems, function (i) { return i.size; });
+      S.disk.free = Math.round((S.disk.free + freed) * 10) / 10; S.disk.readAt = Date.now();
+      okItems.forEach(function (i) {
+        if (i.cat === 'incerto') S.quarantine.unshift({ id: 'q' + Date.now() + i.id, path: i.path, size: i.size, moved: new Date().toLocaleDateString('pt-BR'), expires: parseInt(S.config.qdays, 10) || 7, rule: i.rule });
+      });
+      S.cands = S.cands.filter(function (c) { return !okItems.some(function (i) { return i.id === c.id; }); });
+      var skipped = b.items.filter(function (i) { return i.st === 'skip' || i.st === 'cancel'; }).length;
+      S.history.unshift({ id: 'h' + Date.now(), when: b.when, trigger: 'confirmada por você agora', freed: Math.round(freed * 10) / 10, items: b.items.length, del: okItems.filter(function (i) { return i.cat === 'regen'; }).length, quar: okItems.filter(function (i) { return i.cat === 'incerto'; }).length, skipped: skipped,
+        rows: b.items.map(function (i) { return { p: i.path, s: i.st === 'ok' ? i.size : 0, r: i.st === 'ok' ? (i.cat === 'incerto' ? 'quarentena' : 'apagado') : i.st === 'skip' ? 'pulado: ' + i.reason : 'não processado', rule: i.rule }; }) });
+      render();
+      toast(gb(freed) + ' liberados no C:.');
+    }
+    next();
+  }
+
+  function staticBatch(kind) {
+    clearTimers();
+    var sel = seedCandidates().filter(function (c) { return c.sel; });
+    var b = makeBatch(sel, { recovered: kind === 'recovered' });
+    if (kind === 'running') {
+      b.items.forEach(function (it, i) { if (i < 3) { it.st = i === 0 ? 'skip' : 'ok'; if (i === 0) it.reason = 'o projeto ficou ativo (commit há 2 min)'; } });
+      b.items[3].st = 'run'; b.items[3].phase = 'rodando pnpm store prune'; b.items[3].stepIdx = 1;
+      b.status = 'running';
+    } else if (kind === 'partial') {
+      b.items.forEach(function (it, i) { it.st = i < 5 ? 'ok' : 'cancel'; });
+      b.items[0].st = 'skip'; b.items[0].reason = 'o projeto ficou ativo (commit há 2 min)';
+      b.status = 'cancelled';
+    } else {
+      b.items.forEach(function (it) { it.st = 'ok'; });
+      b.items[0].st = kind === 'recovered' ? 'ok' : 'ok';
+      b.status = 'done';
+    }
+    S.batch = b;
+  }
+
+  function dockerProgress(kind, ms, done) {
+    var d = S.docker; d.busy = kind; d.prog = 0; render();
+    var iv = setInterval(function () {
+      d.prog = Math.min(100, d.prog + 100 / (ms / 150));
+      if (S.route === '/docker') render();
+      if (d.prog >= 100) { clearInterval(iv); d.busy = null; done(); render(); }
+    }, 150);
+    timers.push(iv);
+  }
+
+  /* ================= validação de configurações ================= */
+  function numOf(v) { return parseFloat(String(v).replace(',', '.')); }
+  function validate(id, v) {
+    var n;
+    switch (id) {
+      case 'warn': n = numOf(v); if (!/^\d{1,3}(,\d)?$/.test(v)) return 'Use um número em GB, ex.: 15 ou 12,5.'; if (n < 1 || n > 200) return 'O aviso precisa ficar entre 1 e 200 GB.'; return null;
+      case 'crit': n = numOf(v); if (!/^\d{1,3}(,\d)?$/.test(v)) return 'Use um número em GB, ex.: 5 ou 4,5.'; if (n < 0.5) return 'O crítico precisa ser de pelo menos 0,5 GB.'; if (n >= numOf(S.config.warn)) return 'O crítico (' + v + ' GB) precisa ser menor que o aviso (' + S.config.warn + ' GB).'; return null;
+      case 'interval': n = parseInt(v, 10); if (!/^\d+$/.test(v) || n < 10 || n > 3600) return 'Use de 10 a 3600 segundos.'; return null;
+      case 'timeout': n = parseInt(v, 10); if (!/^\d+$/.test(v) || n < 30 || n > 600) return 'Use de 30 a 600 segundos.'; return null;
+      case 'qdays': case 'retention': n = parseInt(v, 10); if (!/^\d+$/.test(v) || n < 1 || n > 90) return 'Use de 1 a 90 dias.'; return null;
+      case 'qpath': if (!/^[A-Z]:\\[^<>:"|?*]*$/.test(v)) return 'Use um caminho absoluto, ex.: D:\\CleanDev\\quarantine.'; if (/^C:/i.test(v)) return 'A quarentena no C: não libera espaço. Escolha outro drive, ex.: D:\\CleanDev\\quarantine.'; return null;
+      case 'newRoot': if (!v) return null; if (!/^[A-Z]:\\[^<>:"|?*]*$/.test(v)) return 'Use um caminho absoluto, ex.: D:\\projetos.'; return null;
+      case 'newProt': if (!v) return null; if (!/^([A-Z]:\\|%[A-Z]+%\\|\*\*\\)[^<>:"|?]*$/.test(v)) return 'Use um caminho absoluto ou padrão, ex.: C:\\dev\\*\\backups.'; return null;
+    }
+    return null;
+  }
+  function mask(id, v) {
+    if (id === 'warn' || id === 'crit') { v = v.replace(/\./g, ',').replace(/[^\d,]/g, ''); var parts = v.split(','); return parts[0].slice(0, 3) + (parts.length > 1 ? ',' + parts.slice(1).join('').slice(0, 1) : ''); }
+    if (id === 'interval' || id === 'timeout' || id === 'qdays' || id === 'retention') return v.replace(/\D/g, '');
+    if (id === 'qpath' || id === 'newRoot' || id === 'newProt') { v = v.replace(/\//g, '\\'); if (/^[a-z]:/.test(v)) v = v.charAt(0).toUpperCase() + v.slice(1); return v; }
+    return v;
+  }
+
+  /* ================= eventos ================= */
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-action]');
+    if (S.menuOpen && !e.target.closest('#sim-menu') && !e.target.closest('[data-action="toggle-sim"]')) { S.menuOpen = false; renderMenu(); }
+    if (!el) return;
+    var a = el.dataset.action, arg = el.dataset.arg;
+    var c;
+    switch (a) {
+      case 'go': e.preventDefault(); location.hash = arg; break;
+      case 'scan-now': startScan(); break;
+      case 'toggle-sim': S.menuOpen = !S.menuOpen; renderMenu(); break;
+      case 'sim':
+        var kv = arg.split(':');
+        if (kv[0] === 'd') S.sim.d = kv[1] === 'true'; else S.sim[kv[0]] = kv[1];
+        if (kv[0] === 'disk') { S.disk.free = DISK_PRESETS[kv[1]]; S.disk.readAt = Date.now(); if (kv[1] === 'critico') toast('Notificação do Windows enviada: C: abaixo de ' + S.config.crit + ' GB.'); }
+        if (kv[0] === 'ai' && S.route === '/revisao' && S.scan.status !== 'scanning') S.scan.status = kv[1] === 'off' ? 'ai-off' : 'ready';
+        render(); break;
+      case 'toggle-theme': setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); break;
+      case 'theme': setTheme(arg); break;
+      case 'tour-open': startTour(0); break;
+      case 'filter-cat': S.filter.cat = arg; S.filter.rule = null; render(); break;
+      case 'filter-rule': S.filter.rule = arg; S.filter.cat = 'todos'; location.hash = '#/revisao'; render(); break;
+      case 'toggle':
+        e.stopPropagation();
+        c = S.cands.filter(function (x) { return x.id === arg; })[0];
+        if (c && c.cat !== 'protegido') { c.sel = !c.sel; }
+        render(); break;
+      case 'detail':
+        if (e.target.closest('[data-action="toggle"]')) return;
+        S.detailId = arg; S.detailOpen = true; render(); break;
+      case 'detail-close': e.stopPropagation(); S.detailOpen = false; render(); break;
+      case 'ignore':
+        (function (id) {
+          S.ignored.push(id); c = S.cands.filter(function (x) { return x.id === id; })[0]; var was = c.sel; c.sel = false; S.detailOpen = false; render();
+          toast('Ignorado nesta varredura.', function () { S.ignored = S.ignored.filter(function (x) { return x !== id; }); c.sel = was; render(); });
+        })(arg); break;
+      case 'ignore-always':
+        (function (id) {
+          c = S.cands.filter(function (x) { return x.id === id; })[0];
+          var prev = { cat: c.cat, sel: c.sel, why: c.why };
+          S.protectedPaths.push({ p: c.path, why: 'ignorado sempre na revisão', fromId: id });
+          c.cat = 'protegido'; c.sel = false; c.why = 'Você marcou "ignorar sempre". Está em Configurações › Caminhos protegidos.'; render();
+          toast('Protegido. Não aparece mais como selecionável.', function () { S.protectedPaths = S.protectedPaths.filter(function (p) { return p.fromId !== id; }); c.cat = prev.cat; c.sel = prev.sel; c.why = prev.why; render(); });
+        })(arg); break;
+      case 'select-recommended':
+        S.cands.forEach(function (x) { if (x.cat === 'regen' && !x.active && S.ignored.indexOf(x.id) < 0) x.sel = true; });
+        render(); break;
+      case 'select-none': S.cands.forEach(function (x) { x.sel = false; }); render(); break;
+      case 'open-confirm': if (selected().length) confirmBatchModal(); break;
+      case 'modal-close': closeModal(); break;
+      case 'modal-scrim': if (e.target === el) { var esc3 = $('#modal-root [data-esc]'); if (esc3) esc3.click(); else closeModal(); } break;
+      case 'run-batch': runBatch(); break;
+      case 'cancel-batch': if (S.batch) { S.batch.cancelRequested = true; render(); } break;
+      case 'retry-ai': S.sim.ai = 'ok'; S.scan.status = 'ai-pending'; render(); timers.push(setTimeout(function () { S.scan.status = 'ready'; render(); }, 2200)); break;
+      case 'docker-opt': if (S.docker.step === 1 && !S.docker.busy) { S.docker.prune[arg] = !S.docker.prune[arg]; render(); } break;
+      case 'docker-prune':
+        dockerProgress('prune', 2400, function () { var p = S.docker.prune; S.docker.pruned = Math.round(((p.images ? 20.68 : 0) + (p.cache ? 14.98 : 0) + (p.containers ? 0.73 : 0) + (p.volumes ? 2.87 : 0)) * 100) / 100; S.docker.step = 2; toast(gb(S.docker.pruned) + ' liberados dentro do Docker. Falta compactar.'); }); break;
+      case 'docker-stop-ask':
+        openModal('<div class="modal" role="dialog" aria-modal="true" aria-labelledby="ds-title" data-aioson-id="docker-stop-modal"><h2 id="ds-title">Parar o Docker e o WSL agora?</h2><p class="conseq">8 containers vão parar, incluindo bancos e APIs locais. Eles voltam quando você reiniciar o Docker no passo 4.</p><ul class="m-list"><li>aioson-postgres · aioson-redis · play-online-api · play-online-web</li><li>caddy · minio · mailpit · n8n</li></ul><div class="m-actions"><span></span><div class="right"><button class="btn" data-action="modal-close" data-esc>Cancelar</button><button class="btn solid-zinco" data-action="docker-stop" data-aioson-id="confirm-docker-stop">Parar 8 containers</button></div></div></div>', { focus: '[data-action="modal-close"]' }); break;
+      case 'docker-stop': closeModal(); S.docker.step = 2; dockerProgress('stop', 1800, function () { S.docker.stopped = true; S.docker.step = 3; }); break;
+      case 'docker-compact':
+        openModal('<div class="uac" role="dialog" aria-modal="true" aria-labelledby="uac-title" data-aioson-id="uac-prompt"><div class="uac-top"><b id="uac-title">Controle de Conta de Usuário</b><p style="margin:0 0 12px">Deseja permitir que este aplicativo faça alterações no seu dispositivo?</p><div class="uac-app"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M15 4v16" stroke="#9fbdb6" stroke-width="2.4"/><path d="M3 16h18" stroke="#cdc5b4" stroke-width="1.6"/></svg></span><div><b style="font-size:14px;margin:0">Clean Dev</b><span style="font-size:12px;color:#555">Fornecedor verificado: você · Operação: compactar docker_data.vhdx</span></div></div></div><div class="uac-btns"><button class="primary" data-action="uac-yes" data-aioson-id="uac-yes">Sim</button><button data-action="uac-no" data-esc data-aioson-id="uac-no">Não</button></div></div>', { focus: '[data-action="uac-no"]' }); break;
+      case 'uac-yes': closeModal(); S.docker.uacRefused = false; dockerProgress('compact', 3000, function () { S.docker.compacted = true; S.docker.vhdx = Math.round((118.33 - S.docker.pruned) * 100) / 100; S.disk.free = Math.round((S.disk.free + S.docker.pruned) * 10) / 10; S.disk.readAt = Date.now(); S.docker.step = 4; toast('O C: ganhou ' + gb(S.docker.pruned) + '.'); }); break;
+      case 'uac-no': closeModal(); S.docker.uacRefused = true; render(); break;
+      case 'docker-skip-compact': S.docker.uacRefused = false; S.docker.step = 4; render(); break;
+      case 'docker-restart': S.docker.restarted = true; render(); toast('Docker Desktop rodando de novo.'); break;
+      case 'docker-leave': S.docker.restarted = false; toast('O Docker fica parado. Inicie pelo Docker Desktop quando precisar.'); break;
+      case 'docker-open-settings': toast('No app real: abre o Docker Desktop em Settings › Resources › Advanced.'); break;
+      case 'sim-d-on': S.sim.d = true; render(); break;
+      case 'quar-restore':
+        (function (id) {
+          var q = S.quarantine.filter(function (x) { return x.id === id; })[0];
+          openModal('<div class="modal" role="dialog" aria-modal="true" aria-labelledby="qr-title"><h2 id="qr-title">Restaurar ' + esc(q.path.split('\\').pop()) + ' para o C:?</h2><p class="conseq">O item volta para <span class="mono">' + esc(q.path) + '</span> e ocupa de novo ' + gb(q.size) + ' no C:. Se já existir algo nesse caminho, nada é sobrescrito.</p><div class="m-actions"><span></span><div class="right"><button class="btn" data-action="modal-close" data-esc>Cancelar</button><button class="btn solid-zinco" data-action="quar-restore-do" data-arg="' + id + '" data-aioson-id="confirm-restore">Restaurar ' + gb(q.size) + '</button></div></div></div>', { focus: '[data-action="modal-close"]' });
+        })(arg); break;
+      case 'quar-restore-do':
+        closeModal();
+        (function (id) { var q = S.quarantine.filter(function (x) { return x.id === id; })[0]; S.quarantine = S.quarantine.filter(function (x) { return x.id !== id; }); S.disk.free = Math.round((S.disk.free - q.size) * 10) / 10; render(); toast('Restaurado para o caminho original.'); })(arg); break;
+      case 'quar-delete':
+        (function (id) {
+          var q = S.quarantine.filter(function (x) { return x.id === id; })[0];
+          openModal('<div class="modal" role="dialog" aria-modal="true" aria-labelledby="qd-title"><h2 id="qd-title">Apagar ' + esc(q.path.split('\\').pop()) + ' de vez?</h2><p class="conseq">Sai do D: agora, sem esperar os ' + q.expires + ' dias que faltam. Não dá para desfazer.</p><div class="m-actions"><span></span><div class="right"><button class="btn" data-action="modal-close" data-esc>Cancelar</button><button class="btn solid-danger" data-action="quar-delete-do" data-arg="' + id + '" data-aioson-id="confirm-purge">Apagar ' + gb(q.size) + '</button></div></div></div>', { focus: '[data-action="modal-close"]' });
+        })(arg); break;
+      case 'quar-delete-do': closeModal(); S.quarantine = S.quarantine.filter(function (x) { return x.id !== arg; }); render(); toast('Apagado da quarentena.'); break;
+      case 'hist-toggle': S.histOpen = S.histOpen === arg ? null : arg; render(); break;
+      case 'cfg-provider': S.config.provider = arg; render(); break;
+      case 'cfg-toggle': S.config[arg] = !S.config[arg]; render(); break;
+      case 'cfg-jump': e.preventDefault(); var sec = $('#sec-' + arg); if (sec) sec.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }); break;
+      case 'cfg-reset': S.config = { warn: '15', crit: '5', interval: '60', provider: 'claude', fallback: true, timeout: '120', retention: '14', qpath: 'D:\\CleanDev\\quarantine', qdays: '7', autostart: true, roots: S.config.roots, newRoot: '', newProt: '' }; S.cfgErrors = {}; S.cfgValid = {}; render(); toast('Padrões restaurados. Salve para aplicar.'); break;
+      case 'root-add':
+        var r = S.config.newRoot || ''; var er = r ? validate('newRoot', r) : 'Digite um caminho absoluto, ex.: D:\\projetos.';
+        if (er) { S.cfgErrors.newRoot = er; render(); break; }
+        S.config.roots.push(r); S.config.newRoot = ''; delete S.cfgErrors.newRoot; render(); toast('Raiz adicionada ao escopo.'); break;
+      case 'root-remove': S.config.roots.splice(parseInt(arg, 10), 1); render(); break;
+      case 'prot-add':
+        var pp = S.config.newProt || ''; var ep = pp ? validate('newProt', pp) : 'Digite um caminho, ex.: C:\\dev\\*\\backups.';
+        if (ep) { S.cfgErrors.newProt = ep; render(); break; }
+        S.protectedPaths.push({ p: pp, why: 'adicionado por você' }); S.config.newProt = ''; delete S.cfgErrors.newProt; render(); toast('Caminho protegido.'); break;
+      case 'prot-remove':
+        (function (i) {
+          var p = S.protectedPaths[i];
+          openModal('<div class="modal" role="dialog" aria-modal="true" aria-labelledby="pr-title"><h2 id="pr-title">Remover a proteção de ' + esc(p.p) + '?</h2><p class="conseq">Itens nesse caminho passam a aparecer na revisão como incertos. Nada é apagado sem você confirmar um lote.</p><div class="m-actions"><span></span><div class="right"><button class="btn" data-action="modal-close" data-esc>Cancelar</button><button class="btn danger" data-action="prot-remove-do" data-arg="' + i + '" data-aioson-id="confirm-unprotect">Remover proteção</button></div></div></div>', { focus: '[data-action="modal-close"]' });
+        })(parseInt(arg, 10)); break;
+      case 'prot-remove-do':
+        closeModal();
+        (function (i) {
+          var p = S.protectedPaths[i];
+          S.protectedPaths.splice(i, 1);
+          if (p.fromId) { var cc = S.cands.filter(function (x) { return x.id === p.fromId; })[0]; if (cc) { cc.cat = cc.rule === 'node-modules' || cc.rule === 'cargo-target' ? 'regen' : 'incerto'; } }
+          render(); toast('Proteção removida.');
+        })(parseInt(arg, 10)); break;
+      case 'tray-toggle': S.trayOpen[arg] = !S.trayOpen[arg]; render(); break;
+      case 'toast-dismiss': S.toastOff[arg] = true; render(); break;
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('tr[data-action]')) { e.preventDefault(); e.target.click(); }
+  });
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.dataset.input === 'q') { S.filter.q = t.value; render(); return; }
+    if (t.dataset.cfg) {
+      var id = t.dataset.cfg, m = mask(id, t.value);
+      if (m !== t.value) { var pos = t.selectionStart - (t.value.length - m.length); t.value = m; try { t.setSelectionRange(pos, pos); } catch (x) { /* noop */ } }
+      S.config[id] = m;
+      if (S.cfgErrors[id] && !validate(id, m)) { delete S.cfgErrors[id]; render(); }
+    }
+  });
+  document.addEventListener('focusout', function (e) {
+    var t = e.target;
+    if (!t.dataset || !t.dataset.cfg) return;
+    var id = t.dataset.cfg, v = S.config[id];
+    setTimeout(function () {
+      var err = validate(id, v);
+      if (err) { S.cfgErrors[id] = err; delete S.cfgValid[id]; render(); return; }
+      delete S.cfgErrors[id];
+      if (id === 'qpath') {
+        S.cfgLoading.qpath = 'verificando ' + v.slice(0, 2) + '…'; render();
+        timers.push(setTimeout(function () {
+          delete S.cfgLoading.qpath;
+          if (!S.sim.d && /^D:/i.test(v)) { S.cfgErrors.qpath = 'O D: não está acessível agora. Conecte o drive ou escolha outro caminho.'; }
+          else S.cfgValid.qpath = 'Pasta acessível · ' + (/^D:/i.test(v) ? '840,9 GB livres no D:' : 'drive encontrado');
+          render();
+        }, 900));
+        return;
+      }
+      if (id === 'warn' && S.config.crit && validate('crit', S.config.crit)) S.cfgErrors.crit = validate('crit', S.config.crit);
+      if (id === 'warn' && !validate('crit', S.config.crit)) delete S.cfgErrors.crit;
+      if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.cfg) return;
+      render();
+    }, 0);
+  });
+  document.addEventListener('submit', function (e) {
+    if (e.target.id !== 'cfg-form') return;
+    e.preventDefault();
+    ['warn', 'crit', 'interval', 'timeout', 'qpath', 'qdays', 'retention'].forEach(function (id) { var er = validate(id, S.config[id]); if (er) S.cfgErrors[id] = er; else delete S.cfgErrors[id]; });
+    if (Object.keys(S.cfgErrors).filter(function (k) { return k !== 'newRoot' && k !== 'newProt'; }).length) {
+      render();
+      var first = $('.input.is-error input'); if (first) first.focus();
+      return;
+    }
+    render();
+    $('#save-note').textContent = 'salvo às ' + new Date().toLocaleTimeString('pt-BR').slice(0, 5);
+    toast('Configurações salvas.');
+  });
+
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    $('#theme-icon').innerHTML = '<use href="#' + (t === 'dark' ? 'i-sun' : 'i-moon') + '"/>';
+    render();
+  }
+
+  /* ================= tour de primeira abertura ================= */
+  var TOUR = [
+    { route: '/painel', anchor: 'ruler', title: 'A régua do C:', text: 'O Clean Dev lê o espaço livre do C: a cada minuto. Abaixo de 15 GB ele avisa e já prepara uma lista. Abaixo de 5 GB, manda notificação do Windows.', prom: 'PROM-001 · PROM-002 · PROM-012' },
+    { route: '/painel', anchor: 'sources', title: 'De onde vem o lixo', text: 'Ele procura o que o seu fluxo de dev deixa para trás: target do Cargo, node_modules, caches do pnpm e do Playwright, temp, Docker e sessões antigas das CLIs de IA.', prom: 'PROM-003 · PROM-006 · PROM-007' },
+    { route: '/revisao', anchor: 'review-list', title: 'A IA explica cada item', text: 'O Claude Code (ou o Codex) lê só os metadados e diz o risco, se o item volta sozinho e quanto custa regenerar. Projetos ativos nunca vêm marcados.', prom: 'PROM-009' },
+    { route: '/revisao', anchor: 'gate', title: 'Nada sai sem você', text: 'Você marca, confere o total na régua e confirma. O regenerável sai de vez. O incerto vai para a quarentena no D: por 7 dias e depois sai de vez.', prom: 'PROM-008 · PROM-010' },
+    { route: '/docker', anchor: 'docker-flow', title: 'O maior ocupante: Docker', text: 'O disco virtual do Docker tem 118 GB no C:. Aqui você limpa por dentro, compacta e segue o guia para mover para o D:.', prom: 'PROM-004 · PROM-005' }
+  ];
+  var tourIdx = -1;
+  function startTour(i) { tourIdx = i; showTour(); }
+  function endTour() { tourIdx = -1; $('#tour-root').innerHTML = ''; try { localStorage.setItem('cleandev-tour-v1', 'done'); } catch (e) { /* noop */ } }
+  function showTour() {
+    var st = TOUR[tourIdx];
+    if (!st) { endTour(); return; }
+    if (S.route !== st.route) { location.hash = '#' + st.route; setTimeout(showTour, 60); return; }
+    var target = $('[data-aioson-tour="' + st.anchor + '"]');
+    if (!target) { endTour(); return; }
+    target.scrollIntoView({ block: 'center', behavior: 'auto' });
+    var r = target.getBoundingClientRect();
+    var cardTop = r.bottom + 16 + 220 < window.innerHeight ? r.bottom + 16 : Math.max(16, r.top - 236);
+    var cardLeft = Math.min(Math.max(16, r.left), window.innerWidth - Math.min(380, window.innerWidth - 32) - 16);
+    var ht = Math.max(0, r.top - 6), hl = Math.max(0, r.left - 6), hw = r.width + 12, hh = r.height + 12;
+    var shades = '<div class="tour-shade" style="top:0;left:0;right:0;height:' + ht + 'px"></div>' +
+      '<div class="tour-shade" style="top:' + (ht + hh) + 'px;left:0;right:0;bottom:0"></div>' +
+      '<div class="tour-shade" style="top:' + ht + 'px;left:0;width:' + hl + 'px;height:' + hh + 'px"></div>' +
+      '<div class="tour-shade" style="top:' + ht + 'px;left:' + (hl + hw) + 'px;right:0;height:' + hh + 'px"></div>';
+    $('#tour-root').innerHTML = '<div class="tour-scrim" data-action="tour-noop"></div>' + shades + '<div class="tour-hole" style="top:' + ht + 'px;left:' + hl + 'px;width:' + hw + 'px;height:' + hh + 'px"></div>' +
+      '<div class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title" style="top:' + cardTop + 'px;left:' + cardLeft + 'px" data-aioson-id="tour-card"><h3 id="tour-title">' + esc(st.title) + '</h3><p>' + esc(st.text) + '</p>' +
+      '<div class="t-actions"><span class="count">' + (tourIdx + 1) + ' de ' + TOUR.length + '</span><button class="btn ghost sm" id="tour-skip">Pular</button>' + (tourIdx > 0 ? '<button class="btn sm" id="tour-prev">Voltar</button>' : '') + '<button class="btn solid-zinco sm" id="tour-next">' + (tourIdx === TOUR.length - 1 ? 'Começar' : 'Próximo') + '</button></div></div>';
+    $('#tour-next').focus();
+    $('#tour-next').onclick = function () { if (tourIdx === TOUR.length - 1) { endTour(); location.hash = '#/painel'; } else { tourIdx++; showTour(); } };
+    $('#tour-skip').onclick = function () { endTour(); };
+    var pv = $('#tour-prev'); if (pv) pv.onclick = function () { tourIdx--; showTour(); };
+  }
+  window.addEventListener('resize', function () { if (tourIdx >= 0) showTour(); });
+
+  /* ================= roteamento ================= */
+  function applyRoute() {
+    var h = location.hash || '#/painel';
+    var raw = h.slice(1);
+    var q = raw.indexOf('?');
+    var path = q >= 0 ? raw.slice(0, q) : raw;
+    var params = new URLSearchParams(q >= 0 ? raw.slice(q + 1) : '');
+    path = path.split('#')[0];
+    S.route = TITLES[path] ? path : '/painel';
+    S.state = params.get('state');
+    if (S.state) {
+      if (S.route === '/revisao') {
+        clearTimers();
+        if (S.state === 'scanning') { S.scan.status = 'scanning'; S.scan.progress = 43; S.scan.log = SCAN_LOG.slice(0, 4); }
+        else if (S.state === 'empty') { S.scan.status = 'empty'; }
+        else if (S.state === 'ai-off') { S.scan.status = 'ai-off'; S.sim.ai = 'off'; }
+        else if (S.state === 'ai-pending') { S.scan.status = 'ai-pending'; }
+        else S.scan.status = 'ready';
+      }
+      if (S.route === '/execucao') staticBatch(S.state);
+      if (S.route === '/quarentena') { if (S.state === 'd-unavailable') S.sim.d = false; if (S.state === 'empty') S.quarantine = []; }
+      if (S.route === '/docker' && S.state === 'uac-refused') { S.docker.step = 3; S.docker.pruned = 36.39; S.docker.uacRefused = true; }
+      if (S.route === '/config' && S.state === 'invalid') { S.config.crit = '20'; S.cfgErrors.crit = validate('crit', '20'); S.config.qpath = 'C:\\quarentena'; S.cfgErrors.qpath = validate('qpath', 'C:\\quarentena'); }
+      if (S.route === '/painel' && DISK_PRESETS[S.state]) { S.sim.disk = S.state; S.disk.free = DISK_PRESETS[S.state]; }
+      if (S.route === '/bandeja' && S.state === 'critico') { S.sim.disk = 'critico'; S.disk.free = DISK_PRESETS.critico; S.trayOpen = { dark: true, light: true }; S.toastOff = {}; }
+    }
+    if (S.route !== '/revisao') S.detailOpen = false;
+    var view = $('#view');
+    view.classList.remove('entering');
+    render();
+    void view.offsetWidth;
+    view.classList.add('entering');
+    clearTimeout(applyRoute.t); applyRoute.t = setTimeout(function () { view.classList.remove('entering'); }, 280);
+    $('#view').focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', applyRoute);
+
+  // relógio da leitura (topbar)
+  setInterval(function () { var el = $('#top-reading'); if (el) el.textContent = readingAgo(); }, 1000);
+
+  applyRoute();
+  var firstOpen = true;
+  try { firstOpen = localStorage.getItem('cleandev-tour-v1') !== 'done'; } catch (e) { /* noop */ }
+  if (firstOpen && S.route === '/painel' && !S.state) setTimeout(function () { startTour(0); }, 250);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1137 @@
+{
+  "schema": 1,
+  "name": "c-drive-space-guard-prototype",
+  "feature": "c-drive-space-guard",
+  "scope": "prototype",
+  "target": {
+    "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+    "kind": "file"
+  },
+  "browser": {
+    "mode": "bundled",
+    "label": "Playwright Chromium (bundled)",
+    "version": "151.0.7922.34"
+  },
+  "video": "",
+  "session_state": {
+    "loaded": "",
+    "saved": ""
+  },
+  "started_at": "2026-12-03T23:58:41.531Z",
+  "finished_at": "2026-12-03T23:59:06.735Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 0,
+    "bytes": 0
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [
+        "PROM-011"
+      ],
+      "note": "abre o app (protótipo)",
+      "ok": true,
+      "ms": 429,
+      "detail": "navigated to file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "expect",
+      "ids": [
+        "PROM-001"
+      ],
+      "note": "tour de primeira abertura",
+      "ok": true,
+      "ms": 263,
+      "detail": "role=dialog[name=\"A régua do C:\"] is visible",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "visible: role=dialog[name=\"A régua do C:\"]"
+    },
+    {
+      "index": 2,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Próximo\"]",
+      "ok": true,
+      "ms": 48,
+      "detail": "click role=button[name=\"Próximo\"]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 3,
+      "do": "expect",
+      "ids": [
+        "PROM-007"
+      ],
+      "ok": true,
+      "ms": 4,
+      "detail": "\"De onde vem o lixo\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"De onde vem o lixo\""
+    },
+    {
+      "index": 4,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Próximo\"]",
+      "ok": true,
+      "ms": 43,
+      "detail": "click role=button[name=\"Próximo\"]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 5,
+      "do": "expect",
+      "ids": [
+        "PROM-009"
+      ],
+      "ok": true,
+      "ms": 121,
+      "detail": "\"A IA explica cada item\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"A IA explica cada item\""
+    },
+    {
+      "index": 6,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Próximo\"]",
+      "ok": true,
+      "ms": 47,
+      "detail": "click role=button[name=\"Próximo\"]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 7,
+      "do": "expect",
+      "ids": [
+        "PROM-010"
+      ],
+      "ok": true,
+      "ms": 4,
+      "detail": "\"Nada sai sem você\" found 2×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"Nada sai sem você\""
+    },
+    {
+      "index": 8,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Próximo\"]",
+      "ok": true,
+      "ms": 46,
+      "detail": "click role=button[name=\"Próximo\"]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 9,
+      "do": "expect",
+      "ids": [
+        "PROM-005"
+      ],
+      "ok": true,
+      "ms": 111,
+      "detail": "\"O maior ocupante: Docker\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"O maior ocupante: Docker\""
+    },
+    {
+      "index": 10,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Começar\"]",
+      "ok": true,
+      "ms": 37,
+      "detail": "click role=button[name=\"Começar\"]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 11,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 3,
+      "detail": "role=dialog[name=\"O maior ocupante: Docker\"] is not visible",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "hidden: role=dialog[name=\"O maior ocupante: Docker\"]"
+    },
+    {
+      "index": 12,
+      "do": "expect",
+      "ids": [
+        "PROM-001"
+      ],
+      "ok": true,
+      "ms": 106,
+      "detail": "role=heading[name=\"Espaço do C:\"] is visible",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "visible: role=heading[name=\"Espaço do C:\"]"
+    },
+    {
+      "index": 13,
+      "do": "expect",
+      "ids": [
+        "PROM-002"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "\"Lista pronta\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"Lista pronta\""
+    },
+    {
+      "index": 14,
+      "do": "expect",
+      "ids": [
+        "PROM-003",
+        "PROM-007"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "\"Maiores fontes no C:\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"Maiores fontes no C:\""
+    },
+    {
+      "index": 15,
+      "do": "click",
+      "ids": [
+        "PROM-006"
+      ],
+      "target": "role=button[name=/Store do pnpm/]",
+      "ok": true,
+      "ms": 239,
+      "detail": "click role=button[name=/Store do pnpm/]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 16,
+      "do": "expect",
+      "ids": [
+        "PROM-006"
+      ],
+      "ok": true,
+      "ms": 120,
+      "detail": "\"Filtrado por fonte: pnpm-store\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"Filtrado por fonte: pnpm-store\""
+    },
+    {
+      "index": 17,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Ver tudo\"]",
+      "ok": true,
+      "ms": 265,
+      "detail": "click role=button[name=\"Ver tudo\"]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 18,
+      "do": "expect",
+      "ids": [
+        "PROM-003"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "role=heading[name=\"Regenerável\"] is visible",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "visible: role=heading[name=\"Regenerável\"]"
+    },
+    {
+      "index": 19,
+      "do": "click",
+      "ids": [
+        "PROM-009"
+      ],
+      "target": "role=button[name=/Ver detalhe de .*src-tauri.target/]",
+      "ok": true,
+      "ms": 46,
+      "detail": "click role=button[name=/Ver detalhe de .*src-tauri.target/]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 20,
+      "do": "expect",
+      "ids": [
+        "PROM-009"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "\"Próximo cargo build recompila tudo\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"Próximo cargo build recompila tudo\""
+    },
+    {
+      "index": 21,
+      "do": "eval",
+      "ids": [
+        "PROM-010"
+      ],
+      "note": "projeto ativo não vem marcado",
+      "ok": true,
+      "ms": 7,
+      "detail": "eval → false",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "value": "false"
+    },
+    {
+      "index": 22,
+      "do": "expect",
+      "ids": [
+        "PROM-010"
+      ],
+      "ok": true,
+      "ms": 4,
+      "detail": "\"8 itens · 9,5 GB\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"8 itens · 9,5 GB\""
+    },
+    {
+      "index": 23,
+      "do": "click",
+      "ids": [
+        "PROM-008"
+      ],
+      "target": "role=checkbox[name=/codex.sessions/]",
+      "ok": true,
+      "ms": 36,
+      "detail": "click role=checkbox[name=/codex.sessions/]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 24,
+      "do": "expect",
+      "ids": [
+        "PROM-008"
+      ],
+      "ok": true,
+      "ms": 4,
+      "detail": "\"9 itens · 13,7 GB\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"9 itens · 13,7 GB\""
+    },
+    {
+      "index": 25,
+      "do": "expect",
+      "ids": [
+        "PROM-008"
+      ],
+      "ok": true,
+      "ms": 6,
+      "detail": "\"1 quarentena\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"1 quarentena\""
+    },
+    {
+      "index": 26,
+      "do": "click",
+      "ids": [
+        "PROM-010"
+      ],
+      "target": "role=button[name=\"Revisar e confirmar\"]",
+      "ok": true,
+      "ms": 40,
+      "detail": "click role=button[name=\"Revisar e confirmar\"]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 27,
+      "do": "expect",
+      "ids": [
+        "PROM-010"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "role=dialog[name=/Limpar 9 itens/] is visible",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "visible: role=dialog[name=/Limpar 9 itens/]"
+    },
+    {
+      "index": 28,
+      "do": "expect",
+      "ids": [
+        "PROM-010"
+      ],
+      "ok": true,
+      "ms": 4,
+      "detail": "\"Não dá para desfazer.\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"Não dá para desfazer.\""
+    },
+    {
+      "index": 29,
+      "do": "press",
+      "ids": [
+        "PROM-010"
+      ],
+      "note": "cancelar não executa nada",
+      "ok": true,
+      "ms": 3,
+      "detail": "pressed Escape",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 30,
+      "do": "expect",
+      "ids": [
+        "PROM-010"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "role=dialog[name=/Limpar 9 itens/] is not visible",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "hidden: role=dialog[name=/Limpar 9 itens/]"
+    },
+    {
+      "index": 31,
+      "do": "expect",
+      "ids": [
+        "PROM-010"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "\"9 itens · 13,7 GB\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"9 itens · 13,7 GB\""
+    },
+    {
+      "index": 32,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Revisar e confirmar\"]",
+      "ok": true,
+      "ms": 30,
+      "detail": "click role=button[name=\"Revisar e confirmar\"]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 33,
+      "do": "click",
+      "ids": [
+        "PROM-008",
+        "PROM-010"
+      ],
+      "target": "role=button[name=\"Limpar 13,7 GB\"]",
+      "ok": true,
+      "ms": 59,
+      "detail": "click role=button[name=\"Limpar 13,7 GB\"]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 34,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 12624,
+      "detail": "\"Limpeza concluída\" appeared",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 35,
+      "do": "expect",
+      "ids": [
+        "PROM-010"
+      ],
+      "note": "revalidação antes de apagar (F4)",
+      "ok": true,
+      "ms": 3,
+      "detail": "\"pulado: o projeto ficou ativo\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"pulado: o projeto ficou ativo\""
+    },
+    {
+      "index": 36,
+      "do": "expect",
+      "ids": [
+        "PROM-008"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "\"na quarentena\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"na quarentena\""
+    },
+    {
+      "index": 37,
+      "do": "expect",
+      "ids": [
+        "PROM-008"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "\"liberados no C:\" found 2×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"liberados no C:\""
+    },
+    {
+      "index": 38,
+      "do": "eval",
+      "ids": [],
+      "ok": true,
+      "ms": 2,
+      "detail": "eval → #/quarentena",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "value": "#/quarentena"
+    },
+    {
+      "index": 39,
+      "do": "expect",
+      "ids": [
+        "PROM-008"
+      ],
+      "ok": true,
+      "ms": 8,
+      "detail": "role=heading[name=\"Quarentena\"] is visible",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "visible: role=heading[name=\"Quarentena\"]"
+    },
+    {
+      "index": 40,
+      "do": "click",
+      "ids": [
+        "PROM-008"
+      ],
+      "target": "role=button[name=\"Restaurar\"] >>first",
+      "ok": true,
+      "ms": 251,
+      "detail": "click role=button[name=\"Restaurar\"] >>first",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 41,
+      "do": "expect",
+      "ids": [
+        "PROM-008"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "role=dialog[name=/Restaurar/] is visible",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "visible: role=dialog[name=/Restaurar/]"
+    },
+    {
+      "index": 42,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Cancelar\"]",
+      "ok": true,
+      "ms": 30,
+      "detail": "click role=button[name=\"Cancelar\"]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 43,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 2,
+      "detail": "role=dialog[name=/Restaurar/] is not visible",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "hidden: role=dialog[name=/Restaurar/]"
+    },
+    {
+      "index": 44,
+      "do": "eval",
+      "ids": [],
+      "ok": true,
+      "ms": 2,
+      "detail": "eval → #/docker",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "value": "#/docker"
+    },
+    {
+      "index": 45,
+      "do": "expect",
+      "ids": [
+        "PROM-005"
+      ],
+      "ok": true,
+      "ms": 6,
+      "detail": "\"docker_data.vhdx\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"docker_data.vhdx\""
+    },
+    {
+      "index": 46,
+      "do": "click",
+      "ids": [
+        "PROM-005"
+      ],
+      "target": "role=button[name=/^Limpar .* dentro do Docker$/]",
+      "ok": true,
+      "ms": 256,
+      "detail": "click role=button[name=/^Limpar .* dentro do Docker$/]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 47,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 2889,
+      "detail": "\"liberados dentro do disco virtual\" appeared",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 48,
+      "do": "expect",
+      "ids": [
+        "PROM-005"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "\"O C: ainda não mudou\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"O C: ainda não mudou\""
+    },
+    {
+      "index": 49,
+      "do": "click",
+      "ids": [
+        "PROM-005"
+      ],
+      "target": "role=button[name=\"Parar o Docker…\"]",
+      "ok": true,
+      "ms": 23,
+      "detail": "click role=button[name=\"Parar o Docker…\"]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 50,
+      "do": "expect",
+      "ids": [
+        "PROM-005"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "role=dialog[name=\"Parar o Docker e o WSL agora?\"] is visible",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "visible: role=dialog[name=\"Parar o Docker e o WSL agora?\"]"
+    },
+    {
+      "index": 51,
+      "do": "click",
+      "ids": [
+        "PROM-004",
+        "PROM-005"
+      ],
+      "note": "o disco do docker-desktop é a distro WSL que ainda vive no C:",
+      "target": "role=button[name=\"Parar 8 containers\"]",
+      "ok": true,
+      "ms": 34,
+      "detail": "click role=button[name=\"Parar 8 containers\"]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 52,
+      "do": "wait",
+      "ids": [],
+      "target": "role=button[name=\"Compactar o disco virtual\"]",
+      "ok": true,
+      "ms": 2349,
+      "detail": "role=button[name=\"Compactar o disco virtual\"] is visible",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 53,
+      "do": "click",
+      "ids": [
+        "PROM-005"
+      ],
+      "target": "role=button[name=\"Compactar o disco virtual\"]",
+      "ok": true,
+      "ms": 28,
+      "detail": "click role=button[name=\"Compactar o disco virtual\"]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 54,
+      "do": "click",
+      "ids": [
+        "PROM-005"
+      ],
+      "target": "role=button[name=\"Não\"][exact]",
+      "ok": true,
+      "ms": 38,
+      "detail": "click role=button[name=\"Não\"][exact]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 55,
+      "do": "expect",
+      "ids": [
+        "PROM-005"
+      ],
+      "ok": true,
+      "ms": 1,
+      "detail": "\"Permissão de administrador recusada\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"Permissão de administrador recusada\""
+    },
+    {
+      "index": 56,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Tentar de novo\"]",
+      "ok": true,
+      "ms": 30,
+      "detail": "click role=button[name=\"Tentar de novo\"]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 57,
+      "do": "click",
+      "ids": [
+        "PROM-005"
+      ],
+      "target": "role=button[name=\"Sim\"][exact]",
+      "ok": true,
+      "ms": 36,
+      "detail": "click role=button[name=\"Sim\"][exact]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 58,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 3408,
+      "detail": "\"O C: ganhou\" appeared",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 59,
+      "do": "expect",
+      "ids": [
+        "PROM-005"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "\"Mover o disco do Docker para o D:\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"Mover o disco do Docker para o D:\""
+    },
+    {
+      "index": 60,
+      "do": "eval",
+      "ids": [],
+      "ok": true,
+      "ms": 3,
+      "detail": "eval → #/revisao?state=ai-off",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "value": "#/revisao?state=ai-off"
+    },
+    {
+      "index": 61,
+      "do": "expect",
+      "ids": [
+        "PROM-009"
+      ],
+      "note": "fallback só com regras",
+      "ok": true,
+      "ms": 9,
+      "detail": "\"Revisão por IA indisponível\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"Revisão por IA indisponível\""
+    },
+    {
+      "index": 62,
+      "do": "eval",
+      "ids": [],
+      "ok": true,
+      "ms": 2,
+      "detail": "eval → #/config",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "value": "#/config"
+    },
+    {
+      "index": 63,
+      "do": "fill",
+      "ids": [
+        "PROM-012"
+      ],
+      "target": "label=Crítico",
+      "ok": true,
+      "ms": 25,
+      "detail": "filled label=Crítico with \"20\"",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 64,
+      "do": "press",
+      "ids": [],
+      "ok": true,
+      "ms": 2,
+      "detail": "pressed Tab",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 65,
+      "do": "expect",
+      "ids": [
+        "PROM-012"
+      ],
+      "ok": true,
+      "ms": 113,
+      "detail": "\"precisa ser menor que o aviso\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"precisa ser menor que o aviso\""
+    },
+    {
+      "index": 66,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Crítico",
+      "ok": true,
+      "ms": 12,
+      "detail": "filled label=Crítico with \"4,5\"",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 67,
+      "do": "press",
+      "ids": [],
+      "ok": true,
+      "ms": 4,
+      "detail": "pressed Tab",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 68,
+      "do": "click",
+      "ids": [
+        "PROM-012"
+      ],
+      "target": "role=button[name=\"Salvar configurações\"]",
+      "ok": true,
+      "ms": 239,
+      "detail": "click role=button[name=\"Salvar configurações\"]",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": []
+    },
+    {
+      "index": 69,
+      "do": "expect",
+      "ids": [
+        "PROM-012"
+      ],
+      "ok": true,
+      "ms": 1,
+      "detail": "\"Configurações salvas.\" found 1×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"Configurações salvas.\""
+    },
+    {
+      "index": 70,
+      "do": "eval",
+      "ids": [],
+      "ok": true,
+      "ms": 2,
+      "detail": "eval → #/bandeja?state=critico",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "value": "#/bandeja?state=critico"
+    },
+    {
+      "index": 71,
+      "do": "expect",
+      "ids": [
+        "PROM-001",
+        "PROM-011"
+      ],
+      "ok": true,
+      "ms": 16,
+      "detail": "\"C: abaixo de\" found 2×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"C: abaixo de\""
+    },
+    {
+      "index": 72,
+      "do": "expect",
+      "ids": [
+        "PROM-010"
+      ],
+      "ok": true,
+      "ms": 4,
+      "detail": "\"Nada é apagado sem você.\" found 2×",
+      "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+      "artifacts": [],
+      "expected": "page shows \"Nada é apagado sem você.\""
+    }
+  ],
+  "ids": {
+    "PROM-011": {
+      "status": "pass",
+      "steps": [
+        0,
+        71
+      ],
+      "error": null
+    },
+    "PROM-001": {
+      "status": "pass",
+      "steps": [
+        1,
+        12,
+        71
+      ],
+      "error": null
+    },
+    "PROM-007": {
+      "status": "pass",
+      "steps": [
+        3,
+        14
+      ],
+      "error": null
+    },
+    "PROM-009": {
+      "status": "pass",
+      "steps": [
+        5,
+        19,
+        20,
+        61
+      ],
+      "error": null
+    },
+    "PROM-010": {
+      "status": "pass",
+      "steps": [
+        7,
+        21,
+        22,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        33,
+        35,
+        72
+      ],
+      "error": null
+    },
+    "PROM-005": {
+      "status": "pass",
+      "steps": [
+        9,
+        45,
+        46,
+        48,
+        49,
+        50,
+        51,
+        53,
+        54,
+        55,
+        57,
+        59
+      ],
+      "error": null
+    },
+    "PROM-002": {
+      "status": "pass",
+      "steps": [
+        13
+      ],
+      "error": null
+    },
+    "PROM-003": {
+      "status": "pass",
+      "steps": [
+        14,
+        18
+      ],
+      "error": null
+    },
+    "PROM-006": {
+      "status": "pass",
+      "steps": [
+        15,
+        16
+      ],
+      "error": null
+    },
+    "PROM-008": {
+      "status": "pass",
+      "steps": [
+        23,
+        24,
+        25,
+        33,
+        36,
+        37,
+        39,
+        40,
+        41
+      ],
+      "error": null
+    },
+    "PROM-004": {
+      "status": "pass",
+      "steps": [
+        51
+      ],
+      "error": null
+    },
+    "PROM-012": {
+      "status": "pass",
+      "steps": [
+        63,
+        65,
+        68,
+        69
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+    "trigger": "click role=button[name=\"Próximo\"]",
+    "boundary": "",
+    "state": "eval → false; eval → #/quarentena; eval → #/docker; eval → #/revisao?state=ai-off; eval → #/config; eval → #/bandeja?state=critico",
+    "visible": "visible: role=dialog[name=\"A régua do C:\"]; page shows \"De onde vem o lixo\"; page shows \"A IA explica cada item\"; page shows \"Nada sai sem você\"; page shows \"O maior ocupante: Docker\"; hidden: role=dialog[name=\"O maior ocupante: Docker\"]; visible: role=heading[name=\"Espaço do C:\"]; page shows \"Lista pronta\"; page shows \"Maiores fontes no C:\"; page shows \"Filtrado por fonte: pnpm-store\"; visible: role=heading[name=\"Regenerável\"]; page shows \"Próximo cargo build recompila tudo\"; page shows \"8 itens · 9,5 GB\"; page shows \"9 itens · 13,7 GB\"; page shows \"1 quarentena\"; visible: role=dialog[name=/Limpar 9 itens/]; page shows \"Não dá para desfazer.\"; hidden: role=dialog[name=/Limpar 9 itens/]; page shows \"9 itens · 13,7 GB\"; page shows \"pulado: o projeto ficou ativo\"; page shows \"na quarentena\"; page shows \"liberados no C:\"; visible: role=heading[name=\"Quarentena\"]; visible: role=dialog[name=/Restaurar/]; hidden: role=dialog[name=/Restaurar/]; page shows \"docker_data.vhdx\"; page shows \"O C: ainda não mudou\"; visible: role=dialog[name=\"Parar o Docker e o WSL agora?\"]; page shows \"Permissão de administrador recusada\"; page shows \"Mover o disco do Docker para o D:\"; page shows \"Revisão por IA indisponível\"; page shows \"precisa ser menor que o aviso\"; page shows \"Configurações salvas.\"; page shows \"C: abaixo de\"; page shows \"Nada é apagado sem você.\""
+  },
+  "console": {
+    "errors": 0,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": []
+  },
+  "network": {
+    "requests": 4,
+    "failed": 0,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "file:///C:/dev/playapps/clean-dev/.aioson/briefings/c-drive-space-guard/prototype.html",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://fonts.googleapis.com/css2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxDcwg.woff2",
+        "status": 200,
+        "failed": false
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "network_contained": false,
+  "blocked_hosts": [],
+  "blocked_hosts_from_pages": [],
+  "request_hosts": [],
+  "scenario": {
+    "requests": 0,
+    "iterations": 0,
+    "judgments": {
+      "pass": 0,
+      "fail": 0,
+      "skipped": 0,
+      "concerns": 0
+    }
+  },
+  "script": {
+    "path": ".aioson/briefings/c-drive-space-guard/walkthrough-prototype.json",
+    "sha256": "1b9acb8b502815d2f6b4e36464a4e27fd2bb3d954a4a1c940c2549ebf174edb8"
+  },
+  "replay": "aioson browser:run . --script=.aioson/briefings/c-drive-space-guard/walkthrough-prototype.json --file=.aioson/briefings/c-drive-space-guard/prototype.html --slug=c-drive-space-guard --prototype",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

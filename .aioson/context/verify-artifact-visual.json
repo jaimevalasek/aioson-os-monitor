@@ -1,0 +1,1834 @@
+{
+  "generator": "aioson verify:artifact@1.0.0",
+  "kind": "visual",
+  "slug": "resource-pressure-guard",
+  "root": "C:\\dev\\playapps\\clean-dev",
+  "mode": "advisory",
+  "ok": true,
+  "blocking": false,
+  "verdict": "pass",
+  "issues": [],
+  "warnings": [
+    "motion ambition unanswered: the recorded sources ask for motion 5 time(s) and the delivery carries no designed motion — measured 5 @keyframes, 2 animated declarations, 0 ambient loop(s), scroll reveal no, signature surface none. Hover transitions are state feedback, not the animation that was asked for; add an entrance system with reduced-motion, a scroll-driven reveal, or an ambient surface, or record why not",
+    "cross-project palette repetition / visual fingerprint: accent hue ~21° on a dark ground resembles recent project \"matrix-ads\" (Δ0°, same hue family on the same ground pole) — palette, type, composition, material and motion fingerprints are compared; this source similarity is a review hint, not proof of identical rendered layouts. Draw a diversified start with `aioson design:seed` (or extract the owner's identity), or record the product reason for continuity",
+    "settings / mobile: 1 tap target(s) under 44px (button.switch 48x28)",
+    "settings-invalid / mobile: 1 tap target(s) under 44px (button.switch 48x28)"
+  ],
+  "checks": [
+    {
+      "id": "visual",
+      "ok": true,
+      "detail": null
+    }
+  ],
+  "metrics": {
+    "declarations": 2065,
+    "scoped_declarations": 352,
+    "css_scope": {
+      "scoped": true,
+      "excluded_selectors": [
+        "a",
+        ".num",
+        ".mono",
+        ".muted",
+        ".soft",
+        ".voice-human",
+        ".sr-only",
+        "svg.i.lg",
+        ".eyebrow",
+        ".eyebrow::before",
+        ".eyebrow.zinco",
+        ".btn.zinco",
+        ".btn.zinco:hover",
+        ".btn.solid-zinco",
+        ".btn.solid-zinco:hover",
+        ".btn.gate",
+        ".btn.gate:hover",
+        ".btn.danger",
+        ".btn.danger:hover",
+        ".btn.solid-danger",
+        ".btn.sm",
+        ".chip",
+        ".chip .dot",
+        ".chip.ok",
+        ".chip.warn",
+        ".chip.crit",
+        ".chip.zinco",
+        ".chip.gold",
+        ".rule-id",
+        ".brand",
+        ".brand-mark",
+        ".brand-name",
+        ".brand-sub",
+        ".nav-link",
+        ".nav-link:hover",
+        ".nav-link .count",
+        ".nav-sep",
+        ".nav-foot",
+        ".nav-foot .mono",
+        ".topbar .title .mono",
+        ".topbar .reading",
+        ".page-head",
+        ".page-ctx",
+        ".page-head h1",
+        ".page-head p",
+        ".panel",
+        ".panel-head",
+        ".panel-head h2",
+        ".panel.link",
+        ".panel.link:hover",
+        ".pauta",
+        ".divider-pauta",
+        ".divider-pauta::after",
+        ".ruler",
+        ".ruler-head",
+        ".ruler-drive",
+        ".free-num",
+        ".free-num small",
+        ".ruler-meta",
+        ".ruler-after",
+        ".ruler-after .after-num",
+        ".ruler-after .after-num.idle",
+        ".drive-mini",
+        ".drive-mini .bar",
+        ".drive-mini .bar span",
+        ".track-wrap",
+        ".track",
+        ".zone",
+        ".zone.crit",
+        ".zone.warn",
+        ".thr",
+        ".thr.warn",
+        ".thr.crit",
+        ".thr-label",
+        ".thr-label.warn",
+        ".thr-label.crit",
+        ".proj",
+        ".proj.hidden",
+        ".now",
+        ".now-label",
+        ".tick",
+        ".tick.end",
+        ".tick-mark",
+        ".ruler-legend",
+        ".ruler-legend i",
+        ".ruler.compact",
+        ".ruler.compact .free-num",
+        ".ruler.compact .free-num small",
+        ".ruler.compact .ruler-after .after-num",
+        ".ruler.compact .drive-mini",
+        ".home-grid",
+        ".span-12",
+        ".span-8",
+        ".span-7",
+        ".span-5",
+        ".span-4",
+        ".stack",
+        ".attn-num",
+        ".attn-num .zinco",
+        ".kv",
+        ".kv dt",
+        ".kv dd",
+        ".src-list",
+        ".src-row",
+        ".src-row:hover",
+        ".src-row .lbl",
+        ".src-row .bar",
+        ".src-row .bar span",
+        ".src-row .bar span.prot",
+        ".src-row .val",
+        ".chart-summary",
+        ".mini-stat",
+        ".mini-stat b",
+        ".review",
+        ".review-main",
+        ".toolbar",
+        ".seg",
+        ".seg button",
+        ".seg button .mono",
+        ".search",
+        ".toolbar .seg",
+        ".search input",
+        ".search:focus-within",
+        ".scan-meta",
+        ".list",
+        ".group-head",
+        ".group-head h3",
+        ".group-head .mono",
+        ".group-head .dest",
+        ".row",
+        ".row:hover",
+        ".row button.path",
+        ".row:last-child",
+        ".row .path",
+        ".row .path .p",
+        ".row .path .p bdi",
+        ".row .tags",
+        ".row .ai",
+        ".row .ai .rec",
+        ".row .age",
+        ".row .size",
+        ".row.is-protected",
+        ".row.is-protected .size",
+        ".risk",
+        ".risk::before",
+        ".risk.baixo",
+        ".risk.medio",
+        ".risk.alto",
+        ".cb",
+        ".skel",
+        ".list-banners",
+        ".docker-strip",
+        ".docker-strip b",
+        ".gate",
+        ".gate .totals",
+        ".gate .totals b",
+        ".gate .split",
+        ".gate .intent",
+        ".detail",
+        ".detail .p",
+        ".detail h3",
+        ".detail p",
+        ".detail .actions",
+        ".detail-close",
+        ".ai-src",
+        ".banner",
+        ".banner.err",
+        ".banner.err > svg",
+        ".banner.warn",
+        ".banner.warn > svg",
+        ".banner.ok",
+        ".banner.ok > svg",
+        ".banner .b-body",
+        ".banner b",
+        ".banner p",
+        ".banner .b-actions",
+        ".scan-panel",
+        ".progress",
+        ".progress span",
+        ".scan-log",
+        ".scan-log .cur",
+        ".empty-state",
+        ".empty-state h2",
+        ".empty-state p",
+        ".exec-list",
+        ".exec-item",
+        ".exec-item:last-child",
+        ".exec-item .p",
+        ".exec-item .st",
+        ".exec-item .st.ok",
+        ".exec-item .st.skip",
+        ".exec-item .st.run",
+        ".exec-item .st.fail",
+        ".exec-item .size",
+        ".steps-mini",
+        ".steps-mini span.done",
+        ".steps-mini span.cur",
+        ".st-icon",
+        ".st-icon.ok",
+        ".st-icon.skip",
+        ".st-icon.run",
+        ".result-head",
+        ".result-head .big",
+        ".stepper",
+        ".step",
+        ".step:last-child",
+        ".step-n",
+        ".step.cur .step-n",
+        ".step.done .step-n",
+        ".step h3",
+        ".step p",
+        ".step.locked",
+        ".opt-list",
+        ".opt",
+        ".opt .lbl",
+        ".opt .hint",
+        ".vhdx",
+        ".vhdx .cell",
+        ".vhdx .cell .mono",
+        ".vhdx .cell b",
+        ".ctr-list",
+        ".ctr-list li::before",
+        ".guide-steps",
+        ".guide-steps code",
+        ".tbl",
+        ".tbl th",
+        ".tbl td",
+        ".tbl tr:last-child td",
+        ".tbl td.p",
+        ".tbl td.r",
+        ".tbl tr.clickable",
+        ".chev",
+        ".chev svg",
+        ".chev.open svg",
+        ".tbl tr.clickable:hover td",
+        ".tbl .act",
+        ".tbl-wrap",
+        ".cfg",
+        ".cfg-toc",
+        ".cfg-toc a",
+        ".cfg-toc a:hover",
+        ".cfg-sec",
+        ".cfg-sec:first-child",
+        ".cfg-sec h2",
+        ".cfg-sec > p",
+        ".fields",
+        ".field",
+        ".field label",
+        ".field .help",
+        ".input",
+        ".input:focus-within",
+        ".input input",
+        ".input .unit",
+        ".input.is-error",
+        ".input.is-valid",
+        ".input.is-loading",
+        ".err-msg",
+        ".ok-msg",
+        ".load-msg",
+        ".radio-cards",
+        ".rc",
+        ".rc .t",
+        ".rc .d",
+        ".toggle-row",
+        ".toggle-row:first-of-type",
+        ".switch",
+        ".switch::after",
+        ".path-list",
+        ".path-list li",
+        ".path-list li:last-child",
+        ".path-list li .why",
+        ".add-row",
+        ".add-row .field",
+        ".cmd-label",
+        ".cmd",
+        ".save-bar",
+        ".popover",
+        ".popover .pnum",
+        ".popover .mini-track",
+        ".popover .mini-track span",
+        ".popover .mini-track i",
+        ".popover .p-actions",
+        ".scrim",
+        ".modal",
+        ".modal h2",
+        ".modal .conseq",
+        ".modal .m-rows",
+        ".modal .m-row",
+        ".modal .m-row b",
+        ".modal .m-row.kill",
+        ".modal .m-row.quar",
+        ".modal .m-list",
+        ".modal .m-actions",
+        ".modal .m-actions .right",
+        ".modal .intent-line",
+        ".uac",
+        ".uac .uac-top",
+        ".uac .uac-top b",
+        ".uac .uac-app",
+        ".uac .uac-app .ic",
+        ".uac .uac-btns",
+        ".uac .uac-btns button",
+        ".uac .uac-btns button.primary",
+        ".view.entering > *",
+        ".menu",
+        ".menu h4",
+        ".menu .seg",
+        ".menu .seg button",
+        ".menu .note",
+        ".rel",
+        ".tour-scrim",
+        ".tour-shade",
+        ".tour-hole",
+        ".tour-card",
+        ".tour-card h3",
+        ".tour-card p",
+        ".tour-card .prom",
+        ".tour-card .t-actions",
+        ".tour-card .t-actions .count",
+        ".page-note",
+        ".detail.closed",
+        ".nav .brand",
+        ".ruler-meta .mono",
+        ".hide-sm-row",
+        ".only-sm",
+        ".cb::before",
+        ".cb svg",
+        ".topbar .title #top-state .mono",
+        ".tbl thead",
+        ".tbl tbody",
+        ".tbl tr",
+        ".topbar .hide-sm",
+        ".thr-label .w",
+        ".row .ai-inline",
+        ".gate .eyebrow",
+        ".gate .btn.gate",
+        ".exec-item .st-col",
+        ".hide-sm-col",
+        ".ai-inline",
+        ".widget-link",
+        ".widget-action",
+        ".scan-reason",
+        ".empty-state.compact-empty",
+        ".settings-list",
+        ".settings-list dt",
+        ".settings-list dd",
+        ".popover.tray-popover",
+        ".tray-popover .btn",
+        ".tray-popover .btn.sm",
+        ".num-44",
+        ".num-44 small",
+        ".crit-ink",
+        ".warn-ink",
+        ".ok-ink",
+        ".zinco-ink",
+        ".sim .seg button",
+        ".sim-label",
+        ".pressure",
+        ".p-metric",
+        ".p-metric .line",
+        ".p-tracks",
+        ".ptrack",
+        ".ptrack .lbl",
+        ".ptrack .val",
+        ".pbar",
+        ".pbar .fill",
+        ".pbar .fill.warn",
+        ".pbar .fill.crit",
+        ".pbar .fill.ok",
+        ".pbar .mark",
+        ".pbar .mark.warn",
+        ".pbar .mark.crit",
+        ".pbar .mark.emerg",
+        ".pbar .mark-label",
+        ".recorder",
+        ".recorder svg",
+        ".recorder .r-mem",
+        ".recorder .r-cpu",
+        ".recorder .r-thr",
+        ".recorder .r-thr.warn",
+        ".rec-legend",
+        ".rec-legend i",
+        ".rec-legend i.cpu",
+        ".rec-legend i.thr",
+        ".escada",
+        ".escada::before",
+        ".degrau",
+        ".degrau + .degrau",
+        ".d-n",
+        ".degrau h3",
+        ".degrau .d-what",
+        ".degrau .d-state",
+        ".degrau .d-actions",
+        ".mode-line",
+        ".trees td.name",
+        ".trees .t-name",
+        ".trees .t-proj",
+        ".trees td.r",
+        ".trees .grow-up",
+        ".trees .grow-flat",
+        ".trees tr.clickable td:first-child",
+        ".trees tr.t-detail td",
+        ".trees .t-chips",
+        ".t-box",
+        ".t-box .cmdline",
+        ".t-box .procs",
+        ".t-box .why",
+        ".redacted",
+        ".outside",
+        ".outside div",
+        ".outside b",
+        ".away",
+        ".away .a-title",
+        ".away .a-actions",
+        ".away-banner",
+        ".away-banner .btn",
+        ".can-list",
+        ".can-list li",
+        ".can-list li svg",
+        ".can-list li.never svg",
+        ".dur",
+        ".wnote.crit",
+        ".wnote .w-head",
+        ".wnote .w-head .w-x",
+        ".wnote b",
+        ".wnote p",
+        ".wnote .w-actions",
+        ".countdown",
+        ".countdown span",
+        ".session-note",
+        ".session-note .sn-meta",
+        ".p-strip",
+        ".p-strip .ps-item",
+        ".p-strip .ps-item b",
+        ".p-strip .ps-go",
+        ".p-strip .mini",
+        ".p-strip .mini span",
+        ".rep-sum",
+        ".rep-sum div",
+        ".rep-sum b",
+        ".rep-sum span",
+        ".tl td.time",
+        ".tl .ev",
+        ".tl .sub",
+        ".pend",
+        ".thr-grid",
+        ".lock-note",
+        ".tray-stage",
+        ".tray-stage .popover",
+        ".tray-row",
+        ".tray-row .tr-top",
+        ".tray-row .tr-top b",
+        ".skel-rows",
+        ".skel.w60",
+        ".skel.w40",
+        ".skel.w80",
+        ".p-metric .kv",
+        ".p-metric > p",
+        ".trees td.r::before",
+        ".mode-line > svg",
+        ".mode-line > span",
+        ".trees td.name .btn",
+        ".trees"
+      ],
+      "uncertain_selectors": [
+        ":root, [data-theme=\"dark\"]",
+        "[data-theme=\"light\"]",
+        ".btn:disabled, .btn[aria-disabled=\"true\"]",
+        ".nav-link[aria-current=\"page\"]",
+        ".nav-link[aria-current=\"page\"]::before",
+        ".nav-link[aria-current=\"page\"] svg",
+        ".seg button[aria-pressed=\"true\"]",
+        ".row[data-current=\"true\"]",
+        ".row[data-current=\"true\"] .rule-id, .row[data-current=\"true\"] .age, .row[data-current=\"true\"] .muted",
+        ".row[data-current=\"true\"]::before",
+        ".cb[aria-checked=\"true\"]",
+        ".cb[aria-checked=\"true\"] svg",
+        ".cb[aria-disabled=\"true\"]",
+        ".rc[aria-checked=\"true\"]",
+        ".switch[aria-checked=\"true\"]",
+        ".switch[aria-checked=\"true\"]::after",
+        ".toast",
+        ".toast svg",
+        ".toast .btn",
+        ".nav-link > span:not(.count)",
+        ".cb[aria-checked=\"true\"]::before",
+        "body:has(.tray-popover)",
+        ".degrau[data-status=\"active\"] .d-n",
+        ".degrau[data-status=\"done\"] .d-n",
+        ".degrau[data-status=\"waiting\"] .d-n",
+        ".degrau[data-status=\"armed\"] .d-n",
+        ".degrau[data-status=\"firing\"] .d-n",
+        ".degrau[data-status=\"idle\"] h3",
+        ".trees tr[aria-expanded=\"true\"] td",
+        ".away[data-on=\"true\"]",
+        ".wnote",
+        "[hidden]",
+        "[data-aioson-id=\"pressure-settings\"]",
+        "[data-aioson-id=\"pressure-settings\"] :is(input, button)"
+      ],
+      "dynamic_markup": true,
+      "limitation": "Source reachability only; cascade, visibility, selector relationships and runtime states require browser inspection."
+    },
+    "composition_signature": "{\"regions\":[\"nav\",\"header\",\"main\"],\"layouts\":[\"grid-template-columns: var(--nav-w) minmax(0, 1fr)\",\"flex-direction: column\",\"grid-template-columns: minmax(0, 1fr)\",\"flex-direction: row\"],\"media\":[\"svg\",\"svg\"]}",
+    "token_adherence_pct": 97,
+    "tokenized_values": 86,
+    "literal_values": 3,
+    "spacing_on_grid": 0,
+    "spacing_off_grid": 1,
+    "depth_strategies": [
+      "borders"
+    ],
+    "depth_counts": {
+      "borders": 8,
+      "shadows": 0,
+      "blur": 1
+    },
+    "font_families": [
+      "inter variable",
+      "jetbrains mono variable"
+    ],
+    "display_face": null,
+    "font_delivery": {
+      "font_face_blocks": 2,
+      "webfont_linked": false,
+      "stylesheet_urls": [],
+      "declared_families": [
+        "inter variable",
+        "jetbrains mono variable"
+      ],
+      "delivered_families": [
+        "inter variable",
+        "jetbrains mono variable"
+      ],
+      "undelivered_families": [],
+      "delivered": true
+    },
+    "max_font_size_px": 16,
+    "font_size_count": 2,
+    "fluid_type": false,
+    "keyframes": 5,
+    "animated_declarations": 2,
+    "reduced_motion_handled": true,
+    "motion": {
+      "designed": false,
+      "transition_only": false,
+      "transitions": 1,
+      "keyframes": 5,
+      "keyframe_names": [
+        "shimmer",
+        "fade",
+        "enter",
+        "rise",
+        "drain"
+      ],
+      "applied_keyframes": 1,
+      "applied_keyframe_names": [
+        "rise"
+      ],
+      "unapplied_keyframes": [
+        "shimmer",
+        "fade",
+        "enter",
+        "drain"
+      ],
+      "animated_declarations": 2,
+      "ambient_loops": 0,
+      "signature": false,
+      "signature_kinds": [],
+      "scroll_reveal": false,
+      "reduced_motion_handled": true,
+      "reduced_motion_declared": true,
+      "reduced_motion_effective": true
+    },
+    "states_present": [
+      "loading",
+      "empty",
+      "error",
+      "disabled",
+      "focus"
+    ],
+    "states_missing": [],
+    "interactive_surface": true,
+    "surface_capabilities": {
+      "focusable": true,
+      "controls": true,
+      "data_entry": false,
+      "async_work": false,
+      "collections": true
+    },
+    "states_owed": [
+      "loading",
+      "empty",
+      "focus"
+    ],
+    "states_unmet": [],
+    "max_card_nesting": 2,
+    "max_card_sibling_run": 2,
+    "card_sibling_class": "panel span-12 away",
+    "emoji_glyphs": [],
+    "em_dash_prose": 0,
+    "prototype_anchors": true,
+    "primary_marker": true,
+    "tour_marker": true,
+    "media_elements": 0,
+    "media_evidence": {
+      "status": "absent",
+      "candidates": 0,
+      "verified": 0,
+      "unverified": 0,
+      "items": []
+    },
+    "native_dialog_calls": [],
+    "structured_inputs_without_semantics": [],
+    "destructive_controls": 1,
+    "dialog_machinery": true,
+    "kanban_surface": false,
+    "dnd_markers": false,
+    "management_surface": true,
+    "widget_markers": true,
+    "palette": {
+      "color_literals": 103,
+      "chromatic_share_pct": 24,
+      "hue_clusters": 4,
+      "accent_hue": 21,
+      "accent_chroma": 0.167,
+      "ground": {
+        "hex": "#0b0a08",
+        "l": 0.15,
+        "c": 0.005,
+        "h": 86,
+        "pole": "dark"
+      },
+      "origin": "identity",
+      "provenance": {
+        "reason": "identity_record",
+        "draw": null,
+        "closest_candidate": null,
+        "delta_deg": null
+      }
+    },
+    "tells": {
+      "active": 0,
+      "present": [],
+      "gradient_text": 0,
+      "colored_side_border": 0,
+      "kicker_above_heading": 0,
+      "icon_tile_stack": 0,
+      "chromatic_glow": 0,
+      "block_shadow": 0,
+      "saturated_display_faces": [],
+      "bounce_easing": 0,
+      "tiny_text": 0,
+      "buzzwords": 0,
+      "negation_pivots": 0,
+      "sanctioned_faces": []
+    },
+    "surface_mode": {
+      "mode": "operate",
+      "source": "declared",
+      "detected": "operate",
+      "operate_score": 5,
+      "brand_score": 1,
+      "operate_signals": [
+        "management markers",
+        "data table",
+        "sidebar shell"
+      ],
+      "brand_signals": [
+        "section rhythm"
+      ]
+    },
+    "utility_classes": {
+      "tokens": 552,
+      "utility": 0,
+      "share": 0
+    },
+    "embedded_assets": {
+      "bytes": 118262,
+      "authored_style_bytes": 0,
+      "authored_style_share_pct": 0,
+      "markup_bytes": 0,
+      "markup_share_pct": 0,
+      "quarantined_bytes": 118262,
+      "kinds": {
+        "font": 118262
+      }
+    },
+    "craft": {
+      "measured": true,
+      "mode": "operate",
+      "active_levers": 2,
+      "lever_count": 4,
+      "levers": {
+        "typeface": true,
+        "material": false,
+        "motion": false,
+        "chrome": true
+      },
+      "material_techniques": [
+        "blur"
+      ],
+      "material_depth": 1,
+      "browser_surfaces": {
+        "count": 4,
+        "present": [
+          "::selection",
+          "caret-color",
+          "scrollbar",
+          ":focus-visible"
+        ]
+      },
+      "weight": {
+        "scored": false,
+        "reason": "operate surface: the premium axis is precision, not weight"
+      },
+      "precision": {
+        "scored": true,
+        "score": 100,
+        "bar": 60,
+        "grades": {
+          "typeface": 2,
+          "tokens": 2,
+          "rhythm": 2,
+          "states": 2,
+          "chrome": 2,
+          "tells": 2,
+          "dialect": 2
+        }
+      },
+      "unapplied_effects": [],
+      "gradient_count": 0,
+      "layered_shadow_declarations": 0,
+      "grain_noise": false,
+      "blend_modes": 0,
+      "mask_layers": 0,
+      "modern_color_functions": 2,
+      "background_images": 0,
+      "transition_declarations": 1,
+      "scroll_reveal": false,
+      "modern_css": [
+        ":has()",
+        "oklch/color-mix",
+        "popover/dialog"
+      ],
+      "modern_css_capabilities": {
+        "features": [
+          ":has()",
+          "oklch/color-mix",
+          "popover/dialog"
+        ],
+        "capabilities": {
+          "architecture": {
+            "present": [
+              ":has()"
+            ],
+            "count": 1,
+            "active": true
+          },
+          "responsive": {
+            "present": [],
+            "count": 0,
+            "active": false
+          },
+          "color": {
+            "present": [
+              "oklch/color-mix"
+            ],
+            "count": 1,
+            "active": true
+          },
+          "typography": {
+            "present": [],
+            "count": 0,
+            "active": false
+          },
+          "interaction": {
+            "present": [
+              "popover/dialog"
+            ],
+            "count": 1,
+            "active": true
+          },
+          "motion": {
+            "present": [],
+            "count": 0,
+            "active": false
+          },
+          "performance": {
+            "present": [],
+            "count": 0,
+            "active": false
+          }
+        },
+        "active_capabilities": 3,
+        "capability_count": 7
+      }
+    },
+    "design_choices": {
+      "register": "technical",
+      "composition_family": "shell de operação com régua de largura total + grade 12 colunas (5/7) + tabela densa",
+      "material_family": "borders-only sobre tinta quente, pauta de 1 px a cada 8 px",
+      "motion_family": "feedback de estado de 120 ms; contagem regressiva da emergência em largura; nada decorativo"
+    },
+    "files": [
+      ".aioson/briefings/resource-pressure-guard/prototype.html"
+    ],
+    "corpus": {
+      "documents": 1,
+      "stylesheets": 0,
+      "components": 0,
+      "files_total": 1,
+      "truncated": 0
+    },
+    "motion_ambition": {
+      "asked": 5,
+      "signature_asked": false,
+      "met": false,
+      "delivered": {
+        "signature": false,
+        "signature_kinds": [],
+        "keyframes": 5,
+        "animated_declarations": 2,
+        "ambient_loops": 0,
+        "scroll_reveal": false
+      }
+    },
+    "manifest_visual_direction": true,
+    "manifest_runtime_matrix": [
+      {
+        "name": "entry",
+        "route": "#/saude?state=critico",
+        "state": null
+      },
+      {
+        "name": "primary",
+        "route": "#/saude?state=critico",
+        "state": null
+      },
+      {
+        "name": "normal",
+        "route": "#/saude?state=normal",
+        "state": null
+      },
+      {
+        "name": "emergency",
+        "route": "#/saude?state=emergencia",
+        "state": null
+      },
+      {
+        "name": "away",
+        "route": "#/saude?state=ausente",
+        "state": null
+      },
+      {
+        "name": "loading",
+        "route": "#/saude?state=loading",
+        "state": "loading"
+      },
+      {
+        "name": "error",
+        "route": "#/saude?state=error",
+        "state": "error"
+      },
+      {
+        "name": "empty",
+        "route": "#/saude?state=semplay",
+        "state": "empty"
+      },
+      {
+        "name": "success",
+        "route": "#/saude?state=resolvido",
+        "state": "success"
+      },
+      {
+        "name": "report",
+        "route": "#/saude/relatorio",
+        "state": null
+      },
+      {
+        "name": "report-empty",
+        "route": "#/saude/relatorio?state=empty",
+        "state": "empty"
+      },
+      {
+        "name": "home-strip",
+        "route": "#/painel",
+        "state": null
+      },
+      {
+        "name": "settings",
+        "route": "#/configuracoes",
+        "state": null
+      },
+      {
+        "name": "settings-invalid",
+        "route": "#/configuracoes?state=error",
+        "state": "error"
+      },
+      {
+        "name": "tray",
+        "route": "#/bandeja",
+        "state": null
+      }
+    ],
+    "manifest_quality_evidence": true,
+    "manifest_identity": ".aioson/context/identity.md",
+    "manifest_references": "extracted",
+    "manifest_seed_labels": [],
+    "palette_repeat": {
+      "project": "matrix-ads",
+      "delta_deg": 0,
+      "reason": "same hue family on the same ground pole",
+      "same_face": false,
+      "same_composition": false,
+      "same_material": false,
+      "same_motion": false
+    },
+    "fingerprint_recorded": true,
+    "assurance": {
+      "verdict": "pass",
+      "reasons": [],
+      "static_craft_verified": true,
+      "runtime_craft_verified": true
+    },
+    "runtime": {
+      "available": true,
+      "entry": ".aioson/briefings/resource-pressure-guard/prototype.html",
+      "viewports": [
+        {
+          "name": "desktop",
+          "route": "entry",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 17,
+          "text_samples": 146,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 2,
+            "first_fold_occupancy_pct": 24,
+            "folds_occupancy_pct": [
+              24,
+              20
+            ],
+            "folds_avg_occupancy_pct": 22,
+            "folds_pixels_pct": [
+              14,
+              13
+            ],
+            "ground": "#181818"
+          },
+          "primary_markers": 1,
+          "primary_visible": 1,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "entry",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 118,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 3,
+            "first_fold_occupancy_pct": 32,
+            "folds_occupancy_pct": [
+              32,
+              53,
+              12
+            ],
+            "folds_avg_occupancy_pct": 32
+          },
+          "primary_markers": 1,
+          "primary_visible": 1,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "primary",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 17,
+          "text_samples": 146,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 2,
+            "first_fold_occupancy_pct": 24,
+            "folds_occupancy_pct": [
+              24,
+              20
+            ],
+            "folds_avg_occupancy_pct": 22,
+            "folds_pixels_pct": [
+              14,
+              13
+            ],
+            "ground": "#181818"
+          },
+          "primary_markers": 1,
+          "primary_visible": 1,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "primary",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 118,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 3,
+            "first_fold_occupancy_pct": 32,
+            "folds_occupancy_pct": [
+              32,
+              53,
+              12
+            ],
+            "folds_avg_occupancy_pct": 32
+          },
+          "primary_markers": 1,
+          "primary_visible": 1,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "normal",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 11,
+          "text_samples": 133,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 2,
+            "first_fold_occupancy_pct": 21,
+            "folds_occupancy_pct": [
+              21,
+              12
+            ],
+            "folds_avg_occupancy_pct": 17,
+            "folds_pixels_pct": [
+              12,
+              12
+            ],
+            "ground": "#181818"
+          },
+          "primary_markers": 1,
+          "primary_visible": 1,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "normal",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 105,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 3,
+            "first_fold_occupancy_pct": 20,
+            "folds_occupancy_pct": [
+              20,
+              35,
+              0
+            ],
+            "folds_avg_occupancy_pct": 18
+          },
+          "primary_markers": 1,
+          "primary_visible": 1,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "emergency",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 17,
+          "text_samples": 149,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 2,
+            "first_fold_occupancy_pct": 24,
+            "folds_occupancy_pct": [
+              24,
+              15
+            ],
+            "folds_avg_occupancy_pct": 20,
+            "folds_pixels_pct": [
+              14,
+              13
+            ],
+            "ground": "#181818"
+          },
+          "primary_markers": 1,
+          "primary_visible": 1,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "emergency",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 121,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 3,
+            "first_fold_occupancy_pct": 34,
+            "folds_occupancy_pct": [
+              34,
+              44,
+              6
+            ],
+            "folds_avg_occupancy_pct": 28
+          },
+          "primary_markers": 1,
+          "primary_visible": 1,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "away",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 15,
+          "text_samples": 132,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 2,
+            "first_fold_occupancy_pct": 22,
+            "folds_occupancy_pct": [
+              22,
+              18
+            ],
+            "folds_avg_occupancy_pct": 20,
+            "folds_pixels_pct": [
+              14,
+              13
+            ],
+            "ground": "#181818"
+          },
+          "primary_markers": 1,
+          "primary_visible": 1,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "away",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 104,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 3,
+            "first_fold_occupancy_pct": 32,
+            "folds_occupancy_pct": [
+              32,
+              44,
+              4
+            ],
+            "folds_avg_occupancy_pct": 27
+          },
+          "primary_markers": 1,
+          "primary_visible": 1,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "loading",
+          "state": "loading",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 8,
+          "text_samples": 27,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 4,
+            "folds_occupancy_pct": [
+              4
+            ],
+            "folds_avg_occupancy_pct": 4
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "loading",
+          "state": "loading",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 10,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 9,
+            "folds_occupancy_pct": [
+              9
+            ],
+            "folds_avg_occupancy_pct": 9
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "error",
+          "state": "error",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 9,
+          "text_samples": 52,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 20,
+            "folds_occupancy_pct": [
+              20
+            ],
+            "folds_avg_occupancy_pct": 20
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "error",
+          "state": "error",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 28,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 32,
+            "folds_occupancy_pct": [
+              32
+            ],
+            "folds_avg_occupancy_pct": 32
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "empty",
+          "state": "empty",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 10,
+          "text_samples": 84,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 2,
+            "first_fold_occupancy_pct": 25,
+            "folds_occupancy_pct": [
+              25,
+              17
+            ],
+            "folds_avg_occupancy_pct": 21
+          },
+          "primary_markers": 1,
+          "primary_visible": 1,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "empty",
+          "state": "empty",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 60,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 3,
+            "first_fold_occupancy_pct": 20,
+            "folds_occupancy_pct": [
+              20,
+              39,
+              30
+            ],
+            "folds_avg_occupancy_pct": 30
+          },
+          "primary_markers": 1,
+          "primary_visible": 1,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "success",
+          "state": "success",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 12,
+          "text_samples": 136,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 2,
+            "first_fold_occupancy_pct": 22,
+            "folds_occupancy_pct": [
+              22,
+              20
+            ],
+            "folds_avg_occupancy_pct": 21
+          },
+          "primary_markers": 1,
+          "primary_visible": 1,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "success",
+          "state": "success",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 108,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 3,
+            "first_fold_occupancy_pct": 30,
+            "folds_occupancy_pct": [
+              30,
+              37,
+              21
+            ],
+            "folds_avg_occupancy_pct": 29
+          },
+          "primary_markers": 1,
+          "primary_visible": 1,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "report",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 13,
+          "text_samples": 97,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 2,
+            "first_fold_occupancy_pct": 21,
+            "folds_occupancy_pct": [
+              21,
+              31
+            ],
+            "folds_avg_occupancy_pct": 26,
+            "folds_pixels_pct": [
+              12,
+              12
+            ],
+            "ground": "#181818"
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "report",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 76,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 3,
+            "first_fold_occupancy_pct": 37,
+            "folds_occupancy_pct": [
+              37,
+              0,
+              32
+            ],
+            "folds_avg_occupancy_pct": 23
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "report-empty",
+          "state": "empty",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 12,
+          "text_samples": 33,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 17,
+            "folds_occupancy_pct": [
+              17
+            ],
+            "folds_avg_occupancy_pct": 17
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "report-empty",
+          "state": "empty",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 16,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 51,
+            "folds_occupancy_pct": [
+              51
+            ],
+            "folds_avg_occupancy_pct": 51
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "home-strip",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 12,
+          "text_samples": 47,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 13,
+            "folds_occupancy_pct": [
+              13
+            ],
+            "folds_avg_occupancy_pct": 13,
+            "folds_pixels_pct": [
+              14
+            ],
+            "ground": "#080808"
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "home-strip",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 30,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 28,
+            "folds_occupancy_pct": [
+              28
+            ],
+            "folds_avg_occupancy_pct": 28
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "settings",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 22,
+          "text_samples": 77,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 2,
+            "first_fold_occupancy_pct": 13,
+            "folds_occupancy_pct": [
+              13,
+              7
+            ],
+            "folds_avg_occupancy_pct": 10,
+            "folds_pixels_pct": [
+              15,
+              17
+            ],
+            "ground": "#080808"
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "settings",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 1,
+          "text_samples": 60,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 3,
+            "first_fold_occupancy_pct": 17,
+            "folds_occupancy_pct": [
+              17,
+              20,
+              11
+            ],
+            "folds_avg_occupancy_pct": 16
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "settings-invalid",
+          "state": "error",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 22,
+          "text_samples": 77,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 2,
+            "first_fold_occupancy_pct": 12,
+            "folds_occupancy_pct": [
+              12,
+              7
+            ],
+            "folds_avg_occupancy_pct": 10
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "settings-invalid",
+          "state": "error",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 1,
+          "text_samples": 60,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 3,
+            "first_fold_occupancy_pct": 17,
+            "folds_occupancy_pct": [
+              17,
+              20,
+              11
+            ],
+            "folds_avg_occupancy_pct": 16
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "desktop",
+          "route": "tray",
+          "width": 1280,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 12,
+          "text_samples": 39,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 11,
+            "folds_occupancy_pct": [
+              11
+            ],
+            "folds_avg_occupancy_pct": 11,
+            "folds_pixels_pct": [
+              17
+            ],
+            "ground": "#080808"
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        },
+        {
+          "name": "mobile",
+          "route": "tray",
+          "width": 360,
+          "horizontal_overflow_px": 0,
+          "clipped_elements": 0,
+          "offscreen_elements": 0,
+          "small_tap_targets": 0,
+          "text_samples": 22,
+          "contrast_failures": 0,
+          "density": {
+            "folds": 1,
+            "first_fold_occupancy_pct": 34,
+            "folds_occupancy_pct": [
+              34
+            ],
+            "folds_avg_occupancy_pct": 34
+          },
+          "primary_markers": 0,
+          "primary_visible": 0,
+          "primary_below_fold": 0
+        }
+      ],
+      "assurance": {
+        "craft_verified": true,
+        "probe_runs": 30,
+        "expected_runs": 30,
+        "routes_verified": [
+          "entry",
+          "primary",
+          "normal",
+          "emergency",
+          "away",
+          "loading",
+          "error",
+          "empty",
+          "success",
+          "report",
+          "report-empty",
+          "home-strip",
+          "settings",
+          "settings-invalid",
+          "tray"
+        ],
+        "states_verified": [
+          "error",
+          "loading",
+          "empty",
+          "success"
+        ],
+        "font_failures": [],
+        "broken_media": [],
+        "material_techniques": [
+          "gradients",
+          "blur"
+        ],
+        "max_font_size_px": 44,
+        "craft_axes": {
+          "typeface": true,
+          "display_scale": false,
+          "material": true,
+          "motion": true,
+          "evidence": false
+        },
+        "density": {
+          "folds": 1,
+          "first_fold_occupancy_pct": 11,
+          "folds_occupancy_pct": [
+            11
+          ],
+          "folds_avg_occupancy_pct": 11,
+          "folds_pixels_pct": [
+            17
+          ],
+          "ground": "#080808",
+          "scope": "tray / desktop",
+          "floor": 35,
+          "enforced": false,
+          "register": "technical"
+        }
+      },
+      "screenshots": [
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/entry-desktop.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/entry-mobile.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/primary-desktop.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/primary-mobile.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/normal-desktop.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/normal-mobile.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/emergency-desktop.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/emergency-mobile.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/away-desktop.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/away-mobile.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/loading-desktop.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/loading-mobile.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/error-desktop.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/error-mobile.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/empty-desktop.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/empty-mobile.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/success-desktop.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/success-mobile.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/report-desktop.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/report-mobile.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/report-empty-desktop.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/report-empty-mobile.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/home-strip-desktop.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/home-strip-mobile.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/settings-desktop.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/settings-mobile.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/settings-invalid-desktop.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/settings-invalid-mobile.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/tray-desktop.png",
+        ".aioson/context/features/resource-pressure-guard/visual-screenshots/tray-mobile.png"
+      ],
+      "screenshot_capture": {
+        "dir": ".aioson/context/features/resource-pressure-guard/visual-screenshots",
+        "mode": "viewport",
+        "count": 30,
+        "bytes": 2522180
+      },
+      "findings": {
+        "issues": [],
+        "warnings": [
+          "settings / mobile: 1 tap target(s) under 44px (button.switch 48x28)",
+          "settings-invalid / mobile: 1 tap target(s) under 44px (button.switch 48x28)"
+        ]
+      },
+      "carried_from": "2026-12-04T08:53:44.606Z"
+    }
+  },
+  "input_fingerprint": {
+    "algorithm": "sha256",
+    "digest": "77d6e5e66a73c7dbabf7c3219cba807f6939641a0604a4022ead99e1d49aaeca",
+    "files": [
+      {
+        "path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+        "sha256": "a39c4ede7ced038e04385f9b519cfff652dd42567f9f4347e6e03266c0075d7f"
+      },
+      {
+        "path": ".aioson/briefings/resource-pressure-guard/prototype-manifest.md",
+        "sha256": "929ef85c01601c669761aad3c8b14c8fe0e7c52680db461f31b29492a42ec3d9"
+      },
+      {
+        "path": ".aioson/briefings/resource-pressure-guard/prototype.html",
+        "sha256": "8e9b59961f8672f017b12acd36fe101377db5e2ce6824c0ef2c3d2bed94c0987"
+      },
+      {
+        "path": ".aioson/context/identity.md",
+        "sha256": "c34411d0d5f06df962904391af9dadb105d12d012c354a5b7d111cf70058255b"
+      }
+    ]
+  },
+  "exitCode": 0
+}

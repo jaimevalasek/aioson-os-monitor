@@ -1,0 +1,377 @@
+{
+  "name": "c-drive-space-guard-prototype",
+  "feature": "c-drive-space-guard",
+  "file": ".aioson/briefings/c-drive-space-guard/prototype.html",
+  "scope": "prototype",
+  "timeout": 12000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "prototype.html",
+      "ac": "PROM-011",
+      "note": "abre o app (protótipo)"
+    },
+    {
+      "do": "expect",
+      "visible": "role=dialog[name=\"A régua do C:\"]",
+      "ac": "PROM-001",
+      "note": "tour de primeira abertura"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Próximo\"]"
+    },
+    {
+      "do": "expect",
+      "text": "De onde vem o lixo",
+      "ac": "PROM-007"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Próximo\"]"
+    },
+    {
+      "do": "expect",
+      "text": "A IA explica cada item",
+      "ac": "PROM-009"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Próximo\"]"
+    },
+    {
+      "do": "expect",
+      "text": "Nada sai sem você",
+      "ac": "PROM-010"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Próximo\"]"
+    },
+    {
+      "do": "expect",
+      "text": "O maior ocupante: Docker",
+      "ac": "PROM-005"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Começar\"]"
+    },
+    {
+      "do": "expect",
+      "hidden": "role=dialog[name=\"O maior ocupante: Docker\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=\"Espaço do C:\"]",
+      "ac": "PROM-001"
+    },
+    {
+      "do": "expect",
+      "text": "Lista pronta",
+      "ac": "PROM-002"
+    },
+    {
+      "do": "expect",
+      "text": "Maiores fontes no C:",
+      "ac": [
+        "PROM-003",
+        "PROM-007"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=/Store do pnpm/]",
+      "ac": "PROM-006"
+    },
+    {
+      "do": "expect",
+      "text": "Filtrado por fonte: pnpm-store",
+      "ac": "PROM-006"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Ver tudo\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=\"Regenerável\"]",
+      "ac": "PROM-003"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=/Ver detalhe de .*src-tauri.target/]",
+      "ac": "PROM-009"
+    },
+    {
+      "do": "expect",
+      "text": "Próximo cargo build recompila tudo",
+      "ac": "PROM-009"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-aioson-id=\"select-c1\"]').getAttribute('aria-checked')",
+      "equals": "false",
+      "ac": "PROM-010",
+      "note": "projeto ativo não vem marcado"
+    },
+    {
+      "do": "expect",
+      "text": "8 itens · 9,5 GB",
+      "ac": "PROM-010"
+    },
+    {
+      "do": "click",
+      "target": "role=checkbox[name=/codex.sessions/]",
+      "ac": "PROM-008"
+    },
+    {
+      "do": "expect",
+      "text": "9 itens · 13,7 GB",
+      "ac": "PROM-008"
+    },
+    {
+      "do": "expect",
+      "text": "1 quarentena",
+      "ac": "PROM-008"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Revisar e confirmar\"]",
+      "ac": "PROM-010"
+    },
+    {
+      "do": "expect",
+      "visible": "role=dialog[name=/Limpar 9 itens/]",
+      "ac": "PROM-010"
+    },
+    {
+      "do": "expect",
+      "text": "Não dá para desfazer.",
+      "ac": "PROM-010"
+    },
+    {
+      "do": "press",
+      "key": "Escape",
+      "ac": "PROM-010",
+      "note": "cancelar não executa nada"
+    },
+    {
+      "do": "expect",
+      "hidden": "role=dialog[name=/Limpar 9 itens/]",
+      "ac": "PROM-010"
+    },
+    {
+      "do": "expect",
+      "text": "9 itens · 13,7 GB",
+      "ac": "PROM-010"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Revisar e confirmar\"]"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Limpar 13,7 GB\"]",
+      "ac": [
+        "PROM-008",
+        "PROM-010"
+      ]
+    },
+    {
+      "do": "wait",
+      "text": "Limpeza concluída",
+      "timeout": 40000
+    },
+    {
+      "do": "expect",
+      "text": "pulado: o projeto ficou ativo",
+      "ac": "PROM-010",
+      "note": "revalidação antes de apagar (F4)"
+    },
+    {
+      "do": "expect",
+      "text": "na quarentena",
+      "ac": "PROM-008"
+    },
+    {
+      "do": "expect",
+      "text": "liberados no C:",
+      "ac": "PROM-008"
+    },
+    {
+      "do": "eval",
+      "expression": "location.hash = '#/quarentena'"
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=\"Quarentena\"]",
+      "ac": "PROM-008"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Restaurar\"] >>first",
+      "ac": "PROM-008"
+    },
+    {
+      "do": "expect",
+      "visible": "role=dialog[name=/Restaurar/]",
+      "ac": "PROM-008"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Cancelar\"]"
+    },
+    {
+      "do": "expect",
+      "hidden": "role=dialog[name=/Restaurar/]"
+    },
+    {
+      "do": "eval",
+      "expression": "location.hash = '#/docker'"
+    },
+    {
+      "do": "expect",
+      "text": "docker_data.vhdx",
+      "ac": "PROM-005"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=/^Limpar .* dentro do Docker$/]",
+      "ac": "PROM-005"
+    },
+    {
+      "do": "wait",
+      "text": "liberados dentro do disco virtual",
+      "timeout": 15000
+    },
+    {
+      "do": "expect",
+      "text": "O C: ainda não mudou",
+      "ac": "PROM-005"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Parar o Docker…\"]",
+      "ac": "PROM-005"
+    },
+    {
+      "do": "expect",
+      "visible": "role=dialog[name=\"Parar o Docker e o WSL agora?\"]",
+      "ac": "PROM-005"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Parar 8 containers\"]",
+      "ac": [
+        "PROM-004",
+        "PROM-005"
+      ],
+      "note": "o disco do docker-desktop é a distro WSL que ainda vive no C:"
+    },
+    {
+      "do": "wait",
+      "target": "role=button[name=\"Compactar o disco virtual\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Compactar o disco virtual\"]",
+      "ac": "PROM-005"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Não\"][exact]",
+      "ac": "PROM-005"
+    },
+    {
+      "do": "expect",
+      "text": "Permissão de administrador recusada",
+      "ac": "PROM-005"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Tentar de novo\"]"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Sim\"][exact]",
+      "ac": "PROM-005"
+    },
+    {
+      "do": "wait",
+      "text": "O C: ganhou",
+      "timeout": 15000
+    },
+    {
+      "do": "expect",
+      "text": "Mover o disco do Docker para o D:",
+      "ac": "PROM-005"
+    },
+    {
+      "do": "eval",
+      "expression": "location.hash = '#/revisao?state=ai-off'"
+    },
+    {
+      "do": "expect",
+      "text": "Revisão por IA indisponível",
+      "ac": "PROM-009",
+      "note": "fallback só com regras"
+    },
+    {
+      "do": "eval",
+      "expression": "location.hash = '#/config'"
+    },
+    {
+      "do": "fill",
+      "target": "label=Crítico",
+      "value": "20",
+      "ac": "PROM-012"
+    },
+    {
+      "do": "press",
+      "key": "Tab"
+    },
+    {
+      "do": "expect",
+      "text": "precisa ser menor que o aviso",
+      "ac": "PROM-012"
+    },
+    {
+      "do": "fill",
+      "target": "label=Crítico",
+      "value": "4,5"
+    },
+    {
+      "do": "press",
+      "key": "Tab"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Salvar configurações\"]",
+      "ac": "PROM-012"
+    },
+    {
+      "do": "expect",
+      "text": "Configurações salvas.",
+      "ac": "PROM-012"
+    },
+    {
+      "do": "eval",
+      "expression": "location.hash = '#/bandeja?state=critico'"
+    },
+    {
+      "do": "expect",
+      "text": "C: abaixo de",
+      "ac": [
+        "PROM-001",
+        "PROM-011"
+      ]
+    },
+    {
+      "do": "expect",
+      "text": "Nada é apagado sem você.",
+      "ac": "PROM-010"
+    }
+  ]
+}

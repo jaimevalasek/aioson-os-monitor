@@ -1,0 +1,373 @@
+[
+  {
+    "id": "F1",
+    "section_id": "themes",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "O Tema 5 diz que o modo ausente é ligado na bandeja, mas não diz como ele termina nem o que acontece quando o Windows reinicia sozinho de madrugada (pergunta 1). É o modo que dá ao app autoridade para encerrar processos e apagar arquivos sem confirmação. Se ficar esquecido ligado, vira o comportamento padrão sem o dono saber. Se desligar cedo demais, a madrugada fica sem proteção.",
+    "question": "Como o modo ausente deve terminar?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "away-duration-or-return",
+        "label": "Duração ou 'até eu voltar'; atividade pergunta",
+        "description": "Você liga com uma duração (ex.: 8 h) ou 'até eu voltar'. Ao detectar teclado ou mouse, o app abre o relatório da ausência e pergunta se desliga. Se o Windows reiniciar, o modo continua até o fim da duração.",
+        "impact": "Protege a noite inteira, mesmo com reinício por atualização. Na volta, custa um clique para desligar.",
+        "recommended": true,
+        "evidence_refs": [".aioson/briefings/resource-pressure-guard/briefings.md#tema-5-modo-ausente", "PROM-006"]
+      },
+      {
+        "id": "away-auto-off-on-input",
+        "label": "Desliga sozinho ao detectar você",
+        "description": "Qualquer uso de teclado ou mouse desliga o modo e abre o relatório. Um reinício do Windows mantém o modo ligado.",
+        "impact": "Não há risco de esquecer o modo ligado, mas um toque acidental no mouse desliga a proteção no meio da noite.",
+        "recommended": false,
+        "evidence_refs": []
+      },
+      {
+        "id": "away-manual-only",
+        "label": "Só manual, sem duração",
+        "description": "O modo fica ligado até você desligar, sem prazo e sem detectar retorno.",
+        "impact": "É o mais simples. O risco é deixar o modo agressivo ligado por dias sem perceber.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/briefings/resource-pressure-guard/briefings.md", "PROM-006"]
+  },
+  {
+    "id": "F2",
+    "section_id": "themes",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "O degrau 2 do Tema 3 pausa 'por pouco tempo' a árvore que mais cresce. A pesquisa mostra que suspender não devolve memória, só congela o crescimento. Quando a pausa curta acaba, o processo volta a crescer e a memória volta ao mesmo ponto. A pausa só alivia de verdade quando há dois ou mais trabalhos pesados disputando a RAM: congelar um deixa o outro terminar e liberar memória. Só que aí a pausa pode durar minutos, e um comando parado parece travado para o agente (pergunta 4, risco 1). A decisão R-01 escolheu 'pausar por pouco tempo' sem esse detalhe.",
+    "question": "O que a pausa (degrau 2) deve fazer?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "pause-to-let-other-finish",
+        "label": "Pausar um para o outro terminar",
+        "description": "Só pausa quando há dois ou mais trabalhos pesados do Play ao mesmo tempo. Congela o mais novo e retoma quando a memória cai abaixo do nível de atenção ou quando atinge um teto (ex.: 5 min), o que vier primeiro. Antes de fechar os critérios, um teste confirma se o agente aguenta essa espera.",
+        "impact": "Dá alívio real de memória. O risco é o agente achar que o comando travou e abortar. Se o teste mostrar isso, a pausa automática sai do modo ausente.",
+        "recommended": true,
+        "evidence_refs": ["researchs/windows-process-pressure-relief-2026/summary.md", ".aioson/briefings/resource-pressure-guard/solution-options.md#option-c-fila-de-trabalhos-pesados-semáforo-por-suspensão"]
+      },
+      {
+        "id": "pause-fixed-short",
+        "label": "Pausa curta fixa (30 a 60 s)",
+        "description": "Mantém o que está escrito hoje: pausa por um tempo curto e fixo e retoma.",
+        "impact": "Quase não há risco de estourar o tempo limite do agente, mas o alívio de memória é pequeno ou nenhum. Serve só para ganhar segundos.",
+        "recommended": false,
+        "evidence_refs": []
+      },
+      {
+        "id": "no-pause",
+        "label": "Tirar a pausa do MVP",
+        "description": "A escada fica: frear, encerrar órfãos e esquecidos, avisar.",
+        "impact": "É mais simples e não traz risco para os agentes. Com a memória apertada e sem órfãos, o app só consegue avisar.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["researchs/windows-process-pressure-relief-2026/summary.md", "PROM-008"]
+  },
+  {
+    "id": "F3",
+    "section_id": "themes",
+    "category": "gap",
+    "severity": "medium",
+    "blocking": false,
+    "text": "O briefing não diz o que acontece quando a escada se esgota no modo ausente: freio aplicado, pausa feita, nenhum órfão para encerrar e a memória ainda subindo para 100%. Com o R-01 (nunca encerrar trabalho ativo sozinho), o resultado é o travamento que a feature quer evitar (PROM-010). E aí todos os agentes param, não só um. Essa consequência precisa estar escrita para você decidir sabendo dela.",
+    "question": "No modo ausente, com todos os degraus esgotados e a memória acima de ~97%, o que o app faz?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "keep-r01-notify",
+        "label": "Manter o R-01: só avisar e registrar",
+        "description": "O app registra o episódio, notifica e não encerra trabalho ativo. Aceita o risco de a máquina travar.",
+        "impact": "Nenhum agente perde trabalho por ação do app. Se a máquina travar, todos param até você voltar.",
+        "recommended": true,
+        "evidence_refs": ["PROM-011"]
+      },
+      {
+        "id": "emergency-kill-tests",
+        "label": "Emergência: encerrar só testes",
+        "description": "Acima de ~97% por mais de 30 s, encerra o test runner mais novo (Playwright, vitest, cargo test). Nunca encerra compiladores nem o próprio agente.",
+        "impact": "O agente vê um teste falhar e normalmente repete. Isso salva a máquina na maioria dos picos causados por testes, mas não resolve picos de compilação. Abre uma exceção ao R-01 só para emergência.",
+        "recommended": false,
+        "evidence_refs": ["PROM-010"]
+      },
+      {
+        "id": "emergency-kill-newest",
+        "label": "Emergência: encerrar o trabalho pesado mais novo",
+        "description": "Na mesma condição, encerra a árvore pesada mais recente, seja build ou teste.",
+        "impact": "É a opção com mais chance de evitar o travamento, mas um passo de um agente falha. Abre uma exceção maior ao R-01.",
+        "recommended": false,
+        "evidence_refs": ["PROM-010"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["researchs/windows-process-pressure-relief-2026/summary.md", "PROM-010", "PROM-011"]
+  },
+  {
+    "id": "F4",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "A PROM-005 promete 'notificar em tempo real para a gente tomar providência'. No modo ausente, porém, a notificação do Windows não chega a quem saiu de casa ou está dormindo (risco 10, pergunta 9). Hoje o único retorno é o relatório da ausência, visto na volta.",
+    "question": "No modo ausente, você quer receber avisos no celular?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "report-now-remote-later",
+        "label": "Relatório na volta; celular depois",
+        "description": "O MVP entrega o relatório da ausência. O aviso no celular fica para uma versão seguinte.",
+        "impact": "O MVP fica menor e sem serviço externo. Um episódio crítico sem solução fica sem aviso até você voltar.",
+        "recommended": true,
+        "evidence_refs": ["PROM-005", ".aioson/briefings/resource-pressure-guard/expansion-scout.md"]
+      },
+      {
+        "id": "remote-push-critical",
+        "label": "Aviso no celular só para o crítico",
+        "description": "Um push (ntfy ou bot do Telegram, o @product escolhe) é enviado apenas quando a escada se esgota ou o disco fica crítico, com um resumo curto e sem caminhos nem comandos.",
+        "impact": "Você fica sabendo e pode voltar ou agir remotamente. Exige configurar o canal e envia um resumo para um serviço externo.",
+        "recommended": false,
+        "evidence_refs": ["PROM-005"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["PROM-005"]
+  },
+  {
+    "id": "F5",
+    "section_id": "identified-gaps",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "A lista 'nunca tocar' não tem padrão definido (pergunta 13). Medido hoje sob o Play: 9 postgres, 2 mysqld e 7 claude.exe (2,4 GB). Encerrar um banco no meio de uma escrita pode corromper dados. Um claude.exe que parece órfão pode ser um agente vivo cujo terminal intermediário morreu.",
+    "question": "O que vem protegido contra pausa e encerramento por padrão?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "protect-play-dbs-agents",
+        "label": "Play, bancos e CLIs de agente",
+        "description": "Nunca são pausados nem encerrados automaticamente: aioson-play.exe e suas WebViews, o próprio Clean Dev, servidores de banco (postgres, mysqld, redis) e as CLIs de agente (claude, codex). Mesmo quando órfãs, só aparecem no relatório. O freio de prioridade continua permitido.",
+        "impact": "Elimina os erros mais caros (banco corrompido, agente vivo encerrado). Em troca, sobram menos alvos para aliviar memória.",
+        "recommended": true,
+        "evidence_refs": [".aioson/briefings/resource-pressure-guard/briefings.md#context"]
+      },
+      {
+        "id": "protect-play-only",
+        "label": "Só o Play e o Clean Dev",
+        "description": "Bancos e CLIs de agente órfãos podem ser encerrados no degrau 3, como qualquer órfão.",
+        "impact": "Recupera mais memória, com risco de corromper um banco local ou encerrar um agente vivo detectado errado.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/briefings/resource-pressure-guard/briefings.md"]
+  },
+  {
+    "id": "F6",
+    "section_id": "proposed-solution",
+    "category": "scope-suggestion",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Freio preventivo: compiladores e test runners do Play já nascem em prioridade abaixo do normal, antes de qualquer pressão. Segundo a pesquisa, os filhos criados depois herdam essa prioridade. Antes: a CPU satura, a interface trava e só então o app freia. Depois: o Windows e o Play continuam responsivos durante qualquer build, e o build ainda usa toda a CPU ociosa. O dono já aceitou builds mais lentos quando fixou jobs = 4 no Cargo. O custo é o build ficar um pouco mais lento quando disputa CPU com um app em primeiro plano.",
+    "question": "O freio preventivo entra?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "preventive-on",
+        "label": "Ligado por padrão, com opção de desligar",
+        "description": "Todo compilador ou test runner sob o Play passa para prioridade abaixo do normal ao surgir. Dá para desligar nas configurações.",
+        "impact": "Resolve a maior parte da lentidão de CPU sem esperar pressão, e substitui o limite fixo de jobs. Builds ficam um pouco mais lentos quando você está usando o PC.",
+        "recommended": true,
+        "evidence_refs": ["PROM-003", "researchs/windows-process-pressure-relief-2026/summary.md", ".cargo/config.toml"]
+      },
+      {
+        "id": "preventive-setting-off",
+        "label": "Disponível, desligado por padrão",
+        "description": "A opção existe nas configurações, mas começa desligada.",
+        "impact": "Nada muda até você ligar.",
+        "recommended": false,
+        "evidence_refs": []
+      },
+      {
+        "id": "preventive-none",
+        "label": "Só frear sob pressão (como está)",
+        "description": "Mantém o comportamento do briefing: o freio só entra quando a pressão aparece.",
+        "impact": "Escopo menor. A interface ainda pode engasgar nos segundos antes do freio.",
+        "recommended": false,
+        "defers": true,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["PROM-003", "PROM-012", ".aioson/briefings/resource-pressure-guard/expansion-scout.md"]
+  },
+  {
+    "id": "F7",
+    "section_id": "themes",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "O Tema 6 manda chamar a IA quando o crítico persiste, mas cada claude.exe medido usa de 0,3 a 0,7 GB. Chamar a IA com a memória a 96% piora o pico que ela deveria aliviar (pergunta 7).",
+    "question": "Quando a IA conselheira pode ser chamada?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "ai-after-reflexes-below-95",
+        "label": "Depois dos reflexos, abaixo de ~95%",
+        "description": "Uma chamada por episódio, nos modos presente e ausente, apenas se o crítico persistir depois do freio e com a memória abaixo de ~95%. Acima disso, só as regras decidem.",
+        "impact": "A IA nunca piora o pico. Nos picos extremos ela fica de fora.",
+        "recommended": true,
+        "evidence_refs": ["PROM-009", ".aioson/briefings/resource-pressure-guard/briefings.md#tema-6-ia-conselheira-r-03"]
+      },
+      {
+        "id": "ai-on-demand-only",
+        "label": "Só sob demanda (botão)",
+        "description": "A IA nunca é chamada sozinha. Você pede no painel com 'Analisar com IA'.",
+        "impact": "Não há custo automático de IA, mas o modo ausente fica sem IA. A PROM-009 passa a valer só no modo presente.",
+        "recommended": false,
+        "evidence_refs": []
+      },
+      {
+        "id": "ai-on-every-critical",
+        "label": "Sempre que cruzar o crítico",
+        "description": "A IA é chamada em todo episódio crítico, sem olhar o nível de memória.",
+        "impact": "É o máximo de inteligência, ao custo de mais 0,3 a 0,7 GB no pior momento.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["PROM-009"]
+  },
+  {
+    "id": "F8",
+    "section_id": "identified-gaps",
+    "category": "scope-suggestion",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Gravador de voo: o app guarda em disco os últimos ~10 minutos de amostras (sistema e as 5 árvores mais pesadas). Depois de um travamento ou reinício, o painel mostra o que subiu antes. Antes: ninguém sabe o que travou a máquina, e não há linha de base para medir o resultado prometido na PROM-010. Depois: a causa fica identificada e os limiares podem ser calibrados com dados. O custo é uma escrita pequena e contínua em disco.",
+    "question": "O gravador de voo entra no MVP?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "flight-recorder-mvp",
+        "label": "Entra no MVP",
+        "description": "Amostras dos últimos ~10 min gravadas em disco, mais a tela 'o que aconteceu antes da última parada'.",
+        "impact": "Cria a linha de base que falta e explica travamentos.",
+        "recommended": true,
+        "evidence_refs": ["PROM-010", ".aioson/briefings/resource-pressure-guard/expansion-scout.md"]
+      },
+      {
+        "id": "flight-recorder-later",
+        "label": "Fica para depois",
+        "description": "O MVP sai sem gravador. Os limiares começam pelos padrões.",
+        "impact": "MVP menor, mas a calibração fica sem dados.",
+        "recommended": false,
+        "defers": true,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["PROM-010"]
+  },
+  {
+    "id": "F9",
+    "section_id": "themes",
+    "category": "ambiguity",
+    "severity": "medium",
+    "blocking": false,
+    "text": "No modo ausente, o degrau 3 autoriza encerrar 'órfãos, dev servers esquecidos e duplicados' sem confirmação. Só 'órfão' tem um rascunho de definição (Tema 2). 'Esquecido' e 'duplicado' não têm nenhuma. Além disso, dois cargo build no mesmo target já se serializam pelo lock do próprio Cargo. Encerrar o 'duplicado' mataria o build que rodaria em seguida.",
+    "recommendation": "Definir no Tema 3. Órfão: processo cujo pai já morreu (conferido pelo horário de criação), com executável numa lista de ferramentas de dev e cwd ou comando sob C:\\dev, ocioso há mais de N minutos. Esquecido: dev server (vite, next, node com porta aberta) cuja árvore não tem mais terminal vivo do Play, há mais de N minutos. Duplicado: mesmo executável, mesmo comando e mesmo cwd rodando mais de uma vez; o alvo é a cópia mais antiga e ociosa, e builds do Cargo no mesmo target não contam. Toda morte automática vai para o log com o motivo.",
+    "evidence_refs": ["C:/dev/aioson-play/src-tauri/src/process_util.rs", "PROM-008"]
+  },
+  {
+    "id": "F10",
+    "section_id": "open-questions",
+    "category": "ambiguity",
+    "severity": "low",
+    "blocking": false,
+    "text": "As perguntas 2, 3, 6 e 11 têm resposta padrão possível e não precisam de decisão sua. Sem os valores escritos, porém, o @product vai inventá-los.",
+    "recommendation": "Padrões para o @product, todos configuráveis:\n- Memória crítica com carga física ≥ 90% ou commit ≥ 90% do limite; atenção a partir de 80%.\n- CPU saturada com ≥ 90% por 60 s contínuos.\n- Histerese de 5 pontos e leitura a cada 2 s.\n- Processos fora do Play aparecem só como informação, com nome e memória.\n- No modo ausente, a limpeza do regenerável já começa no nível de aviso (~15 GB livres).\n- Validar com um build real do aioson-play (pergunta 2).",
+    "evidence_refs": [".aioson/briefings/resource-pressure-guard/briefings.md#open-questions"]
+  },
+  {
+    "id": "F11",
+    "section_id": "risks",
+    "category": "risk",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Três comportamentos de que a escada depende não foram testados nesta máquina: (1) se um agente do Claude Code ou do Codex aborta quando um comando fica suspenso por minutos; (2) se o Kaspersky (avp.exe, ativo) alerta ou bloqueia mudança de prioridade, EcoQoS, suspensão e encerramento de processos de terceiros; (3) se o EcoQoS aplicado de fora persiste. As páginas consultadas não respondem nenhum dos três.",
+    "recommendation": "Antes de o @planner fechar as fases, rodar um spike curto e registrar o resultado em researchs/:\n- suspender por 2 a 5 min um cargo build sob cada agente;\n- aplicar as quatro ações num node de teste com o Kaspersky ativo;\n- ler o estado do EcoQoS depois de aplicado.\nO resultado decide os critérios do degrau 2 e do Efficiency mode.",
+    "evidence_refs": ["researchs/windows-process-pressure-relief-2026/summary.md", ".aioson/briefings/resource-pressure-guard/briefings.md#risks"]
+  },
+  {
+    "id": "F12",
+    "section_id": "themes",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Hoje a navegação (src/lib/components/AppNav.svelte) tem Painel, Revisão, Docker, Quarentena, Histórico e Configurações. O Painel (src/routes/+page.svelte) é 'Espaço do C:', com widgets de atenção e maiores fontes, e a marca diz 'guardião do C:'. O Tema 7 cita uma tela 'Saúde' sem dizer onde ela entra. A regra de painel de gestão pede de 3 a 6 widgets com um foco dominante, e isso muda o protótipo.",
+    "question": "Onde memória e CPU aparecem no app?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "health-tab-plus-home-strip",
+        "label": "Nova aba 'Saúde' + faixa no Painel",
+        "description": "Uma entrada nova na navegação, com memória, CPU, árvores do Play, modo ausente e relatório. O Painel ganha uma faixa compacta de pressão (estado de memória e CPU) que leva à aba. A bandeja combina disco e pressão.",
+        "impact": "O Painel continua focado no C: e a pressão fica a um clique, ao custo de uma entrada a mais na navegação.",
+        "recommended": true,
+        "evidence_refs": ["src/lib/components/AppNav.svelte", "src/routes/+page.svelte", ".aioson/rules/management-home-widgets.md"]
+      },
+      {
+        "id": "merge-into-home",
+        "label": "Tudo no Painel",
+        "description": "O Painel vira 'Saúde do PC', com disco, memória e CPU lado a lado. O modo ausente e as árvores ficam em subtelas.",
+        "impact": "Fica uma tela só, mas o Painel do C: já aprovado muda de foco e passa a disputar o limite de 3 a 6 widgets.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["src/lib/components/AppNav.svelte", "src/routes/+page.svelte"]
+  },
+  {
+    "id": "F13",
+    "section_id": "identified-gaps",
+    "category": "gap",
+    "severity": "low",
+    "blocking": false,
+    "text": "As telas novas precisam de protótipo antes da aprovação, e este briefing não tem identity.md próprio. O app já tem uma identidade implementada, 'Tinta & Ouro + Zinco', em src/lib/styles/tokens.css. Ela veio do protótipo aprovado da c-drive-space-guard (.aioson/briefings/c-drive-space-guard/identity.md). Criar outra identidade para uma parte do mesmo app quebraria a consistência.",
+    "recommendation": "Reusar a identidade do app com escopo de projeto: o protótipo desta feature parte de src/lib/styles/tokens.css e do identity.md da c-drive-space-guard, e o manifesto registra a decisão 'reuse'. O protótipo e o manifesto da c-drive-space-guard não são reaproveitados; este briefing terá os seus.",
+    "evidence_refs": ["src/lib/styles/tokens.css", ".aioson/briefings/c-drive-space-guard/identity.md"]
+  },
+  {
+    "id": "F14",
+    "section_id": "themes",
+    "category": "gap",
+    "severity": "low",
+    "blocking": false,
+    "text": "No modo ausente, a limpeza automática do disco (Tema 5) pode coincidir com um episódio crítico de memória ou CPU. Apagar um target de vários GB ou mover itens para a quarentena gera muito I/O e algum uso de memória, o que piora a pressão justamente na hora errada.",
+    "recommendation": "Acrescentar ao Tema 5: a limpeza automática do disco espera a pressão de memória e CPU voltar ao normal antes de começar, a menos que o disco esteja no nível crítico (5 GB). Nesse caso, roda com I/O em baixa prioridade.",
+    "evidence_refs": [".aioson/briefings/resource-pressure-guard/briefings.md#tema-5-modo-ausente", "PROM-007"]
+  }
+]

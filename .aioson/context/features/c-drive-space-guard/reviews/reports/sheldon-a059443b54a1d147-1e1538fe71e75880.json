@@ -1,0 +1,264 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:a059443b54a1d147f3d0fc76203e66f3886c59ac78e0527f6e2fbf0c3acad31e",
+  "feature_slug": "c-drive-space-guard",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-c-drive-space-guard.md",
+    "sha256": "1e6d87883c8199970fa6e4880644606dd5690ff07559dba4dedfae78518f42bd"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Independent two-pass review; pass 1 used a context-free reviewer that read the PRD against the briefing, accepted decisions F1-F15, the approved prototype and manifest, the identity record, the research and the project rules. Authority re-verified: briefing hash 4111bccb, round-1 archive with matching source hash and valid selections, 15 accepted decisions; repository still greenfield, so every CAP fit is new. 21 findings were raised; 19 were repaired in place (deletion safety: protected paths inside candidates, batch acting only on scanned entries, active-project skip only on change since scan, quarantine rollback and file-by-file restore with conflicts, expiry and destination fixed at confirmation, not-started items after interruption; AI calls unable to read files; Docker local-context guard, prune order and compaction precautions; crossing semantics with 1 GB re-arm and 6 h spacing; command-based size estimates and hard links; extra-root limits; concurrency; settings field ranges from the prototype; uniform modal anatomy; missing prototype states). Business rules grew to 16 and decision branches to 21, each cited by an AC; ACs grew to 56. Two findings were dispositioned without scope change: catalog trimming (kept, owner asked for a broad catalog and F11 accepted Windows Temp elevation; UAC refusal mid-batch now has BR-16/AC-55) and the PRD size budget (56 KB accepted for the safety rules). classify --apply keeps MEDIUM; kind=prd, sources and prototype:check strict are clean.",
+  "findings": [
+    {
+      "id": "REVIEW-SHD-001",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Raised as blocking by the reviewer and repaired in place before sealing. A selected folder that contains a protected path (a .git inside dist, a user-protected subfolder of target, memory/ under .claude\\projects) could be deleted or quarantined whole.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-c-drive-space-guard.md",
+          "detail": "RULE-04 now protects containing folders; BR-20; AC-10 with fixtures dist\\.git, protected target subfolder and .claude\\projects\\x\\memory."
+        }
+      ],
+      "impact": "Silent loss of repositories, memories or unique artifacts.",
+      "recommendation": "Keep RULE-04, BR-20 and AC-10 as written.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Low."
+    },
+    {
+      "id": "REVIEW-SHD-002",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Raised as blocking by the reviewer and repaired in place before sealing. Restore was blocked whenever the original path still existed (always true for session folders and partially deleted origins), letting the only full copy expire.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-c-drive-space-guard.md",
+          "detail": "RULE-06 rollback from the verified copy and no expiry for failed items; AC-28; AC-35 file-by-file restore with conflicts; BR-14."
+        }
+      ],
+      "impact": "Data loss through quarantine expiry.",
+      "recommendation": "Keep as written.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Low."
+    },
+    {
+      "id": "REVIEW-SHD-003",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Built-in protections had a Remove button in the prototype although RULE-04 declares them invariant.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-c-drive-space-guard.md",
+          "detail": "Approved deviation 5; AC-46 labels built-ins 'embutido' without removal."
+        }
+      ],
+      "impact": "A click could expose memory/ and credentials to quarantine and expiry.",
+      "recommendation": "Keep deviation 5.",
+      "alternatives": [
+        "Allow removal behind a typed confirmation"
+      ],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Low."
+    },
+    {
+      "id": "REVIEW-SHD-004",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Revalidation did not say whether aggregated items are re-listed at execution, and it skipped every active-project item even when marked by hand, making the largest item uncleanable.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-c-drive-space-guard.md",
+          "detail": "RULE-05 acts only on scanned entries and skips only on change since scan; BR-07; AC-11; AC-26."
+        }
+      ],
+      "impact": "Unseen files deleted, or the 19.57 GB target never cleanable.",
+      "recommendation": "Keep as written.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Low."
+    },
+    {
+      "id": "REVIEW-SHD-005",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Changing retention or destination could expire items earlier than the modal promised or orphan the old quarantine folder; interrupted batches did not define not-started items.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-c-drive-space-guard.md",
+          "detail": "RULE-16; AC-36 fixed dates and expiry on next start; AC-32 not-started items stay 'não processado'."
+        }
+      ],
+      "impact": "Broken promise of the confirmation modal; unattended deletion after reboot.",
+      "recommendation": "Keep as written.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Low."
+    },
+    {
+      "id": "REVIEW-SHD-006",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Only the payload was constrained; the CLIs could still read files through tools, hooks, MCP or instruction files.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-c-drive-space-guard.md",
+          "detail": "RULE-07 and AC-16: empty working folder, no tools, hooks or MCP, tool-call responses discarded, CLI JSON log shows zero tool calls."
+        }
+      ],
+      "impact": "File contents leaving the machine.",
+      "recommendation": "Planner verifies the exact flags per CLI; if Codex cannot run without tools, its path stays disabled until it can.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "planner",
+      "residual_risk": "Medium until the CLI flags are confirmed."
+    },
+    {
+      "id": "REVIEW-SHD-007",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Docker gaps: remote context, deleting database data when stopped containers and anonymous volumes are pruned together, and compaction precautions from the research (AC power, interruption).",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-c-drive-space-guard.md",
+          "detail": "AC-38 and BR-18 local-context guard; AC-39 pair warning and volume-first order; AC-41 and BR-19 precautions and recovery."
+        }
+      ],
+      "impact": "Wrong host pruned, lost database data, corrupted vhdx.",
+      "recommendation": "Keep as written.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Medium for compaction until measured on the owner's machine."
+    },
+    {
+      "id": "REVIEW-SHD-008",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "'One analysis per crossing' did not define hysteresis, start-up below the threshold, threshold edits, repeated critical notifications or AI cost bounds.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-c-drive-space-guard.md",
+          "detail": "RULE-08 (1 GB re-arm, start-up and save count, 6 h spacing, critical with list older than 1 h), BR-05, AC-02, AC-03."
+        }
+      ],
+      "impact": "Scan and AI loops during builds, or no analysis after installing at low space.",
+      "recommendation": "Defaults are proposed by review and editable later by the owner.",
+      "alternatives": [
+        "Make re-arm margin and spacing configurable"
+      ],
+      "confidence": "medium",
+      "owner": "product",
+      "residual_risk": "Low; values are tunable."
+    },
+    {
+      "id": "REVIEW-SHD-009",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Command-based rules (pnpm store prune, package caches) had no defined size display, and pnpm hard links inflated node_modules gains.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-c-drive-space-guard.md",
+          "detail": "AC-27 estimate label, measured result, hard links excluded, store prune after node_modules; AC-23 shows the exact command line."
+        }
+      ],
+      "impact": "Misleading totals on the ruler and in the modal.",
+      "recommendation": "Keep as written.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Low."
+    },
+    {
+      "id": "REVIEW-SHD-010",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Extra roots, AI demotion effects, late AI responses, payload limits, concurrency, settings field ranges and several prototype states had no acceptance criteria.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-c-drive-space-guard.md",
+          "detail": "RULE-14/AC-09/AC-46; AC-53 and BR-17/BR-21; RULE-15/AC-54; AC-44 ranges from the prototype; AC-17, AC-20, AC-21, AC-33, AC-37, AC-45 states; RULE-13/AC-56 modal anatomy."
+        }
+      ],
+      "impact": "Planner and Dev would have invented visible behavior.",
+      "recommendation": "Keep as written.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Low."
+    },
+    {
+      "id": "REVIEW-SHD-011",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Reviewer suggested deferring windows-crash-dumps, package-manager-caches and windows-temp as small. Kept: the owner asked for a broad researched catalog (F9 note), F11 accepted elevation for Windows Temp, and PROM-006 names Windows temp. UAC refusal inside a batch is now BR-16/AC-55.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/c-drive-space-guard/refinement-report.md",
+          "detail": "F9 rationale and F11 elevation scope."
+        }
+      ],
+      "impact": "Slightly more rules to fixture-test.",
+      "recommendation": "Planner may sequence these rules last.",
+      "alternatives": [
+        "Defer the three rules to V1"
+      ],
+      "confidence": "medium",
+      "owner": "planner",
+      "residual_risk": "Low."
+    },
+    {
+      "id": "REVIEW-SHD-012",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "info",
+      "description": "The PRD is 56 KB against a 48 KB advisory budget after adding safety rules and branches.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-c-drive-space-guard.md",
+          "detail": "verify:artifact kind=prd advisory size warning; redundant Docker procedure already collapsed into AC references."
+        }
+      ],
+      "impact": "More tokens per downstream read.",
+      "recommendation": "Accept; downstream agents read sections by heading.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Low."
+    }
+  ],
+  "completed_at": "2026-12-04T05:10:00.000Z"
+}

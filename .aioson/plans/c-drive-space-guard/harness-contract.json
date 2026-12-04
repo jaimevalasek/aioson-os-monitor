@@ -1,0 +1,43 @@
+{
+  "feature": "c-drive-space-guard",
+  "contract_mode": "BALANCED",
+  "governor": {
+    "max_steps": 50,
+    "error_streak_limit": 5,
+    "cost_ceiling_tokens": null,
+    "max_runtime_minutes": null,
+    "max_changed_files": null,
+    "max_diff_lines": null
+  },
+  "forbidden_files": [],
+  "criteria": [
+    {
+      "id": "C1",
+      "description": "Estrutura de arquivos e sintaxe básica",
+      "assertion": "all files exist and parse",
+      "binary": true,
+      "verification": "npm run check && npm run test && cargo test --manifest-path src-tauri/Cargo.toml --test monitor_crossing --test scan_rules --test batch_execution --test quarantine_flow --test settings_store"
+    },
+    {
+      "id": "RG-build",
+      "description": "Build de release do app Tauri (binário + instalador NSIS) passa",
+      "assertion": "build exits 0",
+      "binary": true,
+      "verification": "npm run tauri build"
+    },
+    {
+      "id": "RG-boot",
+      "description": "O binário de release abre e responde ao comando de estado (get_disk_status)",
+      "assertion": "app boots and responds",
+      "binary": true,
+      "verification": "npx playwright test -g \"opens on the Painel\""
+    },
+    {
+      "id": "RG-smoke",
+      "description": "Smoke do binário de release: Painel com o espaço real do C:, navegação, bandeja, configurações salvas valendo na hora com análise automática no cruzamento, análise, lote confirmado, quarentena, Histórico e retomada",
+      "assertion": "core happy-path e2e passes",
+      "binary": true,
+      "verification": "npm run e2e"
+    }
+  ]
+}

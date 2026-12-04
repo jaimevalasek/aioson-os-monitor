@@ -1,0 +1,100 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:35939c1e2bd958c450b8dbbe8b42376bcacc96c2e8848b474b45f37ea0025924",
+  "feature_slug": "resource-pressure-guard",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-resource-pressure-guard.md",
+    "sha256": "87a76e7c91557cc99eeaa594d4e740997d4bbe60d938fa34a2eb5da46927bd6c"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Nova geração de revisão, limitada ao que mudou. A geração anterior (sheldon-aa316503) ficou obsoleta só porque o aioson update 1.88.1 (2026-12-04T17:51Z) regravou o project.context.md. O PRD (87a76e7c), o briefing, o refinamento, o protótipo e o manifesto têm os mesmos hashes da revisão aprovada. Passada 1: verify:artifact de fontes (18/18 PROM) e de PRD (12 CAP, 12 fit, 55 AC, 15 regras e 27 ramos com AC) sem issues; prototype:check ok (19/19 interações); o project.context.md atual (Tauri 2, Rust + Svelte, Windows 11, pt-BR, sem contrato Play) não contradiz nenhum CAP, AC ou desvio. Passada 2: a evidência de encaixe com a feature irmã ainda vale no código (ConfirmedBatch como único tipo do executor, o texto Nada é apagado sem você em notify.rs e ProtectedPathsSection, SETTINGS_VERSION 1). As conclusões da geração anterior continuam válidas, e os dois itens adiados seguem com dono. Achado novo: a sequência com a feature irmã mudou por decisão do dono e cabe ao @dev registrar no dossier.",
+  "findings": [
+    {
+      "id": "REVIEW-SHELDON-010",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "info",
+      "description": "A revisão aprovada ficou obsoleta só porque o aioson update 1.88.1 regravou o project.context.md (mesmo tamanho, 3376 B). Nenhum artefato de produto mudou.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/install.json",
+          "detail": "last_action: update em 2026-12-04T17:51:32Z, um segundo antes da gravação do project.context.md"
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-resource-pressure-guard.md",
+          "detail": "sha256 87a76e7c… igual ao do pacote anterior e ao source_prd_sha256 do plano"
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/project.context.md",
+          "detail": "Conteúdo atual coerente com o PRD: Tauri 2, Rust + Svelte, Windows 11, pt-BR, play_integration false"
+        }
+      ],
+      "impact": "Gate C bloqueado nesta feature e na irmã, sem mudança de escopo.",
+      "recommendation": "Selar de novo com o hash atual, sem editar o PRD. O efeito colateral do update foi registrado como OBS-6662cf.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "O conteúdo anterior do project.context.md não pode ser reconstruído (sem histórico git); a coerência foi conferida contra o conteúdo atual."
+    },
+    {
+      "id": "REVIEW-SHELDON-011",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "info",
+      "description": "O contrato mecânico foi medido de novo: 18/18 PROM com decisão de cobertura, 12 CAP obrigatórios com linha de encaixe com caminho, 55 AC, 15 regras e 27 ramos com AC, nenhum estado material do protótipo sem AC, binding do protótipo e da identidade coerentes.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-resource-pressure-guard.md",
+          "detail": "verify:artifact --kind=prd sem issues"
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/resource-pressure-guard/prototype-manifest.md",
+          "detail": "prototype:check --strict ok, 19/19 interações"
+        }
+      ],
+      "impact": "Nenhum.",
+      "recommendation": "Nenhuma.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum material."
+    },
+    {
+      "id": "REVIEW-SHELDON-012",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "A sessão da feature irmã c-drive-space-guard parou (Fase 7 de 8). O dono pediu para implementar esta feature antes da irmã chegar a done e depois testar e fechar as duas juntas. Isso contraria o controle de concorrência do plano (Fase 1 só depois da irmã em done). Não é uma questão do PRD: as regras de convivência com a irmã (REVIEW-SHELDON-006) continuam as mesmas.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/implementation-plan-resource-pressure-guard.md",
+          "detail": "Engineering Controls, linha concurrency"
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/dev-state.md",
+          "detail": "c-drive-space-guard na Fase 7, com a Fase 8 ainda por implementar"
+        }
+      ],
+      "impact": "As duas features editam lib.rs, monitor/*, o Painel, a bandeja e as configurações; o projeto não tem commits git para desfazer um conflito.",
+      "recommendation": "O @dev registra o desvio de sequência no dossier e só edita os arquivos compartilhados com a outra sessão parada. A Fase 8 da irmã e a compactação da Fase 7 continuam pendentes antes do fechamento conjunto.",
+      "alternatives": [
+        "Seguir a ordem original do plano: terminar a irmã primeiro"
+      ],
+      "confidence": "high",
+      "owner": "dev",
+      "residual_risk": "Conflito de edição se a outra sessão voltar enquanto esta implementa."
+    }
+  ],
+  "completed_at": "2026-12-04T18:17:25.086Z"
+}

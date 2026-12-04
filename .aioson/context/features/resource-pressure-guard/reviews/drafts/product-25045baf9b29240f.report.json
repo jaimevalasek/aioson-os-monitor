@@ -1,0 +1,115 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:25045baf9b29240f5d7d3581e4daf72523bf5b0225ebcd2773ec6da0b2e9434e",
+  "feature_slug": "resource-pressure-guard",
+  "agent": "product",
+  "profile": "framing",
+  "review_mode": "self_review",
+  "artifact": {
+    "path": ".aioson/context/prd-resource-pressure-guard.md",
+    "sha256": "e8baa308d10938533999612cccaaa91777281ae7b24261f69e1c56dbab410cfa"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Passada 1 (enquadramento): o PRD cobre as 18 promessas. A PROM-016 está adiada com a aprovação do usuário, e as 14 decisões da rodada 1 estão rastreadas. A forma A foi comparada com a linha de base, com só notificar e com as opções B e C. A pergunta 15 foi resolvida com pesquisa: hooks de usuário instalados com confirmação. Passada 2 (jornada): primeiro uso, emergência com a janela travada, volta da ausência, queda do app durante a pausa e aviso não entregue têm comportamento visível e AC. Os pontos que sobram são calibração de padrões no spike, sequência com a feature irmã e o tamanho do escopo. Nenhuma decisão do dono fica pendente.",
+  "findings": [
+    {
+      "id": "REVIEW-PRD-001",
+      "lens": "assumptions",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "Alguns padrões que o briefing deixou abertos foram escolhidos pelo @product para tornar os AC testáveis. São eles: ociosidade de 30 min para órfão e esquecido, emergência de CPU com ≥ 98% por 5 min, teto de CPU de 50%, trabalho pesado com ≥ 1 GB, a IA 30 s depois do freio, a volta da ausência depois de 10 min ocioso e o aviso não entregue depois de 30 min.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-resource-pressure-guard.md",
+          "detail": "MVP scope, Padrões do MVP; Open questions 1 (spike)."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+          "detail": "Perguntas 2 e 5 deixam a calibração em aberto ('vários minutos', 'calibrar o N')."
+        }
+      ],
+      "impact": "Um padrão mal calibrado pode encerrar trabalho cedo demais ou agir tarde.",
+      "recommendation": "O spike anterior ao @planner mede um cargo build real e ajusta os padrões antes de as fases fecharem; a mudança de um padrão não muda o comportamento descrito.",
+      "alternatives": [
+        "Tornar os padrões configuráveis na interface já no MVP (rejeitado: amplia a tela além do protótipo aprovado)."
+      ],
+      "confidence": "medium",
+      "owner": "planner",
+      "residual_risk": "Calibração feita numa só máquina e numa só carga."
+    },
+    {
+      "id": "REVIEW-PRD-002",
+      "lens": "ownership",
+      "status": "resolved",
+      "severity": "info",
+      "description": "A pergunta 15 foi resolvida com hooks de usuário do Claude Code (PostToolUseFailure) e do Codex (PostToolUse com saída diferente de zero). Eles mudam arquivos de configuração globais dessas CLIs.",
+      "evidence": [
+        {
+          "type": "research-cache",
+          "path": "researchs/agent-session-notice-hooks-2026/summary.md",
+          "detail": "Documentação oficial lida em 2026-12-04: eventos, additionalContext, arquivos de usuário e confiança em /hooks no Codex."
+        }
+      ],
+      "impact": "Sem confirmação, o app mexeria na configuração de outras ferramentas.",
+      "recommendation": "A instalação só acontece quando o dono a confirma num modal que nomeia o arquivo e guarda uma cópia; a remoção tira só a entrada do Clean Dev (AC-PG-26). Sem hook, o aviso fica visível no app (AC-PG-28).",
+      "alternatives": [
+        "Canal do Play (rejeitado: integração fora do escopo, projeto standalone).",
+        "Só arquivo de aviso (rejeitado: não chega ao agente)."
+      ],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Mudança futura no formato de hooks de uma das CLIs."
+    },
+    {
+      "id": "REVIEW-PRD-003",
+      "lens": "scope",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "O escopo aprovado é largo (12 CAP, 53 AC, MEDIUM). A limpeza automática depende do catálogo, do executor e do Histórico da c-drive-space-guard, que ainda está em implementação.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-resource-pressure-guard.md",
+          "detail": "Frontmatter classification: MEDIUM (aioson classify --apply: 12 capacidades, 53 AC, 4 fronteiras)."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-resource-pressure-guard.md",
+          "detail": "Open questions 3 e 4; RULE-06."
+        }
+      ],
+      "impact": "Começar pela limpeza automática travaria a entrega na feature irmã.",
+      "recommendation": "O @planner sequencia primeiro medição, árvores, escada, emergência e aviso à sessão, e deixa a limpeza automática para depois de a c-drive-space-guard fechar.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Mudança de última hora no catálogo da feature irmã."
+    },
+    {
+      "id": "REVIEW-PRD-004",
+      "lens": "user-value",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Se o dono esquece de ligar o modo ausente e sai, só agem o freio e a emergência; pausa e encerramento de órfãos esperam confirmação.",
+      "evidence": [
+        {
+          "type": "decision",
+          "path": ".aioson/briefings/resource-pressure-guard/briefings.md",
+          "detail": "R-04 e rodada 1: no modo presente, pausar e encerrar pedem confirmação, salvo a emergência."
+        }
+      ],
+      "impact": "A máquina pode ficar lenta sem travar, porque a emergência continua valendo nos dois modos.",
+      "recommendation": "Manter como decidido pelo dono; a emergência (AC-PG-20 a AC-PG-23) cobre o risco de travamento.",
+      "alternatives": [
+        "Ligar o modo ausente sozinho por ociosidade (não pedido; exigiria decisão do dono)."
+      ],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Pressão alta prolongada sem chegar à emergência com o dono fora e o modo desligado."
+    }
+  ],
+  "completed_at": "2026-12-04T17:10:00.000Z"
+}
