@@ -1,0 +1,6 @@
+# Limita o paralelismo do cargo: o dono roda o AIOSON Play na mesma máquina.
+[build]
+jobs = 4
+
+[env]
+CMAKE_BUILD_PARALLEL_LEVEL = "4"

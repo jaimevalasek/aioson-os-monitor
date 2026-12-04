@@ -1,0 +1,82 @@
+/* ============================================================
+   Clean Dev · tokens (Design-DNA "Tinta & Ouro" + Zinco)
+   Transferido do protótipo aprovado (.aioson/briefings/c-drive-space-guard/prototype.html).
+   ============================================================ */
+:root, [data-theme="dark"] {
+  color-scheme: dark;
+  --tinta: #0b0a08;
+  --tinta-2: #0f0d0a;
+  --superficie: #161310;
+  --superficie-2: #1d1914;
+  --solido: #242019;
+  --marfim: #f5f1e8;
+  --marfim-2: #cdc5b4;
+  --fumaca: #8f8674;
+  --linha: rgba(224, 203, 163, .14);
+  --linha-2: rgba(233, 214, 177, .28);
+  --ouro: #e8ba52;
+  --cobre: #d8895b;
+  --patina: #6ec6a2;
+  --perigo: #e25d5d;
+  --zinco: #9fbdb6;
+  --on-ouro: #0b0a08;
+  --on-zinco: #0b0a08;
+  --zinco-wash: #282926;
+  --zinco-wash-2: #3a3f3b;
+  --cobre-wash: #2d2119;
+  --perigo-wash: #2e1c19;
+  --patina-wash: #212822;
+  --ouro-wash: #2f2718;
+  --cobre-ink: #d8895b;
+  --patina-ink: #6ec6a2;
+  --perigo-ink: #e25d5d;
+  --ouro-ink: #e8ba52;
+  --zinco-ink: #9fbdb6;
+  --scrim: rgba(5, 4, 3, .74);
+  --hatch: rgba(205, 197, 180, .10);
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --tinta: #f1ede3;
+  --tinta-2: #e9e4d6;
+  --superficie: #f9f6ee;
+  --superficie-2: #fffdf7;
+  --solido: #fffdf7;
+  --marfim: #1c1710;
+  --marfim-2: #4c4436;
+  --fumaca: #6f6555;
+  --linha: rgba(92, 74, 44, .14);
+  --linha-2: rgba(92, 74, 44, .28);
+  --ouro: #8a6512;
+  --cobre: #a55a30;
+  --patina: #177a58;
+  --perigo: #bf3d47;
+  --zinco: #3f6b63;
+  --on-ouro: #fffdf7;
+  --on-zinco: #fffdf7;
+  --zinco-wash: #e6e8e0;
+  --zinco-wash-2: #d0d7cf;
+  --cobre-wash: #f1e6db;
+  --perigo-wash: #f3e4dd;
+  --patina-wash: #e2eadf;
+  --ouro-wash: #eee8d8;
+  --cobre-ink: #8f4a22;
+  --patina-ink: #0f6247;
+  --perigo-ink: #a32f39;
+  --ouro-ink: #6e500d;
+  --zinco-ink: #3f6b63;
+  --scrim: rgba(28, 23, 16, .46);
+  --hatch: rgba(76, 68, 54, .10);
+}
+:root {
+  --f-sans: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono Variable", "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  --f-serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+  --t-11: 11px; --t-12: 12px; --t-13: 13px; --t-14: 14px; --t-16: 16px; --t-20: 20px; --t-28: 28px; --t-44: 44px;
+  --lh-tight: 1.15; --lh-ui: 1.45; --lh-read: 1.55;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px;
+  --r-1: 3px; --r-2: 6px; --r-3: 10px;
+  --m-fast: 120ms; --m-mid: 220ms; --ease: cubic-bezier(.2, .7, .2, 1);
+  --nav-w: 232px; --top-h: 56px; --detail-w: 360px;
+}
+

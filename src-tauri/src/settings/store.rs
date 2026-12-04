@@ -1,0 +1,175 @@
+//! Leitura do arquivo de configurações (`settings.json`) na pasta de dados do app.
+//!
+//! Campos ausentes recebem o padrão do PRD; valores fora da faixa (arquivo editado à mão) voltam
+//! ao padrão com um aviso; um arquivo ilegível carrega os padrões e gera um aviso, sem sobrescrever
+//! o original até o próximo salvar, que o guarda como `settings.json.bak`.
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use super::validate;
+
+/// Variável que troca a pasta de dados (usada pelos testes de runtime).
+pub const DATA_DIR_ENV: &str = "CLEAN_DEV_DATA_DIR";
+pub const SETTINGS_FILE: &str = "settings.json";
+pub const SETTINGS_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AiProvider {
+    Claude,
+    Codex,
+    None,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    Dark,
+    Light,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    pub version: u32,
+    pub warning_gb: f64,
+    pub critical_gb: f64,
+    pub read_interval_secs: u64,
+    pub ai_provider: AiProvider,
+    pub ai_fallback: bool,
+    pub ai_timeout_secs: u64,
+    pub quarantine_dir: String,
+    pub quarantine_retention_days: u32,
+    pub active_project_days: u32,
+    pub scan_roots: Vec<String>,
+    pub protected_paths: Vec<String>,
+    pub start_with_windows: bool,
+    pub theme: Theme,
+}
+
+impl Default for Settings {
+    // Padrões fixados no PRD (F10, AC-44).
+    fn default() -> Self {
+        Self {
+            version: SETTINGS_VERSION,
+            warning_gb: 15.0,
+            critical_gb: 5.0,
+            read_interval_secs: 60,
+            ai_provider: AiProvider::Claude,
+            ai_fallback: true,
+            ai_timeout_secs: 120,
+            quarantine_dir: r"D:\CleanDev\quarantine".to_string(),
+            quarantine_retention_days: 7,
+            active_project_days: 14,
+            scan_roots: vec![r"C:\dev".to_string()],
+            protected_paths: Vec::new(),
+            start_with_windows: true,
+            theme: Theme::Dark,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoadedSettings {
+    pub settings: Settings,
+    /// Mensagem para a tela quando o arquivo existe mas não pôde ser lido.
+    pub warning: Option<String>,
+}
+
+/// Pasta de dados: `CLEAN_DEV_DATA_DIR` quando definida, senão a pasta padrão do app.
+pub fn resolve_data_dir(default_dir: PathBuf) -> PathBuf {
+    match std::env::var_os(DATA_DIR_ENV) {
+        Some(dir) if !dir.is_empty() => PathBuf::from(dir),
+        _ => default_dir,
+    }
+}
+
+pub fn settings_path(data_dir: &Path) -> PathBuf {
+    data_dir.join(SETTINGS_FILE)
+}
+
+/// Grava as configurações (arquivo temporário + troca, para nunca deixar um JSON pela metade).
+/// Se o arquivo atual estava ilegível, ele é guardado antes como `settings.json.bak`.
+pub fn save(data_dir: &Path, settings: &Settings, replaces_unreadable: bool) -> io::Result<()> {
+    fs::create_dir_all(data_dir)?;
+    let path = settings_path(data_dir);
+    if replaces_unreadable && path.exists() {
+        fs::copy(&path, data_dir.join(format!("{SETTINGS_FILE}.bak")))?;
+    }
+    let temp = data_dir.join(format!("{SETTINGS_FILE}.tmp"));
+    fs::write(&temp, serde_json::to_string_pretty(settings).map_err(io::Error::other)?)?;
+    fs::rename(&temp, &path)
+}
+
+/// Devolve ao padrão os campos fora da faixa e diz quais foram (os nomes da tela).
+pub fn sanitize(settings: &mut Settings) -> Vec<&'static str> {
+    let defaults = Settings::default();
+    let mut fixed = Vec::new();
+    if validate::warning_error(settings.warning_gb).is_some()
+        || validate::critical_error(settings.critical_gb, settings.warning_gb).is_some()
+    {
+        settings.warning_gb = defaults.warning_gb;
+        settings.critical_gb = defaults.critical_gb;
+        fixed.push("aviso e crítico");
+    }
+    if validate::interval_error(settings.read_interval_secs).is_some() {
+        settings.read_interval_secs = defaults.read_interval_secs;
+        fixed.push("leitura");
+    }
+    if validate::ai_timeout_error(settings.ai_timeout_secs).is_some() {
+        settings.ai_timeout_secs = defaults.ai_timeout_secs;
+        fixed.push("desistir da IA");
+    }
+    if validate::quarantine_dir_error(&settings.quarantine_dir, &settings.scan_roots).is_some() {
+        settings.quarantine_dir = defaults.quarantine_dir;
+        fixed.push("pasta da quarentena");
+    }
+    if validate::days_error(settings.quarantine_retention_days).is_some() {
+        settings.quarantine_retention_days = defaults.quarantine_retention_days;
+        fixed.push("dias na quarentena");
+    }
+    if validate::days_error(settings.active_project_days).is_some() {
+        settings.active_project_days = defaults.active_project_days;
+        fixed.push("projeto ativo");
+    }
+    settings.version = SETTINGS_VERSION;
+    fixed
+}
+
+pub fn load(data_dir: &Path) -> LoadedSettings {
+    let path = settings_path(data_dir);
+    match fs::read_to_string(&path) {
+        Ok(text) => match serde_json::from_str::<Settings>(&text) {
+            Ok(mut settings) => {
+                let fixed = sanitize(&mut settings);
+                let warning = (!fixed.is_empty()).then(|| {
+                    format!(
+                        "Valores fora da faixa no arquivo de configurações voltaram ao padrão: {}. Salve para gravar.",
+                        fixed.join(", ")
+                    )
+                });
+                LoadedSettings { settings, warning }
+            }
+            Err(_) => LoadedSettings {
+                settings: Settings::default(),
+                warning: Some(
+                    "O arquivo de configurações não pôde ser lido. O app está usando os padrões; o arquivo original não foi alterado."
+                        .to_string(),
+                ),
+            },
+        },
+        Err(err) if err.kind() == io::ErrorKind::NotFound => {
+            LoadedSettings { settings: Settings::default(), warning: None }
+        }
+        Err(_) => LoadedSettings {
+            settings: Settings::default(),
+            warning: Some(
+                "Não foi possível abrir o arquivo de configurações. O app está usando os padrões.".to_string(),
+            ),
+        },
+    }
+}
