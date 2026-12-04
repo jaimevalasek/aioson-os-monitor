@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "description": "Project-specific overrides for aioson git:guard. allowPaths affects path rules only; contentAllowPaths is a legacy whole-file bypass; prefer scoped contentAllowRules with an audit reason.",
+  "allowPaths": [],
+  "contentAllowPaths": [],
+  "contentAllowRules": [
+    {
+      "path": ".aioson/docs/deployer/app-readiness.md",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "Falso positivo confirmado em 2026-12-04: a linha 39 documenta o padrão ?access_token= em texto, sem valor."
+    }
+  ],
+  "blockPaths": [
+    "node_modules/**",
+    "aioson-logs/**"
+  ],
+  "allowExtensions": [],
+  "blockExtensions": []
+}
