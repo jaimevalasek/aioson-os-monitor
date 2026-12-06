@@ -16,6 +16,11 @@
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-0B0A08?style=flat-square" />
 </p>
 
+<p align="center">
+  <img src="docs/images/dashboard.png" width="900" alt="Aioson OS Monitor dashboard: free space on C: with warning and critical bands, live memory and CPU pressure, uncertain items awaiting review and the auto-clean widget" />
+</p>
+<p align="center"><sub>The dashboard: free space on <code>C:</code> against the warning and critical bands, live memory and CPU pressure, and what still needs your review. The UI is in Brazilian Portuguese.</sub></p>
+
 ---
 
 ## Why it exists
