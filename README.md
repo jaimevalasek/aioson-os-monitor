@@ -21,6 +21,11 @@
 </p>
 <p align="center"><sub>The dashboard: free space on <code>C:</code> against the warning and critical bands, live memory and CPU pressure, and what still needs your review. The UI is in Brazilian Portuguese.</sub></p>
 
+<p align="center">
+  <img src="docs/images/dashboard-details.png" width="900" alt="Lower half of the dashboard: the Docker virtual disk as the biggest space consumer with recoverable space, the largest sources on C: ranked by size, the D: quarantine and the last cleanup" />
+</p>
+<p align="center"><sub>Further down: the biggest space consumer (Docker's <code>docker_data.vhdx</code>) with how much is recoverable, the largest sources on <code>C:</code> with protected ones locked, the <code>D:</code> quarantine and the last cleanup.</sub></p>
+
 ---
 
 ## Why it exists
