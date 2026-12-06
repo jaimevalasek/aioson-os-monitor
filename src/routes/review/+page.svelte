@@ -4,7 +4,8 @@
   // e "Revisar e confirmar" com o modal do lote (AC-23). Uma lista nova não troca a seleção em uso
   // nem o modal aberto: aparece como "Nova lista pronta" (AC-54). A revisão por IA chega depois da
   // lista: "IA analisando", a explicação de cada item ou "Revisão por IA indisponível" com
-  // "Tentar de novo" (AC-17); a resposta atualiza só a lista, nunca o modal aberto (AC-53).
+  // "Tentar de novo" (AC-17); a resposta atualiza só a lista, nunca o modal aberto (AC-53). Com a
+  // limpeza automática ligada, os textos de "nada sai sem você" nomeiam a exceção (AC-PG-54).
   import { goto } from '$app/navigation';
   import BatchSummary from '$lib/components/BatchSummary.svelte';
   import CandidateDetail from '$lib/components/CandidateDetail.svelte';
@@ -41,6 +42,7 @@
     settingsView,
     toggleSelected,
   } from '$lib/app-state';
+  import { autoCleanOn, reviewContext, reviewSafetyNote } from '$lib/auto-clean';
   import { plural } from '$lib/batch';
   import { bytesToGb, displayPath, formatBytes, formatClock, formatDuration, formatReadingAgo } from '$lib/format';
   import {
@@ -205,7 +207,7 @@
 <div class="page-head">
   <div>
     <h1>O que pode sair do C:</h1>
-    <p class="page-ctx">revisão · nada sai sem você</p>
+    <p class="page-ctx" data-aioson-id="review-context">{reviewContext($autoCleanOn)}</p>
   </div>
   {#if showProgress}
     <div class="scan-meta"><span>varredura em andamento</span></div>
@@ -279,7 +281,7 @@
     <h2 class="voice-human">Nenhuma análise ainda.</h2>
     <p>
       A análise procura o que o seu fluxo de dev deixa para trás e lista aqui cada item com a regra, o tamanho e o destino.
-      Nada sai do C: sem a sua confirmação.
+      {reviewSafetyNote($autoCleanOn)}
     </p>
     {#if snapshot?.error}<p class="mono">{snapshot.error}</p>{/if}
     <div><ScanNowButton /></div>

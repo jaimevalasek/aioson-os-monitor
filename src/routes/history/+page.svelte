@@ -1,16 +1,24 @@
 <script lang="ts">
-  // Histórico (AC-33): cada lote com data, gatilho (sempre "confirmada por você"), itens, pulados e
+  // Histórico (AC-33): cada lote com data, gatilho ("confirmada por você" ou "automático"), itens, pulados e
   // o espaço liberado; uma linha abre o detalhe por item com o resultado e a regra. Abaixo, cada
   // saída da quarentena: restaurado, apagado agora ou expirado na data fixada no lote (AC-36).
+  // O lote da limpeza automática aparece marcado "automático" (desvio 5 do PRD); `?batch=<id>`,
+  // do widget do Painel e da notificação, mostra só aquele lote, já aberto (AC-PG-55).
+  import { page } from '$app/state';
   import { history, quarantineLog } from '$lib/app-state';
+  import { AUTO_TRIGGER_LABEL, isAutomatic } from '$lib/auto-clean';
   import { batchCounts, batchItemTitle, itemSizeText, itemStatusText, leftCount, TRIGGER_LABEL } from '$lib/batch';
   import { displayPath, formatBytes, formatDateTime } from '$lib/format';
   import { QUARANTINE_EVENT_LABEL, formatDate } from '$lib/quarantine';
 
-  let openId = $state<string | null>(null);
+  const filterId = $derived(page.url.searchParams.get('batch'));
+  const batches = $derived(filterId ? $history.filter((batch) => batch.id === filterId) : $history);
+  let pickedId = $state<string | null | undefined>(undefined);
+  /** O lote filtrado abre sozinho; depois vale o que o dono clicar. */
+  const openId = $derived(pickedId === undefined ? filterId : pickedId);
 
   function toggle(id: string) {
-    openId = openId === id ? null : id;
+    pickedId = openId === id ? null : id;
   }
 
   const RESULT_CLASS: Record<string, string> = { done: 'ok', skipped: 'skip', failed: 'fail' };
@@ -31,9 +39,15 @@
 {#if $history.length === 0 && $quarantineLog.length === 0}
   <section class="panel empty-state" data-state="empty" data-aioson-id="history-empty">
     <h2 class="voice-human">Nenhuma limpeza ainda.</h2>
-    <p>Cada lote que você confirmar aparece aqui, com o que saiu, o que foi pulado e por qual regra.</p>
+    <p>Cada lote que você confirmar, e cada limpeza automática do regenerável, aparece aqui, com o que saiu, o que foi pulado e por qual regra.</p>
   </section>
 {:else}
+  {#if filterId}
+    <div class="history-filter" data-aioson-id="history-filter">
+      <span class="mono muted">{batches.length > 0 ? 'um lote' : 'esse lote não está no histórico'}</span>
+      <a class="btn ghost sm" href="/history" onclick={() => (pickedId = undefined)}>Ver todas as limpezas</a>
+    </div>
+  {/if}
   <div class="tbl-wrap" data-state="ready">
     <table class="tbl" aria-label="Lotes de limpeza" data-aioson-id="history-table">
       <thead>
@@ -46,7 +60,7 @@
         </tr>
       </thead>
       <tbody>
-        {#each $history as batch (batch.id)}
+        {#each batches as batch (batch.id)}
           {@const counts = batchCounts(batch)}
           {@const isOpen = openId === batch.id}
           <!-- O clique na linha é atalho; o botão da data dá o mesmo acesso pelo teclado. -->
@@ -66,7 +80,14 @@
                 >{formatDateTime(batch.finishedAtMs ?? batch.confirmedAtMs)}</button
               >
             </td>
-            <td>{TRIGGER_LABEL[batch.trigger]}{batch.status === 'cancelled' ? ' · cancelada' : batch.status === 'interrupted' ? ' · interrompida' : ''}</td>
+            <td data-aioson-id="hist-trigger-{batch.id}">
+              {#if isAutomatic(batch)}<span class="chip auto-chip">automático</span>{/if}
+              {isAutomatic(batch) ? AUTO_TRIGGER_LABEL[batch.trigger] : TRIGGER_LABEL[batch.trigger]}{batch.status === 'cancelled'
+                ? ' · cancelada'
+                : batch.status === 'interrupted'
+                  ? ' · interrompida'
+                  : ''}
+            </td>
             <td class="hide-sm-col">{counts.total} ({counts.deleted} apagados, {counts.quarantined} quarentena)</td>
             <td class="hide-sm-col">{leftCount(counts)}</td>
             <td class="r">{formatBytes(batch.freedBytes)}</td>
@@ -138,5 +159,14 @@
   }
   .hist-item {
     grid-template-columns: minmax(0, 1fr) auto 84px;
+  }
+  .history-filter {
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    margin-bottom: var(--s-3);
+  }
+  .auto-chip {
+    margin-right: var(--s-2);
   }
 </style>

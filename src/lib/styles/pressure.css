@@ -1,0 +1,150 @@
+/* Aioson OS Monitor · Saúde (resource-pressure-guard): régua de pressão, escada de alívio, árvores do Play
+   e faixa do Painel. Transcrito do protótipo aprovado, sobre os tokens e classes de app.css. */
+.num-44 { font: 600 var(--t-44)/1 var(--f-sans); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.num-44 small { font-size: var(--t-20); font-weight: 500; color: var(--marfim-2); margin-left: 2px; }
+.crit-ink { color: var(--perigo-ink); }
+.warn-ink { color: var(--cobre-ink); }
+.ok-ink { color: var(--patina-ink); }
+.zinco-ink { color: var(--zinco-ink); }
+
+/* ---------- régua de pressão (memória + CPU + gravador) ---------- */
+.pressure { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: var(--s-6); align-items: start; }
+.p-metric { display: grid; gap: var(--s-2); }
+.p-metric .line { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.p-tracks { display: grid; gap: var(--s-4); min-width: 0; }
+.ptrack { display: grid; grid-template-columns: 64px minmax(0, 1fr) 56px; gap: var(--s-3); align-items: center; }
+.ptrack .lbl { font: 500 var(--t-11)/1 var(--f-mono); color: var(--fumaca); text-transform: uppercase; letter-spacing: .06em; }
+.ptrack .val { font: 600 var(--t-14)/1 var(--f-mono); text-align: right; font-variant-numeric: tabular-nums; }
+.pbar { position: relative; height: 12px; border-radius: 2px; background: var(--superficie-2); overflow: visible; }
+.pbar .fill { position: absolute; inset: 0 auto 0 0; border-radius: 2px; background: var(--marfim-2); opacity: .7; transition: width var(--m-mid) var(--ease); }
+.pbar .fill.warn { background: var(--cobre); opacity: .85; }
+.pbar .fill.crit { background: var(--perigo); opacity: .9; }
+.pbar .fill.ok { background: var(--patina); opacity: .8; }
+.pbar .mark { position: absolute; top: -5px; bottom: -5px; width: 2px; border-radius: 1px; }
+.pbar .mark.warn { background: var(--cobre); }
+.pbar .mark.crit { background: var(--perigo); }
+.pbar .mark.emerg { background: repeating-linear-gradient(to bottom, var(--perigo) 0 3px, transparent 3px 5px); }
+.pbar .mark-label { position: absolute; top: -20px; transform: translateX(-50%); font: 500 10px/1 var(--f-mono); color: var(--fumaca); white-space: nowrap; }
+.recorder { position: relative; height: 82px; background-image: repeating-linear-gradient(to bottom, var(--linha) 0 1px, transparent 1px 16px); border-left: 1px solid var(--linha); border-bottom: 1px solid var(--linha-2); }
+.recorder svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.recorder .r-mem { fill: none; stroke: var(--marfim); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.recorder .r-cpu { fill: none; stroke: var(--zinco); stroke-width: 1.2; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.recorder .r-thr { stroke: var(--perigo); stroke-width: 1; stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; }
+.recorder .r-thr.warn { stroke: var(--cobre); }
+.rec-legend { display: flex; gap: var(--s-4); flex-wrap: wrap; font: 400 var(--t-11)/1 var(--f-mono); color: var(--fumaca); }
+.rec-legend i { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--marfim); vertical-align: middle; margin-right: 6px; }
+.rec-legend i.cpu { border-top: 2px dashed var(--zinco); }
+.rec-legend i.thr { border-top: 1px dashed var(--perigo); }
+
+/* ---------- escada de alívio (signature) ---------- */
+.escada { list-style: none; margin: var(--s-4) 0 0; padding: 0; display: grid; gap: 0; position: relative; }
+.escada::before { content: ""; position: absolute; left: 13px; top: 14px; bottom: 14px; width: 1px; background: var(--linha-2); }
+.degrau { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--s-3); padding: var(--s-3) 0; }
+.degrau + .degrau { border-top: 1px solid var(--linha); }
+.d-n { position: relative; z-index: 1; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--linha-2); background: var(--superficie); display: grid; place-items: center; font: 600 var(--t-12)/1 var(--f-mono); color: var(--fumaca); transition: border-color var(--m-fast) var(--ease), background var(--m-fast) var(--ease); }
+.degrau h3 { margin: 3px 0 2px; font-size: var(--t-14); font-weight: 600; display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.degrau .d-what { margin: 0; color: var(--marfim-2); font-size: var(--t-13); }
+.degrau .d-state { margin-top: 6px; font: 400 var(--t-12)/1.5 var(--f-mono); color: var(--fumaca); }
+.degrau .d-actions { display: flex; gap: var(--s-2); flex-wrap: wrap; margin-top: var(--s-2); }
+.degrau[data-status="active"] .d-n { border-color: var(--zinco); background: var(--zinco-wash); color: var(--zinco-ink); }
+.degrau[data-status="done"] .d-n { border-color: var(--patina); background: var(--patina-wash); color: var(--patina-ink); }
+.degrau[data-status="waiting"] .d-n { border-color: var(--cobre); background: var(--cobre-wash); color: var(--cobre-ink); }
+.degrau[data-status="armed"] .d-n { border: 1px dashed var(--perigo); color: var(--perigo-ink); }
+.degrau[data-status="firing"] .d-n { border-color: var(--perigo); background: var(--perigo-wash); color: var(--perigo-ink); }
+.degrau[data-status="idle"] h3 { color: var(--marfim-2); }
+.mode-line { display: flex; align-items: flex-start; gap: var(--s-2); flex-wrap: nowrap; margin-top: var(--s-2); font-size: var(--t-12); color: var(--fumaca); }
+.mode-line > svg { margin-top: 2px; }
+.mode-line > span { flex: 1 1 0; min-width: 0; }
+
+/* ---------- árvores do Play ---------- */
+.trees { table-layout: auto; }
+.trees td.name { min-width: 0; }
+.trees td.name .btn { white-space: normal; display: block; width: 100%; height: auto; padding: 0; text-align: left; }
+.trees .t-name { font-weight: 600; font-size: var(--t-13); }
+.trees .t-proj { font: 400 var(--t-12)/1.4 var(--f-mono); color: var(--fumaca); }
+.trees .t-name, .trees .t-proj { white-space: normal; overflow-wrap: anywhere; }
+.trees td.r { text-align: right; font-family: var(--f-mono); font-size: var(--t-12); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.trees .grow-up { color: var(--perigo-ink); }
+.trees .grow-flat { color: var(--fumaca); }
+.trees tr[aria-expanded="true"] td { background: var(--superficie-2); }
+.trees tr.t-detail td { background: var(--superficie-2); padding-top: 0; }
+.trees .t-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.t-box { display: grid; gap: var(--s-3); padding: var(--s-2) 0 var(--s-3); }
+.t-box .cmdline { font: 400 var(--t-12)/1.5 var(--f-mono); color: var(--marfim-2); padding: var(--s-2) var(--s-3); border: 1px solid var(--linha); border-radius: var(--r-2); background: var(--superficie); word-break: break-all; }
+.t-box .procs { margin: 0; padding: 0; list-style: none; font: 400 var(--t-12)/1.7 var(--f-mono); color: var(--marfim-2); columns: 2; column-gap: var(--s-6); }
+.t-box .why { font-size: var(--t-12); color: var(--fumaca); display: flex; gap: 6px; align-items: center; }
+.outside { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4); margin-top: var(--s-3); }
+.outside div { border-top: 1px solid var(--linha); padding-top: var(--s-2); }
+.outside b { display: block; font: 600 var(--t-16)/1.2 var(--f-mono); font-variant-numeric: tabular-nums; }
+
+/* ---------- faixa de pressão no Painel ---------- */
+.p-strip { display: flex; align-items: center; gap: var(--s-4); flex-wrap: wrap; padding: var(--s-3) var(--s-4); text-decoration: none; color: inherit; }
+.p-strip .ps-item { display: flex; align-items: baseline; gap: var(--s-2); }
+.p-strip .ps-item b { font: 600 var(--t-20)/1 var(--f-mono); font-variant-numeric: tabular-nums; }
+.p-strip .ps-go { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--zinco-ink); font-size: var(--t-13); font-weight: 500; }
+.p-strip .mini { width: 90px; height: 6px; border-radius: 2px; background: var(--superficie-2); position: relative; overflow: hidden; align-self: center; }
+.p-strip .mini span { position: absolute; inset: 0 auto 0 0; }
+
+/* ---------- carregando ---------- */
+.skel-rows { display: grid; gap: var(--s-3); padding: var(--s-4) 0; }
+.skel.w60 { width: 60%; } .skel.w40 { width: 40%; } .skel.w80 { width: 80%; }
+
+@media (max-width: 1180px) {
+  .pressure { grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+}
+@media (max-width: 860px) {
+  .num-44 { font-size: 36px; }
+  .outside { grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }
+  .t-box .procs { columns: 1; }
+  .ptrack { grid-template-columns: 48px minmax(0, 1fr) 48px; }
+  .p-strip .mini { display: none; }
+  .p-metric .kv, .p-metric > p { display: none; }
+  .p-metric { grid-template-columns: auto 1fr; align-items: center; }
+  .recorder { height: 56px; }
+  .trees td.r::before { content: attr(data-label) " · "; color: var(--fumaca); }
+  .trees td.r { display: inline-block !important; width: auto !important; margin-right: var(--s-3); }
+}
+
+/* ---------- barra do topo: memória ao lado do C: ---------- */
+#top-pressure { display: inline-flex; align-items: center; gap: var(--s-2); }
+@media (max-width: 860px) {
+  .topbar .title #top-pressure .mono { display: none; }
+}
+
+/* ---------- configurações de pressão ---------- */
+.thr-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4); }
+.lock-note { display: inline-flex; gap: 4px; align-items: center; margin-left: auto; color: var(--fumaca); font: 400 var(--t-11)/1 var(--f-mono); }
+@media (max-width: 860px) {
+  .thr-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- bandeja: memória e CPU sob o C: ---------- */
+.tray-row { display: grid; gap: 6px; }
+.tray-row .tr-top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-2); }
+.tray-row .tr-top b { font: 600 var(--t-16)/1 var(--f-mono); font-variant-numeric: tabular-nums; }
+
+/* ---------- aviso à sessão de origem (AC-PG-28) ---------- */
+.session-note { margin-top: var(--s-2); border-left: 2px solid var(--zinco); padding: var(--s-2) var(--s-3); background: var(--superficie-2); font: 400 var(--t-12)/1.6 var(--f-mono); color: var(--marfim-2); border-radius: 0 var(--r-2) var(--r-2) 0; overflow-wrap: anywhere; }
+.session-note .sn-meta { display: block; color: var(--fumaca); font-size: var(--t-11); margin-bottom: 4px; }
+
+/* ---------- janela de aviso da emergência (/alert) ---------- */
+.alert-window { height: 100vh; box-sizing: border-box; background: var(--solido); border: 1px solid color-mix(in srgb, var(--perigo) 55%, transparent); border-radius: var(--r-2); padding: var(--s-3) var(--s-4); display: grid; gap: var(--s-2); align-content: start; overflow: hidden; }
+.alert-window .w-head { display: flex; align-items: center; gap: var(--s-2); font: 500 var(--t-11)/1 var(--f-mono); color: var(--fumaca); }
+.alert-window b { font-size: var(--t-13); }
+.alert-window p { margin: 0; font-size: var(--t-13); color: var(--marfim-2); }
+.alert-window .w-actions { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.alert-window .secs { font: 600 var(--t-13)/1 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--perigo); }
+/* A contagem é o único movimento autoral; com movimento reduzido, fica estática (AC-PG-34). */
+.countdown { height: 3px; border-radius: 2px; background: var(--superficie-2); overflow: hidden; }
+.countdown span { display: block; height: 100%; background: var(--perigo); width: 100%; transform-origin: left; animation: drain var(--countdown-ms, 15s) linear forwards; }
+@keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .countdown span { animation: none; transform: scaleX(0.5); }
+}
+
+/* ---------- aviso às sessões dos agentes (Configurações de pressão) ---------- */
+.hook-list { display: grid; gap: var(--s-3); }
+.hook-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-2) var(--s-4); align-items: center; padding: var(--s-3) 0; border-top: 1px solid var(--linha); }
+.hook-row:first-child { border-top: 0; }
+.hook-row .h-file { font: 400 var(--t-12)/1.5 var(--f-mono); color: var(--fumaca); overflow-wrap: anywhere; }
+.hook-row .h-actions { display: flex; gap: var(--s-2); }

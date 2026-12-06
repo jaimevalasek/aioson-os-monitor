@@ -4,6 +4,7 @@
   // Remover abre o modal de confirmação (RULE-13, AC-56).
   import { addProtectedPath, removeProtectedPath, type SettingsView } from '$lib/api';
   import { settingsView } from '$lib/app-state';
+  import { autoCleanOn, unprotectConsequence } from '$lib/auto-clean';
   import { maskPath, validateProtectedInput } from '$lib/settings-validation';
   import { showToast } from '$lib/toasts';
   import ConfirmModal from './ConfirmModal.svelte';
@@ -88,7 +89,7 @@
 {#if removing}
   <ConfirmModal
     title="Remover a proteção de {removing}?"
-    consequence="Itens nesse caminho voltam a aparecer na revisão com a categoria da regra. Nada é apagado sem você confirmar um lote, e dá para proteger de novo."
+    consequence={unprotectConsequence($autoCleanOn)}
     confirmLabel="Remover proteção"
     tone="danger"
     dataId="confirm-unprotect"

@@ -12,6 +12,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { get } from 'svelte/store';
 import type { Settings, SettingsDraft, SettingsView } from '$lib/api';
 import { toasts } from '$lib/toasts';
+import { pressureView } from '$lib/pressure';
+import { view as pressureFixture } from '$lib/pressure.fixtures';
 import SettingsPage from './+page.svelte';
 
 const AI_CALLS = {
@@ -248,5 +250,20 @@ describe('Configurações', () => {
     await waitFor(() => expect(shown()).toBe(AI_CALLS.claude));
     await fireEvent.click(screen.getByRole('radio', { name: /Codex/ }));
     expect(shown()).toBe(AI_CALLS.codex);
+  });
+});
+
+describe('Configurações auto-clean safety text', () => {
+  it('AC-PG-54 the safety rules name the regenerable exception with auto-clean on and go back to the current text when off', async () => {
+    serve(view());
+    pressureView.set(pressureFixture({ autoClean: { enabled: true, waiting: null } }));
+    await renderPage();
+    const safety = () => document.querySelector('[data-aioson-id="settings-safety"]')?.textContent;
+    expect(safety()).toContain('nada sai sem confirmação, exceto o regenerável livre na limpeza automática');
+    pressureView.set(pressureFixture({ autoClean: { enabled: false, waiting: null } }));
+    await waitFor(() =>
+      expect(safety()).toBe('Tudo aqui é seu. As regras de segurança (nada sai sem confirmação, a IA nunca apaga) não têm chave para desligar.'),
+    );
+    pressureView.set(null);
   });
 });

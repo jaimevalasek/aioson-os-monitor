@@ -202,8 +202,13 @@ export interface BatchItemView {
   demotedByAi: boolean;
 }
 
+/** Quem criou o lote: a confirmação do dono ou a limpeza automática do regenerável. */
+export type BatchOrigin = 'manual' | 'automatic';
+
 export interface BatchView {
   id: string;
+  /** Lotes antigos do Histórico, sem origem, contam como manuais. */
+  origin?: BatchOrigin;
   status: BatchStatus;
   trigger: ScanTrigger;
   confirmedAtMs: number;

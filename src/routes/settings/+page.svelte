@@ -1,10 +1,12 @@
 <script lang="ts">
   // Configurações (AC-44, AC-45, AC-46): campos com máscara e validação ao sair do campo e ao
   // salvar; "Salvar configurações" grava em %APPDATA% e aplica sem reiniciar; raízes, caminhos
-  // protegidos e tema gravam na hora.
+  // protegidos e tema gravam na hora. A regra de segurança nomeia a exceção da limpeza automática
+  // do regenerável quando ela está ligada (AC-PG-54).
   import { onMount, tick } from 'svelte';
   import { checkQuarantineDir, getAiCalls, getSettings, saveSettings, setTheme, type AiCalls, type SaveSettingsError, type Theme } from '$lib/api';
   import { settingsView } from '$lib/app-state';
+  import { autoCleanOn, settingsSafety } from '$lib/auto-clean';
   import ProtectedPathsSection from '$lib/components/ProtectedPathsSection.svelte';
   import ScanScopeSection from '$lib/components/ScanScopeSection.svelte';
   import SettingsField from '$lib/components/SettingsField.svelte';
@@ -158,8 +160,11 @@
   <div>
     <h1>Como o Aioson OS Monitor age</h1>
     <p class="page-ctx">configurações</p>
-    <p>Tudo aqui é seu. As regras de segurança (nada sai sem confirmação, a IA nunca apaga) não têm chave para desligar.</p>
+    <p data-aioson-id="settings-safety">{settingsSafety($autoCleanOn)}</p>
   </div>
+  <a class="btn sm" href="/settings/pressure" data-aioson-id="link-pressure-settings">
+    <svg class="i" aria-hidden="true"><use href="#i-pulse" /></svg>Configurações de pressão
+  </a>
 </div>
 {#if view && form}
   <div class="cfg">

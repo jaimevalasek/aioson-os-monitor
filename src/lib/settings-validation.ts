@@ -51,7 +51,7 @@ export const MAX_LENGTH: Record<FieldId, number> = {
 
 const GB_PATTERN = /^\d{1,3}(,\d)?$/;
 const INTEGER_PATTERN = /^\d+$/;
-const ABSOLUTE_PATH = /^[A-Z]:\\[^<>:"|?*]*$/;
+export const ABSOLUTE_PATH = /^[A-Z]:\\[^<>:"|?*]*$/;
 const PROTECTED_PATH = /^([A-Z]:\\|%[A-Z_]+%\\|\*\*\\)[^<>:"|?]+$/;
 
 /** GB com vírgula decimal ("12,5"); inteiro sem casa ("15"). */

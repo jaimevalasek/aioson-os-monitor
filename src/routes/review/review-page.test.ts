@@ -21,6 +21,8 @@ import {
   selectedIds,
   toggleSelected,
 } from '$lib/app-state';
+import { pressureView } from '$lib/pressure';
+import { view as pressureFixture } from '$lib/pressure.fixtures';
 import ReviewPage from './+page.svelte';
 
 const GB = 1024 ** 3;
@@ -351,5 +353,23 @@ describe('Review page AI states', () => {
     const banner = document.querySelector('[data-aioson-id="ai-not-sent"]')?.textContent ?? '';
     expect(banner).toContain('25 itens não foram revisados pela IA');
     expect(banner).toContain('ficam com o texto fixo da regra');
+  });
+});
+
+describe('Review page auto-clean texts', () => {
+  it("AC-PG-54 the context names the regenerable exception with auto-clean on and goes back to 'nada sai sem você' when off", async () => {
+    resetReviewState();
+    setDisk();
+    applyScanSnapshot({ status: 'idle', progress: null, error: null, report: null });
+    pressureView.set(pressureFixture({ autoClean: { enabled: true, waiting: null } }));
+    render(ReviewPage);
+    const context = () => document.querySelector('[data-aioson-id="review-context"]')?.textContent;
+    expect(context()).toBe('revisão · só o regenerável livre sai sozinho');
+    expect(screen.getByText(/Só o regenerável que nada está usando sai sozinho/)).toBeTruthy();
+    pressureView.set(pressureFixture({ autoClean: { enabled: false, waiting: null } }));
+    await tick();
+    expect(context()).toBe('revisão · nada sai sem você');
+    expect(screen.getByText(/Nada sai do C: sem a sua confirmação\./)).toBeTruthy();
+    pressureView.set(null);
   });
 });

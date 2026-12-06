@@ -17,9 +17,15 @@
     /** O modal ainda espera uma escolha (nenhuma opção marcada, confirmação pendente). */
     isConfirmDisabled?: boolean;
     dataId?: string;
+    /** Rótulo do botão que fecha sem agir ("Manter ligado" no resumo da volta). */
+    cancelLabel?: string;
+    /** Só o botão de confirmar ("Entendi" no guia da IA): não há o que cancelar; Esc ainda fecha. */
+    isCancelHidden?: boolean;
     onConfirm: () => void;
     onCancel: () => void;
     children?: Snippet;
+    /** Ação à esquerda dos botões, no lugar da frase (um link "Ver relatório"). */
+    secondary?: Snippet;
   }
   let {
     title,
@@ -30,18 +36,22 @@
     isBusy = false,
     isConfirmDisabled = false,
     dataId = 'confirm-modal',
+    cancelLabel = 'Cancelar',
+    isCancelHidden = false,
     onConfirm,
     onCancel,
     children,
+    secondary,
   }: Props = $props();
 
   const uid = $props.id();
   let dialog = $state<HTMLDivElement>();
   let cancelButton = $state<HTMLButtonElement>();
+  let confirmButton = $state<HTMLButtonElement>();
 
   onMount(() => {
     const origin = document.activeElement;
-    cancelButton?.focus();
+    (isCancelHidden ? confirmButton : cancelButton)?.focus();
     return () => {
       if (origin instanceof HTMLElement && document.body.contains(origin)) origin.focus();
     };
@@ -93,10 +103,19 @@
     <p class="conseq" id="{uid}-conseq">{consequence}</p>
     {@render children?.()}
     <div class="m-actions">
-      <span class="intent-line voice-human">{intent}</span>
+      {#if secondary}{@render secondary()}{:else}<span class="intent-line voice-human">{intent}</span>{/if}
       <div class="right">
-        <button class="btn" type="button" data-aioson-id="confirm-cancel" bind:this={cancelButton} onclick={onCancel}>Cancelar</button>
-        <button class="btn {tone}" type="button" data-aioson-id="confirm-run" disabled={isBusy || isConfirmDisabled} aria-busy={isBusy} onclick={onConfirm}
+        {#if !isCancelHidden}
+          <button class="btn" type="button" data-aioson-id="confirm-cancel" bind:this={cancelButton} onclick={onCancel}>{cancelLabel}</button>
+        {/if}
+        <button
+          class="btn {tone}"
+          type="button"
+          data-aioson-id="confirm-run"
+          disabled={isBusy || isConfirmDisabled}
+          aria-busy={isBusy}
+          bind:this={confirmButton}
+          onclick={onConfirm}
           >{confirmLabel}</button
         >
       </div>

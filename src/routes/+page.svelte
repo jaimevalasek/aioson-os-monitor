@@ -1,14 +1,20 @@
 <script lang="ts">
   // Painel: a Régua do C: como widget dominante e os widgets de decisão (AC-06).
-  // Antes da primeira análise, os widgets que dependem dela mostram o estado vazio.
+  // Antes da primeira análise, os widgets que dependem dela mostram o estado vazio. Com a limpeza
+  // automática ligada, "o que precisa de você" mostra os incertos esperando revisão, e o widget
+  // da limpeza automática fica ao lado (AC-PG-55).
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
+  import AutoCleanWidget from '$lib/components/AutoCleanWidget.svelte';
   import DiskRuler from '$lib/components/DiskRuler.svelte';
+  import PressureStrip from '$lib/components/PressureStrip.svelte';
   import ScanNowButton from '$lib/components/ScanNowButton.svelte';
   import { diskError, diskStatus, history, ignoredIds, now, quarantine, reviewFilter, scanSnapshot, selectedIds } from '$lib/app-state';
   import { batchCounts, leftCount, plural } from '$lib/batch';
   import { bytesToGb, formatBytes, formatClock, formatDateTime, formatReadingAgo, formatThreshold } from '$lib/format';
+  import { autoCleanOn, autoCleanWaiting, uncertainWaiting } from '$lib/auto-clean';
   import { dockerStatus, refreshDockerStatus } from '$lib/docker';
+  import { pressureView } from '$lib/pressure';
   import { quarantineSummary } from '$lib/quarantine';
   import { EMPTY_FILTER, aiSummaryText, isSelectable, selectionTotals, topSources, visibleCandidates, type SourceRow } from '$lib/review';
 
@@ -29,6 +35,7 @@
   const totals = $derived(selectionTotals(visible, $selectedIds));
   const sources = $derived(report ? topSources(report) : []);
   const biggestSource = $derived(sources[0]?.bytes ?? 0);
+  const uncertain = $derived(uncertainWaiting(visible));
   const lastBatch = $derived($history[0] ?? null);
   const lastCounts = $derived(lastBatch ? batchCounts(lastBatch) : null);
   const quarantined = $derived(quarantineSummary($quarantine, $now));
@@ -69,6 +76,7 @@
 
 {#if status}
   <div class="home-grid" data-state="ready">
+    <PressureStrip view={$pressureView} />
     <div class="span-12">
       <DiskRuler
         freeGb={bytesToGb(status.freeBytes)}
@@ -84,11 +92,21 @@
     {#if report}
       <section class="panel span-7" data-aioson-id="widget-attention" data-state="ready">
         <span class="eyebrow zinco">o que precisa de você</span>
-        <div class="attn-num" style="margin-top: 12px">Lista pronta: <span class="zinco">{formatBytes(totals.bytes)}</span></div>
-        <p class="soft" style="margin: 8px 0 0">
-          {totals.count} itens marcados de {selectableCount} candidatos, mais {visible.length - selectableCount} protegidos que nunca
-          saem. Projetos ativos não vêm marcados.
-        </p>
+        {#if $autoCleanOn}
+          <div class="attn-num" style="margin-top: 12px" data-aioson-id="attention-uncertain">
+            <span class="zinco">{formatBytes(uncertain.bytes)}</span> incertos esperando revisão
+          </div>
+          <p class="soft" style="margin: 8px 0 0">
+            O regenerável já sai sozinho. Os incertos e os protegidos continuam com você. {plural(uncertain.count, 'item incerto', 'itens incertos')},
+            {totals.count} marcados de {selectableCount} candidatos.
+          </p>
+        {:else}
+          <div class="attn-num" style="margin-top: 12px">Lista pronta: <span class="zinco">{formatBytes(totals.bytes)}</span></div>
+          <p class="soft" style="margin: 8px 0 0">
+            {totals.count} itens marcados de {selectableCount} candidatos, mais {visible.length - selectableCount} protegidos que nunca
+            saem. Projetos ativos não vêm marcados.
+          </p>
+        {/if}
         <dl class="kv">
           <dt>varredura</dt>
           <dd data-aioson-id="scan-origin">hoje, {formatClock(report.startedAtMs)} · {SCAN_ORIGIN[report.trigger]}</dd>
@@ -116,7 +134,15 @@
       </section>
     {/if}
 
-    <a class="panel span-5 link widget-link" href="/docker" data-aioson-id="widget-docker" data-state={dockerDisk ? 'ready' : 'empty'}>
+    <AutoCleanWidget
+      batches={$history}
+      nowMs={$now}
+      isOn={$autoCleanOn}
+      warningGb={status.warningGb}
+      waiting={$autoCleanWaiting}
+    />
+
+    <a class="panel span-12 link widget-link" href="/docker" data-aioson-id="widget-docker" data-state={dockerDisk ? 'ready' : 'empty'}>
       <span class="eyebrow">{dockerDisk && !dockerDisk.isOnC ? 'docker' : 'maior ocupante'}</span>
       {#if dockerDisk}
         <div class="mini-stat" style="margin-top: 12px">

@@ -24,6 +24,13 @@
         "generic_secret_assignment"
       ],
       "reason": "Falso positivo confirmado em 2026-12-04: o AC-PG-09 descreve o padrão --password= que o app mascara, sem valor."
+    },
+    {
+      "path": "tests/e2e/pressure.spec.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "Falso positivo confirmado em 2026-12-06: o campo de opção com o marcador SECRET-PHASE-n é sintético, passado à árvore falsa do Play para provar a redação (AC-PG-09), não um segredo."
     }
   ],
   "blockPaths": [

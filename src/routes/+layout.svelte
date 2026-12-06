@@ -3,20 +3,30 @@
   import '@fontsource-variable/jetbrains-mono';
   import '$lib/styles/tokens.css';
   import '$lib/styles/app.css';
+  import '$lib/styles/pressure.css';
+  import '$lib/styles/away.css';
   import { onMount } from 'svelte';
   import { afterNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
   import AppNav from '$lib/components/AppNav.svelte';
+  import AwayBanner from '$lib/components/AwayBanner.svelte';
+  import AwayModal from '$lib/components/AwayModal.svelte';
+  import AwayReturnModal from '$lib/components/AwayReturnModal.svelte';
   import ScanNowButton from '$lib/components/ScanNowButton.svelte';
   import Toast from '$lib/components/Toast.svelte';
   import { onNavigate } from '$lib/api';
   import { diskStatus, now, settingsView, startAppState } from '$lib/app-state';
   import { STATE_CHIP, STATE_LABEL, bytesToGb, formatGbNumber, formatReadingAgo } from '$lib/format';
+  import { MEMORY_STATE_CHIP, MEMORY_STATE_LABEL, pressureView, startPressureState } from '$lib/pressure';
+  import { awayModalOpen, awayUntilText, getAwayReport, keepAway, setAwayMode, switchOffAway, type AwayDuration, type AwayReport } from '$lib/away';
+  import { showToast } from '$lib/toasts';
 
   let { children } = $props();
 
   const TITLES: Record<string, string> = {
     '/': 'Painel',
+    '/health': 'Saúde',
+    '/health/report': 'Relatório da ausência',
     '/review': 'Revisão',
     '/batch': 'Limpeza',
     '/docker': 'Docker',
@@ -25,9 +35,67 @@
     '/settings': 'Configurações',
   };
 
-  // O popover da bandeja é outra janela e não leva o shell.
-  const isTrayWindow = $derived(page.url.pathname.startsWith('/tray'));
+  // O popover da bandeja e o aviso da emergência são outras janelas e não levam o shell.
+  const isOverlayWindow = $derived(page.url.pathname.startsWith('/tray') || page.url.pathname.startsWith('/alert'));
   const title = $derived(TITLES[page.url.pathname] ?? 'Painel');
+  const pressure = $derived($pressureView);
+  const memoryPct = $derived(pressure?.sample ? Math.round(pressure.sample.memoryPct) : null);
+  const healthBadge = $derived(
+    memoryPct !== null && (pressure?.memoryState === 'critical' || pressure?.memoryState === 'emergency') ? `${memoryPct}%` : null,
+  );
+
+  // Modo ausente: faixa em todas as telas, modal de ligar e o resumo da volta (AC-PG-35, AC-PG-38).
+  const away = $derived(pressure?.away?.on ? pressure.away : null);
+  let awayBusy = $state(false);
+  let returnReport = $state<AwayReport | null>(null);
+  let reportFor: number | null = null;
+
+  async function turnOn(duration: AwayDuration) {
+    awayBusy = true;
+    try {
+      const view = await setAwayMode(duration);
+      awayModalOpen.set(false);
+      showToast(`Modo ausente ligado ${view ? awayUntilText(view) : ''}.`.replace(' .', '.'));
+    } catch (reason) {
+      showToast(String(reason), { tone: 'alert' });
+    } finally {
+      awayBusy = false;
+    }
+  }
+
+  async function turnOff() {
+    awayBusy = true;
+    await switchOffAway();
+    awayBusy = false;
+  }
+
+  async function keep(message: string | null) {
+    try {
+      await keepAway();
+      if (message) showToast(message);
+    } catch (reason) {
+      showToast(String(reason), { tone: 'alert' });
+    }
+  }
+
+  // A volta detectada pelo núcleo traz a janela; o resumo lê o relatório uma vez por volta.
+  $effect(() => {
+    const returnedAt = away?.returnedAtMs ?? null;
+    if (returnedAt === null || returnedAt === reportFor) return;
+    reportFor = returnedAt;
+    returnReport = null;
+    getAwayReport().then(
+      (report) => (returnReport = report),
+      () => (returnReport = null),
+    );
+  });
+
+  // A bandeja abre "Estou saindo…" na janela principal pela rota `?away=open`.
+  $effect(() => {
+    if (page.url.searchParams.get('away') !== 'open') return;
+    awayModalOpen.set(true);
+    goto(page.url.pathname, { replaceState: true });
+  });
 
   // Entrada curta entre telas (220 ms; zerada com prefers-reduced-motion).
   let entering = $state(false);
@@ -44,16 +112,20 @@
 
   onMount(() => {
     // Um lote interrompido na última vez abre direto na tela do lote (AC-32).
+    const isOverlay = () => page.url.pathname.startsWith('/tray') || page.url.pathname.startsWith('/alert');
     const stopAppState = startAppState(() => {
-      if (!page.url.pathname.startsWith('/tray')) goto('/batch');
+      if (!isOverlay()) goto('/batch');
     });
-    // O evento "navigate" é da janela principal; o `listen` global também o entrega ao popover,
-    // que precisa continuar na própria rota.
+    // O evento "navigate" é da janela principal; o `listen` global também o entrega ao popover e
+    // ao aviso, que precisam continuar na própria rota.
+    // Memória, CPU e árvores do Play, lidas a cada 2 s pelo núcleo (AC-PG-01).
+    const stopPressure = startPressureState();
     const stopNavigate = onNavigate((route) => {
-      if (!page.url.pathname.startsWith('/tray')) goto(route);
+      if (!isOverlay()) goto(route);
     });
     return () => {
       stopAppState();
+      stopPressure();
       stopNavigate.then((unlisten) => unlisten());
     };
   });
@@ -64,12 +136,13 @@
   });
 </script>
 
-{#if isTrayWindow}
+{#if isOverlayWindow}
   {@render children()}
 {:else}
   <div class="app">
-    <AppNav intervalSecs={$diskStatus?.intervalSecs ?? null} />
+    <AppNav intervalSecs={$diskStatus?.intervalSecs ?? null} {healthBadge} isAway={away !== null} />
     <div class="main">
+      {#if away}<AwayBanner {away} isBusy={awayBusy} onTurnOff={turnOff} />{/if}
       <header class="topbar" data-aioson-id="topbar">
         <div class="title">
           <span id="top-title">{title}</span>
@@ -77,6 +150,14 @@
             <span id="top-state">
               <span class="mono">C: {formatGbNumber(bytesToGb($diskStatus.freeBytes))} GB</span>
               <span class="chip {STATE_CHIP[$diskStatus.state]}"><span class="dot"></span>{STATE_LABEL[$diskStatus.state]}</span>
+            </span>
+          {/if}
+          {#if memoryPct !== null && pressure?.memoryState}
+            <span id="top-pressure">
+              <span class="mono">RAM {memoryPct}%</span>
+              <span class="chip {MEMORY_STATE_CHIP[pressure.memoryState]}" data-aioson-id="top-mem"
+                ><span class="dot"></span>{MEMORY_STATE_LABEL[pressure.memoryState]}</span
+              >
             </span>
           {/if}
         </div>
@@ -89,4 +170,22 @@
     </div>
   </div>
   <Toast message={$settingsView?.warning ?? null} tone="alert" />
+  {#if $awayModalOpen}
+    <AwayModal
+      startWithWindows={$settingsView?.settings.startWithWindows ?? true}
+      nowMs={$now}
+      isBusy={awayBusy}
+      onConfirm={turnOn}
+      onCancel={() => awayModalOpen.set(false)}
+    />
+  {:else if away?.returnedAtMs}
+    <AwayReturnModal
+      {away}
+      report={returnReport}
+      isBusy={awayBusy}
+      onReport={() => keep(null)}
+      onKeep={() => keep(`Modo ausente continua ligado ${awayUntilText(away)}.`)}
+      onTurnOff={turnOff}
+    />
+  {/if}
 {/if}
