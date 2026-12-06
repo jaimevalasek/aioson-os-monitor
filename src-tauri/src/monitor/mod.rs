@@ -14,6 +14,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::app_state::{AppState, SCAN_BLOCKED_BY_BATCH, lock};
+use crate::pressure::autoclean_service;
 use crate::quarantine::service as quarantine_service;
 use crate::scan::service as scan_service;
 use crate::settings::Settings;
@@ -70,7 +71,7 @@ pub fn build_status(space: DiskSpace, settings: &Settings, read_at_ms: u64) -> D
     }
 }
 
-fn now_ms() -> u64 {
+pub(crate) fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
@@ -79,7 +80,8 @@ fn now_ms() -> u64 {
 
 /// Cruzamentos (RULE-08): a análise automática por regras, seguida da revisão por IA em segundo
 /// plano (AC-03, `scan::service`), e a notificação de crítico. A análise e a IA só leem metadados;
-/// nada aqui remove arquivos (RULE-01).
+/// nada aqui remove arquivos (RULE-01). A análise do cruzamento marca a limpeza automática do
+/// regenerável, que roda depois dela, da IA e da pressão, no laço de pressão (RULE-06, AC-PG-44).
 fn react_to_crossing(app: &AppHandle, status: &DiskStatus) {
     let monitor = app.state::<MonitorState>();
     let state = app.state::<AppState>();
@@ -93,7 +95,10 @@ fn react_to_crossing(app: &AppHandle, status: &DiskStatus) {
     });
     if let Some(trigger) = decision.scan {
         match scan_service::start_with_trigger(app, trigger) {
-            Ok(_) => lock(&monitor.tracker).scan_started(now),
+            Ok(_) => {
+                lock(&monitor.tracker).scan_started(now);
+                autoclean_service::mark_pending(app, now);
+            }
             // Um lote em andamento: a análise sai na próxima leitura. Uma análise já rodando basta.
             Err(reason) if reason == SCAN_BLOCKED_BY_BATCH => lock(&monitor.tracker).scan_deferred(trigger),
             Err(_) => {}

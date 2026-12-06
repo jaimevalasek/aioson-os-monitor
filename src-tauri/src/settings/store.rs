@@ -13,6 +13,7 @@ use super::validate;
 
 /// Variável que troca a pasta de dados (usada pelos testes de runtime).
 pub const DATA_DIR_ENV: &str = "AIOSON_OS_MONITOR_DATA_DIR";
+const LEGACY_DATA_DIR_ENV: &str = "CLEAN_DEV_DATA_DIR";
 pub const SETTINGS_FILE: &str = "settings.json";
 pub const SETTINGS_VERSION: u32 = 1;
 
@@ -80,12 +81,12 @@ pub struct LoadedSettings {
     pub warning: Option<String>,
 }
 
-/// Pasta de dados: `AIOSON_OS_MONITOR_DATA_DIR` quando definida, senão a pasta padrão do app.
+/// Pasta de dados: aceita também a variável usada pelas versões anteriores.
 pub fn resolve_data_dir(default_dir: PathBuf) -> PathBuf {
-    match std::env::var_os(DATA_DIR_ENV) {
-        Some(dir) if !dir.is_empty() => PathBuf::from(dir),
-        _ => default_dir,
-    }
+    std::env::var_os(DATA_DIR_ENV)
+        .filter(|dir| !dir.is_empty())
+        .or_else(|| std::env::var_os(LEGACY_DATA_DIR_ENV).filter(|dir| !dir.is_empty()))
+        .map_or(default_dir, PathBuf::from)
 }
 
 pub fn settings_path(data_dir: &Path) -> PathBuf {

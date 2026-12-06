@@ -1,4 +1,5 @@
-//! Ícone da bandeja (um por estado, com forma própria além da cor) e popover de resumo.
+//! Ícone da bandeja (um por estado, com forma própria além da cor) e popover de resumo. O ícone e o
+//! tooltip mostram o pior estado entre o disco e a pressão de memória e CPU (AC-PG-30).
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -12,6 +13,8 @@ use tauri_plugin_positioner::{Position, WindowExt};
 use super::DiskReading;
 use super::crossing::{BYTES_PER_GB, DiskState};
 use crate::app_state::AppState;
+use crate::pressure::classify::{CpuState, MemoryState};
+use crate::pressure::service::{PressureState, PressureView};
 
 pub const TRAY_ID: &str = "aioson-os-monitor";
 pub const MAIN_WINDOW: &str = "main";
@@ -27,15 +30,47 @@ const ICON_CRITICAL: &[u8] = include_bytes!("../../icons/tray-critical.png");
 static POPOVER_HIDDEN_AT: Mutex<Option<Instant>> = Mutex::new(None);
 const REOPEN_GUARD: Duration = Duration::from_millis(300);
 
-fn icon_for(reading: &DiskReading) -> Image<'static> {
-    let bytes = match reading {
-        Ok(status) => match status.state {
-            DiskState::Healthy => ICON_HEALTHY,
-            DiskState::Warning => ICON_WARNING,
-            DiskState::Critical => ICON_CRITICAL,
-        },
-        // Sem leitura: o ícone neutro, sem selo; o tooltip explica.
-        Err(_) => ICON_HEALTHY,
+/// Último ícone e tooltip aplicados: a bandeja só muda quando algo muda.
+static APPLIED: Mutex<Option<(DiskState, String)>> = Mutex::new(None);
+
+/// O estado da pressão na escala do disco: atenção é aviso; crítico, emergência e CPU saturada
+/// são crítico.
+pub fn pressure_level(view: &PressureView) -> DiskState {
+    let memory = match view.memory_state {
+        Some(MemoryState::Critical | MemoryState::Emergency) => DiskState::Critical,
+        Some(MemoryState::Attention) => DiskState::Warning,
+        _ => DiskState::Healthy,
+    };
+    let cpu = match view.cpu_state {
+        Some(CpuState::Saturated | CpuState::Emergency) => DiskState::Critical,
+        _ => DiskState::Healthy,
+    };
+    worst(memory, cpu)
+}
+
+fn rank(state: DiskState) -> u8 {
+    match state {
+        DiskState::Healthy => 0,
+        DiskState::Warning => 1,
+        DiskState::Critical => 2,
+    }
+}
+
+fn worst(a: DiskState, b: DiskState) -> DiskState {
+    if rank(b) > rank(a) { b } else { a }
+}
+
+/// O pior estado entre o disco (sem leitura: neutro) e a pressão.
+pub fn worst_state(reading: &DiskReading, pressure: Option<&PressureView>) -> DiskState {
+    let disk = reading.as_ref().map(|status| status.state).unwrap_or(DiskState::Healthy);
+    pressure.map_or(disk, |view| worst(disk, pressure_level(view)))
+}
+
+fn icon_for(state: DiskState) -> Image<'static> {
+    let bytes = match state {
+        DiskState::Healthy => ICON_HEALTHY,
+        DiskState::Warning => ICON_WARNING,
+        DiskState::Critical => ICON_CRITICAL,
     };
     Image::from_bytes(bytes).expect("embedded tray icon is a valid PNG")
 }
@@ -62,6 +97,23 @@ pub fn tooltip(reading: &DiskReading) -> String {
     }
 }
 
+/// Tooltip com o disco e a pressão: "… · memória 91% (crítico) · CPU 40%".
+pub fn combined_tooltip(reading: &DiskReading, pressure: Option<&PressureView>) -> String {
+    let disk = tooltip(reading);
+    let Some(sample) = pressure.and_then(|view| view.sample) else { return disk };
+    let view = pressure.expect("sample comes from the view");
+    let memory_state = match view.memory_state {
+        Some(MemoryState::Attention) => " (atenção)",
+        Some(MemoryState::Critical) => " (crítico)",
+        Some(MemoryState::Emergency) => " (emergência)",
+        _ => "",
+    };
+    let cpu_state = if matches!(view.cpu_state, Some(CpuState::Saturated | CpuState::Emergency)) { " (saturada)" } else { "" };
+    let cpu = sample.cpu_pct.map(|cpu| format!(" · CPU {}%{cpu_state}", cpu.round() as i64)).unwrap_or_default();
+    let away = if view.away.as_ref().is_some_and(|away| away.on) { " · modo ausente ligado" } else { "" };
+    format!("{disk} · memória {}%{memory_state}{cpu}{away}", sample.memory_pct.round() as i64)
+}
+
 pub fn create(app: &App) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Abrir o Aioson OS Monitor", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Sair do Aioson OS Monitor", true, None::<&str>)?;
@@ -70,7 +122,7 @@ pub fn create(app: &App) -> tauri::Result<()> {
     let reading = app.state::<AppState>().reading();
 
     TrayIconBuilder::with_id(TRAY_ID)
-        .icon(icon_for(&reading))
+        .icon(icon_for(worst_state(&reading, None)))
         .tooltip(tooltip(&reading))
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -95,11 +147,26 @@ pub fn create(app: &App) -> tauri::Result<()> {
     Ok(())
 }
 
-pub fn update(app: &AppHandle, reading: &DiskReading) {
-    if let Some(tray) = app.tray_by_id(TRAY_ID) {
-        let _ = tray.set_icon(Some(icon_for(reading)));
-        let _ = tray.set_tooltip(Some(tooltip(reading)));
+/// Nova leitura do disco.
+pub fn update(app: &AppHandle, _reading: &DiskReading) {
+    refresh(app);
+}
+
+/// Aplica o pior estado entre o disco e a pressão ao ícone e ao tooltip, se mudou.
+pub fn refresh(app: &AppHandle) {
+    let reading = app.state::<AppState>().reading();
+    let pressure = app.try_state::<PressureState>().and_then(|state| state.view());
+    let state = worst_state(&reading, pressure.as_ref());
+    let text = combined_tooltip(&reading, pressure.as_ref());
+    let mut applied = APPLIED.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(tray) = app.tray_by_id(TRAY_ID) else { return };
+    if applied.as_ref().is_none_or(|(prev, _)| *prev != state) {
+        let _ = tray.set_icon(Some(icon_for(state)));
     }
+    if applied.as_ref().is_none_or(|(_, prev)| *prev != text) {
+        let _ = tray.set_tooltip(Some(text.as_str()));
+    }
+    *applied = Some((state, text));
 }
 
 #[derive(Clone, Serialize)]

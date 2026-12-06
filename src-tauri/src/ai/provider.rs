@@ -182,6 +182,11 @@ static NEXT_SCRATCH: AtomicU64 = AtomicU64::new(0);
 
 /// Cria `<base>\aioson-os-monitor-ai-…\work` vazia; o schema do Codex fica ao lado, fora da pasta de trabalho.
 pub fn prepare(provider: AiProvider, program: PathBuf, base: &Path) -> io::Result<Invocation> {
+    prepare_with_schema(provider, program, base, RESPONSE_SCHEMA)
+}
+
+/// O mesmo preparo com outro schema de resposta (a IA conselheira de pressão usa o dela).
+pub fn prepare_with_schema(provider: AiProvider, program: PathBuf, base: &Path, schema: &str) -> io::Result<Invocation> {
     let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     let seq = NEXT_SCRATCH.fetch_add(1, Ordering::SeqCst);
     let scratch = base.join(format!("aioson-os-monitor-ai-{}-{nanos}-{seq}", std::process::id()));
@@ -190,10 +195,10 @@ pub fn prepare(provider: AiProvider, program: PathBuf, base: &Path) -> io::Resul
     let args = match provider {
         AiProvider::Codex => {
             let schema_path = scratch.join("schema.json");
-            fs::write(&schema_path, RESPONSE_SCHEMA)?;
+            fs::write(&schema_path, schema)?;
             codex_args(&schema_path, &workdir)
         }
-        _ => claude_args(RESPONSE_SCHEMA),
+        _ => claude_args(schema),
     };
     Ok(Invocation { program, args, workdir, scratch })
 }
@@ -277,18 +282,26 @@ pub fn run_process(invocation: &Invocation, stdin: &str, deadline: Instant, canc
 /// O provedor real: a CLI instalada, numa pasta temporária vazia que é apagada no fim.
 pub struct CliRunner {
     pub temp_base: PathBuf,
+    /// Schema da resposta: o da revisão de disco por padrão.
+    pub schema: &'static str,
 }
 
 impl Default for CliRunner {
     fn default() -> Self {
-        Self { temp_base: env::temp_dir() }
+        Self { temp_base: env::temp_dir(), schema: RESPONSE_SCHEMA }
+    }
+}
+
+impl CliRunner {
+    pub fn with_schema(schema: &'static str) -> Self {
+        Self { schema, ..Self::default() }
     }
 }
 
 impl AiRunner for CliRunner {
     fn run(&self, provider: AiProvider, prompt: &str, deadline: Instant, cancel: &AtomicBool) -> Result<String, ProviderFailure> {
         let program = resolve_executable(provider).ok_or(ProviderFailure::NotInstalled)?;
-        let invocation = prepare(provider, program, &self.temp_base).map_err(|err| ProviderFailure::Failed(err.to_string()))?;
+        let invocation = prepare_with_schema(provider, program, &self.temp_base, self.schema).map_err(|err| ProviderFailure::Failed(err.to_string()))?;
         let result = run_process(&invocation, prompt, deadline, cancel);
         let _ = fs::remove_dir_all(&invocation.scratch);
         result

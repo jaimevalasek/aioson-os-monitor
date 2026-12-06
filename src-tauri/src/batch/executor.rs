@@ -1,7 +1,8 @@
 //! Execução do lote confirmado (CAP-execution): confere cada item de novo (RULE-05), apaga, move o
 //! incerto para a quarentena (copia, confere, apaga a origem, RULE-06) ou roda o comando oficial,
 //! pede a elevação uma vez para os itens que precisam dela, para no "Cancelar" depois do item atual,
-//! grava o diário antes de cada passo e registra o lote no Histórico.
+//! grava o diário antes de cada passo e registra o lote no Histórico. O lote automático passa,
+//! antes da revalidação de cada item, pelas exclusões da limpeza automática (`run_guarded`).
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -19,6 +20,9 @@ use crate::scan::protect::Protector;
 pub const CANCELLED: &str = "cancelado";
 pub const UAC_REFUSED: &str = "permissão recusada";
 pub const NOT_STARTED: &str = "o app fechou antes deste item; ele só roda num novo lote confirmado";
+
+/// Conferência extra de cada item na hora de agir: `Some(motivo)` pula o item.
+pub type ItemGuard<'g> = &'g dyn Fn(&BatchItem) -> Option<String>;
 
 /// Recebe cada mudança do lote (a tela acompanha por evento).
 pub trait BatchObserver {
@@ -75,6 +79,7 @@ fn save_record(env: &ExecEnv<'_>, batch_id: &str, index: usize, item: &BatchItem
 
 struct Run<'r> {
     env: &'r ExecEnv<'r>,
+    guard: ItemGuard<'r>,
     observer: &'r mut dyn BatchObserver,
     journal: Journal,
     view: BatchView,
@@ -123,6 +128,10 @@ impl Run<'_> {
 
     fn item(&mut self, index: usize, item: &BatchItem) -> Result<(), String> {
         self.begin_step(index, ItemStep::Revalidating)?;
+        if let Some(reason) = (self.guard)(item) {
+            self.settle(index, item, ItemOutcome::skipped(reason));
+            return Ok(());
+        }
         if item.action == ItemAction::Quarantine {
             let outcome = self.quarantine_item(index, item)?;
             self.settle(index, item, outcome);
@@ -209,6 +218,10 @@ impl Run<'_> {
         let mut kept: Vec<(usize, Vec<PathBuf>, Option<String>)> = Vec::new();
         for (index, item) in items.iter().enumerate().take(end).skip(start) {
             self.begin_step(index, ItemStep::Revalidating)?;
+            if let Some(reason) = (self.guard)(item) {
+                self.settle(index, item, ItemOutcome::skipped(reason));
+                continue;
+            }
             match revalidate::revalidate(item, &self.context()) {
                 Revalidation::Skip(reason) => self.settle(index, item, ItemOutcome::skipped(reason)),
                 Revalidation::Proceed { entries, note } => kept.push((index, entries, note)),
@@ -267,6 +280,12 @@ impl Run<'_> {
 
 /// Executa o lote confirmado e devolve o resultado, já registrado no Histórico.
 pub fn run(batch: ConfirmedBatch, env: &ExecEnv<'_>, observer: &mut dyn BatchObserver) -> BatchView {
+    run_guarded(batch, env, &|_| None, observer)
+}
+
+/// Como [`run`], conferindo `guard` em cada item antes da revalidação (as exclusões da limpeza
+/// automática, RULE-06 e RULE-13: conferidas de novo na hora de sair).
+pub fn run_guarded(batch: ConfirmedBatch, env: &ExecEnv<'_>, guard: ItemGuard<'_>, observer: &mut dyn BatchObserver) -> BatchView {
     let mut view = BatchView::for_batch(&batch);
     view.free_before_bytes = (env.free_space)();
     observer.changed(&view);
@@ -287,6 +306,7 @@ pub fn run(batch: ConfirmedBatch, env: &ExecEnv<'_>, observer: &mut dyn BatchObs
     history::audit(env.data_dir, (env.clock)(), &AuditEvent::batch_confirmed(&batch));
     let mut run = Run {
         env,
+        guard,
         observer,
         journal,
         view,
@@ -407,6 +427,7 @@ fn recovery_note(item: &BatchItem, step: ItemStep, outcome: &ItemOutcome) -> Str
 /// Devolve `None` quando o diário era de um lote que já tinha terminado.
 pub fn recover(state: JournalState, env: &ExecEnv<'_>, observer: &mut dyn BatchObserver) -> Option<BatchView> {
     let mut view = BatchView::new(&state.id, state.trigger, state.confirmed_at_ms, &state.items);
+    view.origin = state.origin;
     view.free_before_bytes = state.free_before_bytes;
     for (item, outcome) in view.items.iter_mut().zip(&state.outcomes) {
         if let Some(outcome) = outcome {

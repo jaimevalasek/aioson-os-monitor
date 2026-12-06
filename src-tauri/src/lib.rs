@@ -6,11 +6,12 @@ pub mod docker;
 pub mod elevated;
 pub mod history;
 pub mod monitor;
+pub mod pressure;
 pub mod quarantine;
 pub mod scan;
 pub mod settings;
 
-use tauri::{AppHandle, Manager, State, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindowBuilder, WindowEvent};
 
 use ai::service::{self as ai_service, AiCalls, AiState};
 use app_state::AppState;
@@ -20,6 +21,15 @@ use docker::engine::PruneOption;
 use docker::service::{self as docker_service, DockerState, DockerStatusView};
 use monitor::tray;
 use monitor::{DiskStatus, MonitorState};
+use pressure::autoclean_service::AutoCleanState;
+use pressure::away::{AwayDuration, AwayView};
+use pressure::away_report::AwayReport;
+use pressure::away_service::{self, AwayState};
+use pressure::config::PressureDraft;
+use pressure::hook_install::{self, AgentCli, HookStatus};
+use pressure::relief::KillReport;
+use pressure::service::{self as pressure_service, CommandOutcome, LadderCommand, PressureSnapshot, PressureState};
+use pressure::settings_service::{self as pressure_settings, PressureSettingsView};
 use quarantine::QuarantineView;
 use quarantine::service::{self as quarantine_service, RestoreResultView};
 use scan::service::{self as scan_service, ScanSnapshot};
@@ -211,22 +221,191 @@ fn open_docker_desktop(app: AppHandle) -> Result<(), String> {
     docker_service::open_desktop(&app)
 }
 
+/// Saúde (AC-PG-32): a última leitura de pressão e os últimos 10 min do gravador de voo.
+#[tauri::command]
+fn get_pressure_snapshot(state: State<'_, PressureState>, away: State<'_, AwayState>) -> PressureSnapshot {
+    PressureSnapshot { last_stop: away.last_stop(), ..state.snapshot() }
+}
+
+/// "Ligar modo ausente" no modal (AC-PG-35): grava o modo e o fim antes de valer.
+#[tauri::command]
+fn set_away_mode(app: AppHandle, duration: AwayDuration) -> Result<Option<AwayView>, String> {
+    away_service::turn_on(&app, duration)
+}
+
+/// "Desligar" o modo ausente na faixa, na Saúde, na bandeja ou na volta (AC-PG-37).
+#[tauri::command]
+fn turn_off_away(app: AppHandle) -> Result<Option<AwayView>, String> {
+    away_service::turn_off(&app)
+}
+
+/// "Manter ligado" e "Ver relatório" no resumo da volta (AC-PG-38).
+#[tauri::command]
+fn keep_away(app: AppHandle) -> Option<AwayView> {
+    away_service::keep(&app)
+}
+
+/// O relatório da última ausência (AC-PG-39).
+#[tauri::command(async)]
+fn get_away_report(app: AppHandle) -> AwayReport {
+    away_service::report(&app)
+}
+
+/// "Tentar de novo" nos erros de leitura da Saúde (AC-PG-33): a próxima leitura sai agora.
+#[tauri::command]
+fn refresh_pressure(app: AppHandle) {
+    pressure_service::refresh(&app);
+}
+
+/// "Frear" e "Frear de novo" numa árvore (AC-PG-12): prioridade abaixo do normal e Efficiency mode.
+#[tauri::command(async)]
+fn brake_tree(app: AppHandle, tree_id: String) -> Result<(), String> {
+    pressure_service::command(&app, LadderCommand::Brake(tree_id)).map(drop)
+}
+
+/// "Desfazer" e "Soltar freio" (AC-PG-12): devolve ao freio preventivo ou à prioridade normal.
+#[tauri::command(async)]
+fn release_tree(app: AppHandle, tree_id: String) -> Result<(), String> {
+    pressure_service::command(&app, LadderCommand::Release(tree_id)).map(drop)
+}
+
+/// "Pausar", confirmado no modal (RULE-15): congela a árvore até o teto.
+#[tauri::command(async)]
+fn pause_tree(app: AppHandle, tree_id: String) -> Result<(), String> {
+    pressure_service::command(&app, LadderCommand::Pause(tree_id)).map(drop)
+}
+
+/// "Retomar agora" e "Retomar".
+#[tauri::command(async)]
+fn resume_tree(app: AppHandle, tree_id: String) -> Result<(), String> {
+    pressure_service::command(&app, LadderCommand::Resume(tree_id)).map(drop)
+}
+
+/// "Encerrar" e "Encerrar os N", confirmados no modal (RULE-15). Devolve o que saiu e a memória.
+#[tauri::command(async)]
+fn kill_trees(app: AppHandle, tree_ids: Vec<String>, from_ladder: bool) -> Result<KillReport, String> {
+    match pressure_service::command(&app, LadderCommand::Kill { tree_ids, from_ladder })? {
+        CommandOutcome::Killed(report) => Ok(report),
+        CommandOutcome::Done => Ok(KillReport::default()),
+    }
+}
+
+/// "Cancelar" na contagem da emergência (AC-PG-22): desarma e arma de novo em 2 min.
+#[tauri::command(async)]
+fn cancel_emergency(app: AppHandle) -> Result<(), String> {
+    pressure_service::command(&app, LadderCommand::CancelEmergency).map(drop)
+}
+
+/// "Encerrar agora" na contagem (AC-PG-21): confere numa leitura nova e encerra.
+#[tauri::command(async)]
+fn kill_emergency_now(app: AppHandle) -> Result<(), String> {
+    pressure_service::command(&app, LadderCommand::KillEmergencyNow).map(drop)
+}
+
+/// "Desfazer" do teto de CPU (AC-PG-25).
+#[tauri::command(async)]
+fn uncap_tree(app: AppHandle, tree_id: String) -> Result<(), String> {
+    pressure_service::command(&app, LadderCommand::Uncap(tree_id)).map(drop)
+}
+
+/// "Aviso às sessões dos agentes" (AC-PG-26): o estado do hook em cada CLI.
+#[tauri::command(async)]
+fn get_session_notice_status() -> Vec<HookStatus> {
+    AgentCli::ALL.into_iter().map(hook_install::status).collect()
+}
+
+/// "Instalar", confirmado no modal: mescla a entrada do Aioson OS Monitor no arquivo da CLI.
+#[tauri::command(async)]
+fn install_session_notice(app: AppHandle, cli: AgentCli) -> Result<Vec<HookStatus>, String> {
+    let exe = std::env::current_exe().map_err(|err| format!("não deu para achar o Aioson OS Monitor ({err})"))?;
+    let data_dir = app.state::<AppState>().data_dir().to_path_buf();
+    hook_install::install(cli, &exe, &data_dir)?;
+    pressure_service::refresh(&app);
+    Ok(get_session_notice_status())
+}
+
+/// "Remover", confirmado no modal: tira só a entrada do Aioson OS Monitor.
+#[tauri::command(async)]
+fn remove_session_notice(app: AppHandle, cli: AgentCli) -> Result<Vec<HookStatus>, String> {
+    hook_install::remove(cli)?;
+    pressure_service::refresh(&app);
+    Ok(get_session_notice_status())
+}
+
+/// Configurações de pressão (AC-PG-50 a AC-PG-52).
+#[tauri::command]
+fn get_pressure_settings(app: AppHandle) -> PressureSettingsView {
+    pressure_settings::view(&app)
+}
+
+/// "Salvar" das Configurações de pressão: valida de novo e vale na próxima leitura.
+#[tauri::command]
+fn save_pressure_settings(app: AppHandle, draft: PressureDraft) -> Result<PressureSettingsView, SaveError> {
+    pressure_settings::save(&app, &draft)
+}
+
+/// Interruptor do freio preventivo: vale na hora (AC-PG-51).
+#[tauri::command]
+fn set_preventive_brake(app: AppHandle, on: bool) -> Result<PressureSettingsView, String> {
+    pressure_settings::set_preventive_brake(&app, on)
+}
+
+/// Interruptor da IA conselheira: vale na hora; desligada, a escada segue só com regras (AC-PG-43, AC-PG-51).
+#[tauri::command]
+fn set_ai_advisor(app: AppHandle, on: bool) -> Result<PressureSettingsView, String> {
+    pressure_settings::set_ai_advisor(&app, on)
+}
+
+/// Interruptor da limpeza automática do regenerável: vale na hora (AC-PG-47, AC-PG-51).
+#[tauri::command]
+fn set_auto_clean(app: AppHandle, on: bool) -> Result<PressureSettingsView, String> {
+    pressure_settings::set_auto_clean(&app, on)
+}
+
+/// "Adicionar" no "nunca tocar": um executável ou uma pasta.
+#[tauri::command]
+fn add_never_touch(app: AppHandle, value: String) -> Result<PressureSettingsView, String> {
+    pressure_settings::add_never_touch(&app, &value)
+}
+
+/// "Nunca tocar" numa árvore da Saúde: guarda "{executável} em {pasta}".
+#[tauri::command]
+fn add_never_touch_tree(app: AppHandle, tree_id: String) -> Result<PressureSettingsView, String> {
+    pressure_settings::add_never_touch_tree(&app, &tree_id)
+}
+
+/// "Remover" ou "Tirar de nunca tocar", confirmado no modal (RULE-15).
+#[tauri::command]
+fn remove_never_touch(app: AppHandle, label: String) -> Result<PressureSettingsView, String> {
+    pressure_settings::remove_never_touch(&app, &label)
+}
+
 /// Estado do app, recuperação do que ficou pela metade, primeira leitura, bandeja e janelas.
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let data_dir = settings::store::resolve_data_dir(app.path().app_data_dir()?);
     let loaded = settings::store::load(&data_dir);
+    app.manage(PressureState::new(&data_dir));
+    app.manage(AwayState::new(&data_dir));
+    // O cruzamento da primeira leitura (abaixo do aviso ao abrir) já marca a limpeza automática.
+    app.manage(AutoCleanState::default());
     app.manage(AppState::new(data_dir, loaded));
     app.manage(MonitorState::default());
     app.manage(AiState::default());
     app.manage(DockerState::default());
     // Os botões da notificação de crítico existem antes da primeira leitura (AC-02).
     monitor::notify::init(app.handle())?;
+    // "Desfazer" e "Ver detalhes" das notificações de pressão (AC-PG-29).
+    pressure::alerts::init(app.handle())?;
     // Um lote que o app deixou pela metade aparece como interrompido já na primeira tela (AC-32).
     batch_service::recover_on_start(app.handle());
     // Uma compactação do disco do Docker que o app deixou pela metade (AC-41).
     docker_service::recover_on_start(app.handle());
     // Itens vencidos com o app fechado saem do D: agora (AC-36).
     quarantine_service::start(app.handle());
+    // Antes das janelas: devolve as prioridades que uma parada do app deixou freadas (AC-PG-17),
+    // abre o gravador, guarda "Antes da última parada" (AC-PG-49) e o modo ausente ligado (AC-PG-37);
+    // o primeiro `get_pressure_snapshot` da interface já encontra tudo isso.
+    pressure_service::start(app.handle());
     let _ = monitor::read_now(app.handle());
     tray::create(app)?;
     // As janelas do tauri.conf.json têm `create: false` e nascem aqui, depois do `manage`:
@@ -235,7 +414,23 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         WebviewWindowBuilder::from_config(app.handle(), &config)?.build()?;
     }
     monitor::spawn_loop(app.handle().clone());
+    // Memória, CPU e árvores do Play a cada 2 s, com a janela aberta ou fechada (AC-PG-01).
+    pressure_service::spawn_loop(app.handle().clone());
     Ok(())
+}
+
+fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
+    match (window.label(), event) {
+        // Fechar a janela principal deixa o app na bandeja.
+        (tray::MAIN_WINDOW, WindowEvent::CloseRequested { api, .. }) => {
+            api.prevent_close();
+            let _ = window.hide();
+        }
+        (tray::POPOVER_WINDOW, WindowEvent::Focused(false)) => {
+            tray::hide_popover(window.app_handle());
+        }
+        _ => {}
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -248,17 +443,7 @@ pub fn run() {
         .plugin(tauri_plugin_positioner::init())
         .plugin(tauri_plugin_notification::init())
         .setup(setup)
-        .on_window_event(|window, event| match (window.label(), event) {
-            // Fechar a janela principal deixa o app na bandeja.
-            (tray::MAIN_WINDOW, WindowEvent::CloseRequested { api, .. }) => {
-                api.prevent_close();
-                let _ = window.hide();
-            }
-            (tray::POPOVER_WINDOW, WindowEvent::Focused(false)) => {
-                tray::hide_popover(window.app_handle());
-            }
-            _ => {}
-        })
+        .on_window_event(on_window_event)
         .invoke_handler(tauri::generate_handler![
             get_disk_status,
             get_settings,
@@ -291,8 +476,40 @@ pub fn run() {
             stop_docker,
             compact_docker_disk,
             start_docker,
-            open_docker_desktop
+            open_docker_desktop,
+            get_pressure_snapshot,
+            refresh_pressure,
+            brake_tree,
+            release_tree,
+            pause_tree,
+            resume_tree,
+            kill_trees,
+            get_pressure_settings,
+            save_pressure_settings,
+            set_preventive_brake,
+            set_ai_advisor,
+            set_auto_clean,
+            add_never_touch,
+            add_never_touch_tree,
+            remove_never_touch,
+            cancel_emergency,
+            kill_emergency_now,
+            uncap_tree,
+            get_session_notice_status,
+            install_session_notice,
+            remove_session_notice,
+            set_away_mode,
+            turn_off_away,
+            keep_away,
+            get_away_report
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            // Saída normal: retoma pausas, tira tetos de CPU e devolve as prioridades freadas (RULE-07)
+            // e grava a marca no gravador de voo, que separa um reinício de uma parada inesperada.
+            if let RunEvent::Exit = event {
+                pressure_service::on_exit(app);
+            }
+        });
 }

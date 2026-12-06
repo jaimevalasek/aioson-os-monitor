@@ -38,6 +38,22 @@
         "visible": false,
         "focus": true,
         "create": false
+      },
+      {
+        "label": "alert",
+        "title": "Aioson OS Monitor · emergência",
+        "url": "/alert",
+        "width": 400,
+        "height": 216,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "decorations": false,
+        "skipTaskbar": true,
+        "alwaysOnTop": true,
+        "visible": false,
+        "focus": false,
+        "create": false
       }
     ],
     "security": {
@@ -49,6 +65,7 @@
   },
   "bundle": {
     "active": true,
+    "publisher": "Aioson OS Monitor",
     "targets": [
       "nsis"
     ],

@@ -1,6 +1,8 @@
 //! Lote de limpeza (CAP-execution): a proposta mostrada no modal, o lote confirmado e o estado de
 //! cada item. Só `BatchProposal::confirm`, com o id da proposta que o modal mostrou, cria um
-//! `ConfirmedBatch`, e o executor só aceita esse tipo (RULE-01, AC-24).
+//! `ConfirmedBatch`, e o executor só aceita esse tipo (RULE-01, AC-24). A única exceção é
+//! `ConfirmedBatch::automatic`, o lote da limpeza automática do regenerável (RULE-06 da
+//! `resource-pressure-guard`), com origem própria e só itens regeneráveis sem elevação.
 pub mod actions;
 pub mod executor;
 pub mod journal;
@@ -18,6 +20,15 @@ use crate::quarantine::{self, QuarantinePlan, QuarantineTarget};
 use crate::scan::catalog::{self, Category};
 use crate::scan::service::now_ms;
 use crate::scan::{Candidate, ScanReport, ScanTrigger};
+
+/// Quem criou o lote: a confirmação do dono no modal ou a limpeza automática do regenerável.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BatchOrigin {
+    #[default]
+    Manual,
+    Automatic,
+}
 
 /// O que o executor faz com o item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -206,6 +217,7 @@ impl BatchProposal {
         }
         Ok(ConfirmedBatch {
             quarantine: self.quarantine.plan(confirmed_at_ms),
+            origin: BatchOrigin::Manual,
             id: self.id,
             confirmed_at_ms,
             scan_started_at_ms: self.scan_started_at_ms,
@@ -216,10 +228,14 @@ impl BatchProposal {
     }
 }
 
-/// Lote confirmado no modal. Sem construtor público além de [`BatchProposal::confirm`].
+pub const AUTO_REFUSED: &str = "não entra na limpeza automática";
+
+/// Lote confirmado no modal ou criado pela limpeza automática. Sem construtor público além de
+/// [`BatchProposal::confirm`] e [`ConfirmedBatch::automatic`].
 #[derive(Debug)]
 pub struct ConfirmedBatch {
     id: String,
+    origin: BatchOrigin,
     confirmed_at_ms: i64,
     scan_started_at_ms: i64,
     trigger: ScanTrigger,
@@ -229,8 +245,50 @@ pub struct ConfirmedBatch {
 }
 
 impl ConfirmedBatch {
+    /// O lote da limpeza automática (RULE-06): os itens `ids` do relatório, todos regeneráveis
+    /// depois da IA, sem proteção e apagados de vez ou pelo comando oficial, nunca com elevação nem
+    /// para a quarentena. Qualquer outro item recusa o lote inteiro. A seleção vem de
+    /// `pressure::autoclean::select`; esta é a última barreira antes do executor.
+    pub fn automatic(report: &ScanReport, ids: &[String], quarantine: QuarantineTarget, created_at_ms: i64) -> Result<Self, String> {
+        let mut seen = HashSet::new();
+        let mut items = Vec::new();
+        for id in ids.iter().filter(|id| seen.insert(id.as_str())) {
+            let candidate = report
+                .candidates
+                .iter()
+                .find(|c| &c.id == id)
+                .ok_or_else(|| "Um item da limpeza automática não está mais na análise.".to_string())?;
+            let item = BatchItem::from_candidate(candidate);
+            let is_allowed = candidate.category == Category::Regenerable
+                && candidate.protection.is_none()
+                && matches!(item.action, ItemAction::Delete | ItemAction::Command);
+            if !is_allowed {
+                return Err(format!("{} {AUTO_REFUSED}.", candidate.path));
+            }
+            items.push(item);
+        }
+        if items.is_empty() {
+            return Err("Nenhum item para a limpeza automática.".to_string());
+        }
+        order_items(&mut items);
+        Ok(Self {
+            id: new_batch_id(ids),
+            origin: BatchOrigin::Automatic,
+            confirmed_at_ms: created_at_ms,
+            scan_started_at_ms: report.started_at_ms,
+            trigger: report.trigger,
+            active_project_days: report.active_project_days,
+            items,
+            quarantine: quarantine.plan(created_at_ms),
+        })
+    }
+
     pub fn id(&self) -> &str {
         &self.id
+    }
+
+    pub fn origin(&self) -> BatchOrigin {
+        self.origin
     }
 
     pub fn items(&self) -> &[BatchItem] {
@@ -376,6 +434,9 @@ impl ItemView {
 #[serde(rename_all = "camelCase")]
 pub struct BatchView {
     pub id: String,
+    /// Lote confirmado pelo dono ou da limpeza automática; linhas antigas leem como manual.
+    #[serde(default)]
+    pub origin: BatchOrigin,
     pub status: BatchStatus,
     pub trigger: ScanTrigger,
     pub confirmed_at_ms: i64,
@@ -399,6 +460,7 @@ impl BatchView {
     pub fn new(id: &str, trigger: ScanTrigger, confirmed_at_ms: i64, items: &[BatchItem]) -> Self {
         Self {
             id: id.to_string(),
+            origin: BatchOrigin::Manual,
             status: BatchStatus::Running,
             trigger,
             confirmed_at_ms,
@@ -415,7 +477,7 @@ impl BatchView {
     }
 
     pub fn for_batch(batch: &ConfirmedBatch) -> Self {
-        Self::new(&batch.id, batch.trigger, batch.confirmed_at_ms, &batch.items)
+        Self { origin: batch.origin, ..Self::new(&batch.id, batch.trigger, batch.confirmed_at_ms, &batch.items) }
     }
 
     /// Fecha o lote: o liberado é a diferença medida no C:; sem leitura, a soma medida por item.

@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissões da janela principal e do popover da bandeja",
-  "windows": ["main", "tray"],
+  "description": "Permissões da janela principal, do popover da bandeja e do aviso da emergência",
+  "windows": ["main", "tray", "alert"],
   "permissions": [
     "core:default"
   ]

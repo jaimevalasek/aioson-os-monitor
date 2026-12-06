@@ -147,7 +147,7 @@ pub struct ReviewRequest<'a> {
     pub now_ms: i64,
 }
 
-fn failure_text(provider: AiProvider, failure: &ProviderFailure, timeout: Duration) -> String {
+pub fn failure_text(provider: AiProvider, failure: &ProviderFailure, timeout: Duration) -> String {
     let name = provider_name(provider);
     match failure {
         ProviderFailure::NotInstalled => format!("o {name} não está instalado"),
@@ -158,7 +158,7 @@ fn failure_text(provider: AiProvider, failure: &ProviderFailure, timeout: Durati
     }
 }
 
-fn response_failure_text(provider: AiProvider, error: &ResponseError) -> String {
+pub fn response_failure_text(provider: AiProvider, error: &ResponseError) -> String {
     let name = provider_name(provider);
     match error {
         ResponseError::ToolCall(_) => format!("a resposta do {name} registrou chamada de ferramenta e foi descartada"),
@@ -168,7 +168,7 @@ fn response_failure_text(provider: AiProvider, error: &ResponseError) -> String 
 }
 
 /// "O Claude Code passou de 120 s sem responder e o Codex não está instalado."
-fn unavailable_reason(attempts: &[Attempt]) -> String {
+pub fn unavailable_reason(attempts: &[Attempt]) -> String {
     let parts: Vec<&str> = attempts.iter().filter_map(|a| a.failure.as_deref()).collect();
     let sentence = match parts.as_slice() {
         [] => "Nenhum provedor respondeu".to_string(),

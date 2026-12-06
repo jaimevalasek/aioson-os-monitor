@@ -54,7 +54,7 @@ pub fn now_ms() -> i64 {
 
 /// A varredura roda em segundo plano: o Windows dá prioridade de IO e de CPU ao resto da máquina.
 #[cfg(windows)]
-fn enter_background_mode() {
+pub(crate) fn enter_background_mode() {
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn GetCurrentThread() -> isize;
@@ -68,7 +68,7 @@ fn enter_background_mode() {
 }
 
 #[cfg(not(windows))]
-fn enter_background_mode() {}
+pub(crate) fn enter_background_mode() {}
 
 struct ProgressEmitter {
     app: AppHandle,

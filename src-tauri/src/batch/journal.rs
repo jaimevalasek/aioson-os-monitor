@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::{BatchItem, BatchStatus, ConfirmedBatch, ItemOutcome, ItemStep};
+use super::{BatchItem, BatchOrigin, BatchStatus, ConfirmedBatch, ItemOutcome, ItemStep};
 use crate::quarantine::QuarantinePlan;
 use crate::scan::ScanTrigger;
 
@@ -29,6 +29,9 @@ pub enum JournalLine {
         /// Destino e expiração da quarentena fixados na confirmação.
         #[serde(default)]
         quarantine: Option<QuarantinePlan>,
+        /// O lote automático continua automático depois de uma retomada.
+        #[serde(default)]
+        origin: BatchOrigin,
     },
     #[serde(rename_all = "camelCase")]
     Step { index: usize, step: ItemStep, at_ms: i64 },
@@ -64,6 +67,7 @@ impl Journal {
             free_before_bytes,
             items: batch.items().to_vec(),
             quarantine: Some(batch.quarantine().clone()),
+            origin: batch.origin(),
         })?;
         Ok(journal)
     }
@@ -98,6 +102,7 @@ impl Journal {
 #[derive(Debug, Clone)]
 pub struct JournalState {
     pub id: String,
+    pub origin: BatchOrigin,
     pub trigger: ScanTrigger,
     pub confirmed_at_ms: i64,
     pub scan_started_at_ms: i64,
@@ -121,13 +126,14 @@ pub fn read(data_dir: &Path) -> Option<JournalState> {
         .lines()
         .map_while(Result::ok)
         .filter_map(|line| serde_json::from_str::<JournalLine>(&line).ok());
-    let Some(JournalLine::Batch { id, trigger, confirmed_at_ms, scan_started_at_ms, active_project_days, free_before_bytes, items, quarantine }) =
+    let Some(JournalLine::Batch { id, trigger, confirmed_at_ms, scan_started_at_ms, active_project_days, free_before_bytes, items, quarantine, origin }) =
         lines.next()
     else {
         return None;
     };
     let mut state = JournalState {
         id,
+        origin,
         trigger,
         confirmed_at_ms,
         scan_started_at_ms,

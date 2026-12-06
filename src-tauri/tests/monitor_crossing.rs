@@ -232,13 +232,26 @@ fn ac03_an_analysis_blocked_by_a_running_batch_goes_out_on_the_next_reading() {
 
 #[test]
 fn ac02_the_notification_text_says_the_list_state_and_that_nothing_is_deleted() {
-    let (title, body) = critical_message(gb(3.8), 5.0, ListState::Ready { count: 9, bytes: gb(24.6) });
+    // Limpeza automática desligada: o texto da feature irmã, sem mudança (AC-PG-54).
+    let (title, body) = critical_message(gb(3.8), 5.0, ListState::Ready { count: 9, bytes: gb(24.6) }, false);
     assert_eq!(title, "C: abaixo de 5 GB");
     assert_eq!(body, "3,8 GB livres. A lista de limpeza está pronta: 24,6 GB em 9 itens. Nada é apagado sem você.");
-    let (title, body) = critical_message(gb(2.0), 4.5, ListState::Scanning);
+    let (title, body) = critical_message(gb(2.0), 4.5, ListState::Scanning, false);
     assert_eq!(title, "C: abaixo de 4,5 GB");
     assert!(body.starts_with("2,0 GB livres. A análise está rodando"), "{body}");
     assert!(body.ends_with("Nada é apagado sem você."));
-    let (_, body) = critical_message(gb(2.0), 5.0, ListState::Missing);
+    let (_, body) = critical_message(gb(2.0), 5.0, ListState::Missing, false);
     assert!(body.contains("Abra a revisão") && body.ends_with("Nada é apagado sem você."), "{body}");
+}
+
+/// AC-PG-54
+#[test]
+fn ac_pg_54_with_auto_clean_on_the_critical_notification_names_the_regenerable_exception() {
+    let (title, body) = critical_message(gb(3.8), 5.0, ListState::Ready { count: 9, bytes: gb(24.6) }, true);
+    assert_eq!(title, "C: abaixo de 5 GB");
+    assert_eq!(
+        body,
+        "3,8 GB livres. A lista de limpeza está pronta: 24,6 GB em 9 itens. Só o regenerável que nada está usando sai sozinho; o resto espera você."
+    );
+    assert!(!body.contains("Nada é apagado sem você."));
 }

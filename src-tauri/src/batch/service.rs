@@ -1,6 +1,7 @@
 //! Lote no app: monta a proposta do modal a partir do relatório guardado, executa o lote
 //! confirmado em thread própria com progresso por evento, cancela e, ao abrir, retoma um lote
-//! que o app deixou pela metade.
+//! que o app deixou pela metade. O lote da limpeza automática roda pelo mesmo caminho, com I/O em
+//! baixa prioridade e as exclusões conferidas em cada item (`run_automatic`).
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::thread;
@@ -10,7 +11,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use super::actions::SystemTools;
 use super::executor::{self, BatchObserver, ExecEnv};
 use super::journal::{self, JournalState};
-use super::{BatchProposal, BatchStatus, BatchView, ConfirmedBatch, ItemOutcome, ItemStatus, ProposalView};
+use super::{BatchItem, BatchProposal, BatchStatus, BatchView, ConfirmedBatch, ItemOutcome, ItemStatus, ProposalView};
 use crate::app_state::AppState;
 use crate::elevated::SystemElevation;
 use crate::monitor::{self, disk};
@@ -114,9 +115,40 @@ pub fn confirm(app: &AppHandle, proposal_id: &str) -> Result<BatchView, String> 
     Ok(view)
 }
 
-fn run_in_background(app: AppHandle, batch: ConfirmedBatch) {
+/// Exclusões conferidas em cada item do lote automático, já na thread do lote.
+pub type AutoGuard = Box<dyn Fn(&BatchItem) -> Option<String> + Send>;
+/// O que roda quando o lote automático termina (a notificação).
+pub type AutoDone = Box<dyn FnOnce(&AppHandle, &BatchView) + Send>;
+
+/// Limpeza automática (RULE-06): o lote vem de `ConfirmedBatch::automatic`, roda em thread própria
+/// com I/O e CPU em segundo plano, confere `guard` em cada item e chama `done` ao terminar. Recusa,
+/// como o lote confirmado, durante uma varredura, outro lote ou uma ação da quarentena (RULE-15).
+pub fn run_automatic(app: &AppHandle, batch: ConfirmedBatch, guard: AutoGuard, done: AutoDone) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    locations()?;
+    state.begin_batch()?;
+    state.set_batch_view(Some(BatchView::for_batch(&batch)));
+    let handle = app.clone();
+    let spawned = thread::Builder::new().name("auto-clean".into()).spawn(move || {
+        scan_service::enter_background_mode();
+        let view = execute(&handle, batch, &*guard);
+        if let Some(view) = &view {
+            done(&handle, view);
+        }
+        finish(&handle, view);
+    });
+    if let Err(err) = spawned {
+        state.set_batch_view(None);
+        state.end_batch();
+        return Err(format!("Não foi possível iniciar a limpeza automática ({err})."));
+    }
+    Ok(())
+}
+
+/// Executa o lote com o ambiente real; sem ele, o lote fecha interrompido e nada é tocado.
+fn execute(app: &AppHandle, batch: ConfirmedBatch, guard: executor::ItemGuard<'_>) -> Option<BatchView> {
     let mut observer = EmitObserver { app: app.clone() };
-    let view = match with_env(&app, |env| executor::run(batch, env, &mut observer)) {
+    match with_env(app, |env| executor::run_guarded(batch, env, guard, &mut observer)) {
         Ok(view) => Some(view),
         Err(reason) => app.state::<AppState>().batch_view().map(|mut view| {
             for item in &mut view.items {
@@ -125,7 +157,11 @@ fn run_in_background(app: AppHandle, batch: ConfirmedBatch) {
             view.finish(BatchStatus::Interrupted, None, now_ms());
             view
         }),
-    };
+    }
+}
+
+fn run_in_background(app: AppHandle, batch: ConfirmedBatch) {
+    let view = execute(&app, batch, &|_| None);
     finish(&app, view);
 }
 
@@ -182,6 +218,7 @@ pub fn recover_on_start(app: &AppHandle) {
 
 fn interrupted_view(journal_state: &JournalState) -> BatchView {
     let mut view = BatchView::new(&journal_state.id, journal_state.trigger, journal_state.confirmed_at_ms, &journal_state.items);
+    view.origin = journal_state.origin;
     view.interrupted_at_ms = Some(journal_state.last_at_ms.unwrap_or(journal_state.confirmed_at_ms));
     for (item, outcome) in view.items.iter_mut().zip(&journal_state.outcomes) {
         match outcome {

@@ -10,7 +10,8 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 
 use crate::ai::{AiReviewState, AiStatus, Attempt};
-use crate::batch::{BatchItem, BatchStatus, BatchView, ConfirmedBatch, ItemOutcome, ItemStatus};
+use crate::batch::{BatchItem, BatchOrigin, BatchStatus, BatchView, ConfirmedBatch, ItemOutcome, ItemStatus};
+use crate::pressure::away::AwayDuration;
 use crate::monitor::DiskStatus;
 use crate::monitor::crossing::DiskState;
 use crate::quarantine::index::QuarantineRecord;
@@ -132,7 +133,7 @@ pub fn read_quarantine_events(data_dir: &Path) -> Vec<QuarantineEvent> {
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum AuditEvent<'a> {
     #[serde(rename_all = "camelCase")]
-    BatchConfirmed { batch: &'a str, trigger: ScanTrigger, items: usize, estimated_bytes: u64 },
+    BatchConfirmed { batch: &'a str, origin: BatchOrigin, trigger: ScanTrigger, items: usize, estimated_bytes: u64 },
     #[serde(rename_all = "camelCase")]
     Item {
         batch: &'a str,
@@ -166,12 +167,89 @@ pub enum AuditEvent<'a> {
         cost_usd: Option<f64>,
         tool_calls: usize,
     },
+    /// Uma ação de pressão sobre processos do Play (RULE-08).
+    PressureAction(&'a PressureAudit),
+    /// O modo ausente ligou, desligou, terminou pela duração ou voltou ligado depois de um reinício.
+    #[serde(rename_all = "camelCase")]
+    AwayMode { event: &'a str, duration: Option<AwayDuration>, until_ms: Option<u64> },
+}
+
+/// O que a ação de pressão fez.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PressureAuditKind {
+    Brake,
+    BrakeRefused,
+    Release,
+    PreventiveOn,
+    PreventiveOff,
+    /// Degrau 2 ou "Pausar".
+    Pause,
+    /// Pausa retomada: outro terminou, memória abaixo da atenção, dono ou teto.
+    Resume,
+    /// Degrau 3 ou "Encerrar".
+    Kill,
+    KillRefused,
+    /// Emergência: a contagem de 15 s começou (dono presente).
+    EmergencyCountdown,
+    /// "Cancelar" na contagem: rearma em 2 min.
+    EmergencyCancel,
+    /// Degrau 4: o culpado (ou o processo descontrolado) foi encerrado.
+    EmergencyKill,
+    /// A conferência na hora de encerrar não deixou (a emergência passou, o alvo mudou, a leitura falhou).
+    EmergencySkip,
+    /// O Windows ou o antivírus recusou o encerramento de emergência.
+    EmergencyRefused,
+    /// 3 encerramentos de emergência no episódio: o app para de encerrar.
+    EmergencyLimit,
+    /// Emergência de CPU: teto de 50% na árvore com mais CPU.
+    CpuCap,
+    CpuCapRefused,
+    /// O teto de CPU saiu (CPU fora da saturação ou "Desfazer").
+    CpuUncap,
+    /// Prioridade devolvida ao iniciar: o app tinha parado com o freio aplicado (RULE-07).
+    RestoredOnStart,
+    /// Prioridade devolvida ao sair normalmente.
+    RestoredOnExit,
+    /// A IA conselheira respondeu, falhou ou passou do prazo (provedor, tempo e quantas ações).
+    AiCall,
+    /// A emergência foi declarada com a chamada em curso: cancelada e a resposta descartada.
+    AiCancelled,
+    /// Ação da IA descartada pela validação: fora da lista, "nunca tocar", degrau ou alvo mudado.
+    AiDiscarded,
+    /// Ação da IA que o modo só faz com confirmação: virou proposta com botão.
+    AiProposal,
+}
+
+/// Uma linha de auditoria de pressão: métrica, limiar, árvore, modo, quem decidiu e memória e CPU
+/// antes e depois (AC-PG-18).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PressureAudit {
+    pub action: PressureAuditKind,
+    pub tree: String,
+    pub project: String,
+    pub tree_id: String,
+    pub metric: Option<String>,
+    pub threshold_pct: Option<f64>,
+    pub mode: String,
+    /// "rule", "owner" ou "ai" (ação da IA conselheira validada pelo app).
+    pub decided_by: String,
+    pub memory_before_pct: Option<f64>,
+    pub cpu_before_pct: Option<f64>,
+    pub memory_after_pct: Option<f64>,
+    pub cpu_after_pct: Option<f64>,
+    pub reason: Option<String>,
+    /// Memória devolvida por um encerramento (relatório da ausência, AC-PG-39).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub freed_bytes: Option<u64>,
 }
 
 impl<'a> AuditEvent<'a> {
     pub fn batch_confirmed(batch: &'a ConfirmedBatch) -> Self {
         Self::BatchConfirmed {
             batch: batch.id(),
+            origin: batch.origin(),
             trigger: batch.trigger(),
             items: batch.items().len(),
             estimated_bytes: batch.items().iter().map(|item| item.estimated_bytes).sum(),
@@ -226,6 +304,35 @@ struct AuditLine<'a> {
 /// Acrescenta ao log de auditoria; uma falha de gravação não interrompe o que está sendo feito.
 pub fn audit(data_dir: &Path, at_ms: i64, event: &AuditEvent<'_>) {
     let _ = append_line(&data_dir.join(AUDIT_FILE), &AuditLine { at_ms, event });
+}
+
+/// Uma linha de ação de pressão lida de volta do log.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PressureAuditLine {
+    pub at_ms: i64,
+    #[serde(flatten)]
+    pub audit: PressureAudit,
+}
+
+#[derive(Deserialize)]
+struct KindOnly {
+    kind: String,
+}
+
+/// As ações de pressão do log entre `from_ms` e `to_ms` (inclusive), em ordem; linhas ilegíveis e de
+/// outros tipos são ignoradas.
+pub fn read_pressure_audits(data_dir: &Path, from_ms: i64, to_ms: i64) -> Vec<PressureAuditLine> {
+    let Ok(file) = fs::File::open(data_dir.join(AUDIT_FILE)) else { return Vec::new() };
+    let mut lines: Vec<PressureAuditLine> = BufReader::new(file)
+        .lines()
+        .map_while(Result::ok)
+        .filter(|line| serde_json::from_str::<KindOnly>(line).is_ok_and(|k| k.kind == "pressure-action"))
+        .filter_map(|line| serde_json::from_str::<PressureAuditLine>(&line).ok())
+        .filter(|line| line.at_ms >= from_ms && line.at_ms <= to_ms)
+        .collect();
+    lines.sort_by_key(|line| line.at_ms);
+    lines
 }
 
 #[derive(Debug, Clone, Copy)]
