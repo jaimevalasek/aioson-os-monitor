@@ -12,18 +12,18 @@ use std::sync::atomic::AtomicBool;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use clean_dev_lib::ai::payload::{self, MAX_ITEMS_PER_CALL, RESPONSE_SCHEMA};
-use clean_dev_lib::ai::provider::{self, AiRunner, Invocation, ProviderFailure};
-use clean_dev_lib::ai::response::{self, ResponseError};
-use clean_dev_lib::ai::service as ai_service;
-use clean_dev_lib::ai::{AiReviewState, AiStatus, Recommendation, ReviewOutcome, ReviewRequest, Risk, run_review};
-use clean_dev_lib::app_state::AppState;
-use clean_dev_lib::batch::{BatchProposal, ItemAction};
-use clean_dev_lib::history::{self, AUDIT_FILE, AuditEvent};
-use clean_dev_lib::scan::catalog::{self, Category};
-use clean_dev_lib::scan::walker::Measure;
-use clean_dev_lib::scan::{Candidate, ScanReport, apply_protection};
-use clean_dev_lib::settings::{AiProvider, LoadedSettings, Settings};
+use aioson_os_monitor_lib::ai::payload::{self, MAX_ITEMS_PER_CALL, RESPONSE_SCHEMA};
+use aioson_os_monitor_lib::ai::provider::{self, AiRunner, Invocation, ProviderFailure};
+use aioson_os_monitor_lib::ai::response::{self, ResponseError};
+use aioson_os_monitor_lib::ai::service as ai_service;
+use aioson_os_monitor_lib::ai::{AiReviewState, AiStatus, Recommendation, ReviewOutcome, ReviewRequest, Risk, run_review};
+use aioson_os_monitor_lib::app_state::AppState;
+use aioson_os_monitor_lib::batch::{BatchProposal, ItemAction};
+use aioson_os_monitor_lib::history::{self, AUDIT_FILE, AuditEvent};
+use aioson_os_monitor_lib::scan::catalog::{self, Category};
+use aioson_os_monitor_lib::scan::walker::Measure;
+use aioson_os_monitor_lib::scan::{Candidate, ScanReport, apply_protection};
+use aioson_os_monitor_lib::settings::{AiProvider, LoadedSettings, Settings};
 use common::{Fixture, age_tree, at, commit_repo};
 
 const SECRET: &str = "SECRET-CONTENT-7f3a9c-never-leaves";
@@ -205,8 +205,8 @@ fn ac16_claude_argv_is_headless_without_session_tools_hooks_or_mcp() {
 
 #[test]
 fn ac16_codex_argv_is_ephemeral_read_only_with_schema_and_tools_off() {
-    let schema = PathBuf::from(r"C:\tmp\clean-dev-ai-1\schema.json");
-    let work = PathBuf::from(r"C:\tmp\clean-dev-ai-1\work");
+    let schema = PathBuf::from(r"C:\tmp\aioson-os-monitor-ai-1\schema.json");
+    let work = PathBuf::from(r"C:\tmp\aioson-os-monitor-ai-1\work");
     let args = provider::codex_args(&schema, &work);
     let has_pair = |flag: &str, value: &str| args.windows(2).any(|w| w[0] == flag && w[1] == value);
     assert_eq!(args[0], "exec");
@@ -744,12 +744,12 @@ fn real_cli_smoke_leaves_no_session_behind() {
         let outcome = run_review(&request, &provider::CliRunner::default(), &AtomicBool::new(false));
         let claude_new: Vec<String> = snapshot(&home.join(r".claude\projects"))
             .into_iter()
-            .filter(|p| !claude_before.contains(p) && p.contains("clean-dev-ai"))
+            .filter(|p| !claude_before.contains(p) && p.contains("aioson-os-monitor-ai"))
             .collect();
         // Outras sessões do Codex podem gravar ao mesmo tempo: conta só as que rodaram na pasta da chamada.
         let codex_new: Vec<String> = snapshot(&home.join(r".codex\sessions"))
             .into_iter()
-            .filter(|p| !codex_before.contains(p) && fs::read_to_string(p).is_ok_and(|text| text.contains("clean-dev-ai")))
+            .filter(|p| !codex_before.contains(p) && fs::read_to_string(p).is_ok_and(|text| text.contains("aioson-os-monitor-ai")))
             .collect();
         println!("{provider:?}: {:?} attempts={:?}", outcome.state, outcome.attempts);
         for review in outcome.reviews.values() {

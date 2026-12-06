@@ -1,14 +1,14 @@
 [package]
-name = "clean-dev"
+name = "aioson-os-monitor"
 version = "0.1.0"
-description = "Clean Dev: guardião do espaço livre do C:"
-authors = ["Clean Dev"]
+description = "Aioson OS Monitor: guardião do espaço livre do C:"
+authors = ["Aioson OS Monitor"]
 edition = "2024"
 
 [lib]
 # O sufixo `_lib` evita conflito de nome entre a lib e o binário no Windows
 # (https://github.com/rust-lang/cargo/issues/8519).
-name = "clean_dev_lib"
+name = "aioson_os_monitor_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

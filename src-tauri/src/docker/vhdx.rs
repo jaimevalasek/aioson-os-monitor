@@ -125,12 +125,12 @@ pub struct CompactionReport {
 }
 
 /// O caminho do disco chega ao PowerShell só por esta variável; os scripts são constantes.
-pub const VHDX_ENV: &str = "CLEAN_DEV_VHDX";
+pub const VHDX_ENV: &str = "AIOSON_OS_MONITOR_VHDX";
 
 /// Monta só leitura e sem letra, compacta em modo `Full` e desanexa mesmo se a compactação falhar.
 /// Saída 10: a montagem falhou (sem Hyper-V, por exemplo), nada ficou anexado.
 const OPTIMIZE_SCRIPT: &str = "$ErrorActionPreference = 'Stop'
-$p = $env:CLEAN_DEV_VHDX
+$p = $env:AIOSON_OS_MONITOR_VHDX
 try { Mount-VHD -Path $p -ReadOnly -NoDriveLetter } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 10 }
 $code = 0
 try { Optimize-VHD -Path $p -Mode Full } catch { [Console]::Error.WriteLine($_.Exception.Message); $code = 11 }
@@ -139,7 +139,7 @@ exit $code";
 pub const MOUNT_FAILED: i32 = 10;
 
 const DISMOUNT_SCRIPT: &str = "$ErrorActionPreference = 'Stop'
-Dismount-VHD -Path $env:CLEAN_DEV_VHDX";
+Dismount-VHD -Path $env:AIOSON_OS_MONITOR_VHDX";
 
 /// Compactar 120 GB leva tempo; o prazo só existe para não prender o processo para sempre.
 const COMPACT_TIMEOUT: Duration = Duration::from_secs(4 * 60 * 60);
@@ -258,8 +258,8 @@ pub fn compact(path: &Path, work_dir: &Path, runner: &dyn CommandRunner, files: 
         report.after_bytes = report.before_bytes;
         return report;
     }
-    let compact_script = work_dir.join("clean-dev-diskpart-compact.txt");
-    let detach_script = work_dir.join("clean-dev-diskpart-detach.txt");
+    let compact_script = work_dir.join("aioson-os-monitor-diskpart-compact.txt");
+    let detach_script = work_dir.join("aioson-os-monitor-diskpart-detach.txt");
     match runner.run(&optimize_spec(path)) {
         Ok(out) if out.success() => report.method = Some(CompactionMethod::OptimizeVhd),
         Ok(out) if out.code == Some(MOUNT_FAILED) => {

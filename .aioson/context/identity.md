@@ -14,7 +14,7 @@ base_unit: 4px
 ## Design pillars
 
 1. **Tinta quente, nunca azul.** O chão é tinta quente (`#0B0A08`) e a luz é porcelana (`#F1EDE3`). Cinzas são quentes. O único frio da família é acento, nunca fundo.
-2. **Um metal por software, ouro só no gate.** Cada software tem o seu material. O ouro é a batuta da família e aparece apenas quando uma pessoa decide. No Clean Dev, o gate é a confirmação do lote de limpeza.
+2. **Um metal por software, ouro só no gate.** Cada software tem o seu material. O ouro é a batuta da família e aparece apenas quando uma pessoa decide. No Aioson OS Monitor, o gate é a confirmação do lote de limpeza.
 3. **Três vozes com papéis fixos.** Estrutura em sans, máquina em mono (caminhos, tamanhos, IDs, tempos), intenção humana em serif itálico curto. A máquina nunca fala em serif; a intenção nunca fala em mono.
 
 ## Palette

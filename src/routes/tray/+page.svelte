@@ -19,9 +19,9 @@
   });
 </script>
 
-<div class="popover tray-popover" role="dialog" aria-label="Clean Dev na bandeja" data-aioson-id="tray-popover">
+<div class="popover tray-popover" role="dialog" aria-label="Aioson OS Monitor na bandeja" data-aioson-id="tray-popover">
   <div style="display: flex; justify-content: space-between; align-items: center">
-    <span class="eyebrow">clean dev · C:</span>
+    <span class="eyebrow">Aioson OS Monitor · C:</span>
     {#if status}
       <span class="chip {STATE_CHIP[status.state]}" data-disk-state={status.state}><span class="dot"></span>{STATE_LABEL[status.state]}</span>
     {/if}

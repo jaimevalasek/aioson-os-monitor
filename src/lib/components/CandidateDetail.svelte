@@ -88,7 +88,7 @@
       <p>
         {candidate.isUserProtected
           ? 'Só removendo a proteção em Configurações › Caminhos protegidos. O item então volta a aparecer na revisão.'
-          : 'É uma proteção embutida do Clean Dev: não pode ser removida.'}
+          : 'É uma proteção embutida do Aioson OS Monitor: não pode ser removida.'}
       </p>
     {:else if aiStatus === 'pending'}
       <h3>Explicação</h3>

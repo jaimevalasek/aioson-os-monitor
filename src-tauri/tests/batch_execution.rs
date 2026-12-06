@@ -10,20 +10,20 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use clean_dev_lib::app_state::{AppState, BATCH_BLOCKED_BY_SCAN, BATCH_BUSY, SCAN_BLOCKED_BY_BATCH};
-use clean_dev_lib::batch::actions::{ToolCommand, ToolRunner};
-use clean_dev_lib::batch::executor::{self, BatchObserver, CANCELLED, ExecEnv, NOT_STARTED, SilentBatchObserver, UAC_REFUSED};
-use clean_dev_lib::batch::journal::{self, Journal};
-use clean_dev_lib::batch::revalidate::{SKIP_ACTIVE, SKIP_CHANGED};
-use clean_dev_lib::batch::{BatchProposal, BatchStatus, BatchView, ItemAction, ItemStatus, ItemStep};
-use clean_dev_lib::elevated::{self, ElevatedOutcome, ElevatedRequest, ElevatedRunner};
-use clean_dev_lib::history;
-use clean_dev_lib::quarantine::QuarantineTarget;
-use clean_dev_lib::quarantine::transfer::SystemCopier;
-use clean_dev_lib::scan::ScanReport;
-use clean_dev_lib::scan::catalog;
-use clean_dev_lib::scan::protect::Protector;
-use clean_dev_lib::settings::{LoadedSettings, Settings};
+use aioson_os_monitor_lib::app_state::{AppState, BATCH_BLOCKED_BY_SCAN, BATCH_BUSY, SCAN_BLOCKED_BY_BATCH};
+use aioson_os_monitor_lib::batch::actions::{ToolCommand, ToolRunner};
+use aioson_os_monitor_lib::batch::executor::{self, BatchObserver, CANCELLED, ExecEnv, NOT_STARTED, SilentBatchObserver, UAC_REFUSED};
+use aioson_os_monitor_lib::batch::journal::{self, Journal};
+use aioson_os_monitor_lib::batch::revalidate::{SKIP_ACTIVE, SKIP_CHANGED};
+use aioson_os_monitor_lib::batch::{BatchProposal, BatchStatus, BatchView, ItemAction, ItemStatus, ItemStep};
+use aioson_os_monitor_lib::elevated::{self, ElevatedOutcome, ElevatedRequest, ElevatedRunner};
+use aioson_os_monitor_lib::history;
+use aioson_os_monitor_lib::quarantine::QuarantineTarget;
+use aioson_os_monitor_lib::quarantine::transfer::SystemCopier;
+use aioson_os_monitor_lib::scan::ScanReport;
+use aioson_os_monitor_lib::scan::catalog;
+use aioson_os_monitor_lib::scan::protect::Protector;
+use aioson_os_monitor_lib::settings::{LoadedSettings, Settings};
 use common::{Fixture, age_tree, at, commit_repo, git, junction};
 
 fn now_ms() -> i64 {
@@ -150,7 +150,7 @@ impl Harness {
     }
 }
 
-fn item<'a>(view: &'a BatchView, path: &Path) -> &'a clean_dev_lib::batch::ItemView {
+fn item<'a>(view: &'a BatchView, path: &Path) -> &'a aioson_os_monitor_lib::batch::ItemView {
     let wanted = path.display().to_string();
     view.items.iter().find(|i| i.path == wanted).unwrap_or_else(|| panic!("{wanted} is not in the batch"))
 }
@@ -538,7 +538,7 @@ fn ac33_each_batch_is_recorded_in_the_history_and_the_audit_log() {
     assert_eq!(batches.len(), 1);
     let recorded = &batches[0];
     assert_eq!(recorded.id, view.id);
-    assert_eq!(recorded.trigger, clean_dev_lib::scan::ScanTrigger::Manual);
+    assert_eq!(recorded.trigger, aioson_os_monitor_lib::scan::ScanTrigger::Manual);
     assert!(recorded.finished_at_ms.is_some());
     assert_eq!(recorded.items.len(), 2);
     assert_eq!(item(recorded, &node).status, ItemStatus::Done);
@@ -557,8 +557,8 @@ fn ac33_each_batch_is_recorded_in_the_history_and_the_audit_log() {
 /// AC-33: as leituras de espaço entram no log sem uma linha a cada leitura.
 #[test]
 fn ac33_space_readings_are_logged_on_state_change_and_not_on_every_read() {
-    use clean_dev_lib::monitor::crossing::DiskState;
-    use clean_dev_lib::monitor::DiskStatus;
+    use aioson_os_monitor_lib::monitor::crossing::DiskState;
+    use aioson_os_monitor_lib::monitor::DiskStatus;
     let fx = Fixture::new("batch-readings");
     let data = fx.path("appdata");
     let state = AppState::new(data.clone(), LoadedSettings { settings: Settings::default(), warning: None });

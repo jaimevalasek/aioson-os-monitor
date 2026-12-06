@@ -180,11 +180,11 @@ pub struct Invocation {
 
 static NEXT_SCRATCH: AtomicU64 = AtomicU64::new(0);
 
-/// Cria `<base>\clean-dev-ai-…\work` vazia; o schema do Codex fica ao lado, fora da pasta de trabalho.
+/// Cria `<base>\aioson-os-monitor-ai-…\work` vazia; o schema do Codex fica ao lado, fora da pasta de trabalho.
 pub fn prepare(provider: AiProvider, program: PathBuf, base: &Path) -> io::Result<Invocation> {
     let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     let seq = NEXT_SCRATCH.fetch_add(1, Ordering::SeqCst);
-    let scratch = base.join(format!("clean-dev-ai-{}-{nanos}-{seq}", std::process::id()));
+    let scratch = base.join(format!("aioson-os-monitor-ai-{}-{nanos}-{seq}", std::process::id()));
     let workdir = scratch.join("work");
     fs::create_dir_all(&workdir)?;
     let args = match provider {

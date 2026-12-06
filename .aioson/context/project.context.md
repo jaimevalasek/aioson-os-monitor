@@ -1,5 +1,5 @@
 ---
-project_name: "Clean Dev"
+project_name: "Aioson OS Monitor"
 project_type: "desktop_app"
 profile: "developer"
 framework: "Tauri 2"

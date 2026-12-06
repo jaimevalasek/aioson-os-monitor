@@ -1,4 +1,4 @@
-//! Clean Dev: app de bandeja que vigia o espaço livre do C:.
+//! Aioson OS Monitor: app de bandeja que vigia o espaço livre do C:.
 pub mod ai;
 pub mod app_state;
 pub mod batch;

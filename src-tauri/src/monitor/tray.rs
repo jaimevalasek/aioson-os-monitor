@@ -13,7 +13,7 @@ use super::DiskReading;
 use super::crossing::{BYTES_PER_GB, DiskState};
 use crate::app_state::AppState;
 
-pub const TRAY_ID: &str = "clean-dev";
+pub const TRAY_ID: &str = "aioson-os-monitor";
 pub const MAIN_WINDOW: &str = "main";
 pub const POPOVER_WINDOW: &str = "tray";
 pub const NAVIGATE_EVENT: &str = "navigate";
@@ -54,17 +54,17 @@ pub fn tooltip(reading: &DiskReading) -> String {
             let free_gb =
                 format!("{:.1}", status.free_bytes as f64 / BYTES_PER_GB).replace('.', ",");
             format!(
-                "Clean Dev · C: {free_gb} GB livres · {}",
+                "Aioson OS Monitor · C: {free_gb} GB livres · {}",
                 state_label(status.state)
             )
         }
-        Err(_) => "Clean Dev · não foi possível ler o C:".to_string(),
+        Err(_) => "Aioson OS Monitor · não foi possível ler o C:".to_string(),
     }
 }
 
 pub fn create(app: &App) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Abrir o Clean Dev", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Sair do Clean Dev", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", "Abrir o Aioson OS Monitor", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Sair do Aioson OS Monitor", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&open, &separator, &quit])?;
     let reading = app.state::<AppState>().reading();

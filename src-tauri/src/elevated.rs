@@ -203,7 +203,7 @@ pub fn clear_left_files(data_dir: &Path, operation: ElevatedOperation) {
     let _ = fs::remove_file(request);
 }
 
-/// Entrada do processo elevado: `clean-dev.exe --elevated <arquivo>`. Devolve o código de saída,
+/// Entrada do processo elevado: `aioson-os-monitor.exe --elevated <arquivo>`. Devolve o código de saída,
 /// ou `None` quando o processo não foi aberto para isso.
 pub fn run_if_requested(args: impl IntoIterator<Item = OsString>) -> Option<i32> {
     let mut args = args.into_iter().skip(1);
@@ -245,7 +245,7 @@ impl ElevatedSender for SystemElevation {
         }
         let exe = match std::env::current_exe() {
             Ok(exe) => exe,
-            Err(err) => return ElevatedResponse::Failed(format!("não foi possível localizar o Clean Dev ({err})")),
+            Err(err) => return ElevatedResponse::Failed(format!("não foi possível localizar o Aioson OS Monitor ({err})")),
         };
         let response = match sys::run_as_admin(&exe, &format!("{ELEVATED_FLAG} \"{}\"", request_path.display())) {
             sys::Launch::Refused => ElevatedResponse::Refused,

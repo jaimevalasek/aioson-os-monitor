@@ -1,9 +1,9 @@
 {
   "description": "Software para monitorar o drive C: SSD + WSL + Docker + Logs + Caches e para limpar sempre que o C: ficar abaixo de 5GB ou como configurado",
-  "name": "Clean Dev",
+  "name": "Aioson OS Monitor",
   "packages": [],
   "play_integration": false,
-  "slug": "clean-dev",
+  "slug": "aioson-os-monitor",
   "systems": [],
   "version": "0.1.0"
 }

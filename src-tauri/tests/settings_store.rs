@@ -5,20 +5,20 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use clean_dev_lib::scan::protect::{pattern_covers, user_protection};
-use clean_dev_lib::settings::store::{self, SETTINGS_VERSION, load, sanitize, save};
-use clean_dev_lib::settings::validate::{
+use aioson_os_monitor_lib::scan::protect::{pattern_covers, user_protection};
+use aioson_os_monitor_lib::settings::store::{self, SETTINGS_VERSION, load, sanitize, save};
+use aioson_os_monitor_lib::settings::validate::{
     SettingsDraft, critical_error, days_error, protected_path_error, quarantine_dir_error, root_format_error,
     validate_draft, warning_error,
 };
-use clean_dev_lib::settings::{AiProvider, Settings, Theme};
+use aioson_os_monitor_lib::settings::{AiProvider, Settings, Theme};
 
 struct TempDir(PathBuf);
 
 impl TempDir {
     fn new(name: &str) -> Self {
         let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("clean-dev-settings-{name}-{}-{nanos}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("aioson-os-monitor-settings-{name}-{}-{nanos}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         Self(dir)
     }
@@ -139,8 +139,8 @@ fn ac46_roots_and_protected_paths_accept_folders_and_wildcard_patterns() {
         );
     }
     assert_eq!(
-        protected_path_error(r"%CLEAN_DEV_NO_SUCH_VAR%\x").as_deref(),
-        Some("A variável %CLEAN_DEV_NO_SUCH_VAR% não existe nesta máquina.")
+        protected_path_error(r"%AIOSON_OS_MONITOR_NO_SUCH_VAR%\x").as_deref(),
+        Some("A variável %AIOSON_OS_MONITOR_NO_SUCH_VAR% não existe nesta máquina.")
     );
 }
 

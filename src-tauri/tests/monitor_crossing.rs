@@ -1,8 +1,8 @@
 //! AC-01: classificação do estado do C: pelos limites (padrão: aviso 15 GB, crítico 5 GB).
-use clean_dev_lib::monitor::build_status;
-use clean_dev_lib::monitor::crossing::{BYTES_PER_GB, DiskState, classify};
-use clean_dev_lib::monitor::disk::DiskSpace;
-use clean_dev_lib::settings::Settings;
+use aioson_os_monitor_lib::monitor::build_status;
+use aioson_os_monitor_lib::monitor::crossing::{BYTES_PER_GB, DiskState, classify};
+use aioson_os_monitor_lib::monitor::disk::DiskSpace;
+use aioson_os_monitor_lib::settings::Settings;
 
 fn gb(value: f64) -> u64 {
     (value * BYTES_PER_GB) as u64
@@ -70,9 +70,9 @@ fn ac01_status_carries_state_thresholds_and_clamped_interval() {
 // sequência simulada de leituras e um relógio simulado.
 // ---------------------------------------------------------------------------------------------
 
-use clean_dev_lib::monitor::crossing::{CrossingTracker, Decision, Reading};
-use clean_dev_lib::monitor::notify::{ListState, critical_message};
-use clean_dev_lib::scan::ScanTrigger;
+use aioson_os_monitor_lib::monitor::crossing::{CrossingTracker, Decision, Reading};
+use aioson_os_monitor_lib::monitor::notify::{ListState, critical_message};
+use aioson_os_monitor_lib::scan::ScanTrigger;
 
 const MIN_MS: i64 = 60 * 1000;
 const HOUR_MS: i64 = 60 * MIN_MS;

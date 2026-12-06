@@ -8,8 +8,8 @@ use std::path::Path;
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use clean_dev_lib::scan::catalog::{self, Category};
-use clean_dev_lib::scan::{Candidate, ScanContext, SilentObserver, apply_protection, run_scan, validate_roots};
+use aioson_os_monitor_lib::scan::catalog::{self, Category};
+use aioson_os_monitor_lib::scan::{Candidate, ScanContext, SilentObserver, apply_protection, run_scan, validate_roots};
 use common::{EVERYONE_SID, Fixture, age_tree, at, by_rule, commit_repo, set_age};
 
 fn paths_of(candidates: &[&Candidate]) -> Vec<String> {
@@ -546,7 +546,7 @@ fn ac22_ignore_always_path_protects_the_candidate_and_undo_restores_it() {
 #[ignore = "scans the real dev folder and catalog locations of this machine"]
 fn real_machine_scan_summary() {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as i64;
-    let context = ScanContext::from_settings(&clean_dev_lib::settings::Settings::default(), now).unwrap();
+    let context = ScanContext::from_settings(&aioson_os_monitor_lib::settings::Settings::default(), now).unwrap();
     let report = run_scan(&context, &mut SilentObserver);
     let gb = |bytes: u64| bytes as f64 / (1024.0 * 1024.0 * 1024.0);
     println!("duration: {} ms, candidates: {}, unread: {}", report.duration_ms, report.candidates.len(), report.unread.len());

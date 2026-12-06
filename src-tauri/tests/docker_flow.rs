@@ -11,13 +11,13 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
-use clean_dev_lib::batch::journal::{self, CompactionRecord};
-use clean_dev_lib::docker::engine::{self, CommandOutput, CommandRunner, CommandSpec, PruneOption, Program};
-use clean_dev_lib::docker::registry::{DesktopInstall, RegistryDistro};
-use clean_dev_lib::docker::service::{self, CompactionStatus, EngineState, HostInfo};
-use clean_dev_lib::docker::vhdx::{self, CompactionMethod, DiscoveryInput, VhdxFiles, VhdxLocation, VhdxSource};
-use clean_dev_lib::docker::wsl;
-use clean_dev_lib::elevated::{self, ElevatedRequest, ElevatedResponse, ElevatedResult, ElevatedSender};
+use aioson_os_monitor_lib::batch::journal::{self, CompactionRecord};
+use aioson_os_monitor_lib::docker::engine::{self, CommandOutput, CommandRunner, CommandSpec, PruneOption, Program};
+use aioson_os_monitor_lib::docker::registry::{DesktopInstall, RegistryDistro};
+use aioson_os_monitor_lib::docker::service::{self, CompactionStatus, EngineState, HostInfo};
+use aioson_os_monitor_lib::docker::vhdx::{self, CompactionMethod, DiscoveryInput, VhdxFiles, VhdxLocation, VhdxSource};
+use aioson_os_monitor_lib::docker::wsl;
+use aioson_os_monitor_lib::elevated::{self, ElevatedRequest, ElevatedResponse, ElevatedResult, ElevatedSender};
 use common::Fixture;
 
 const GB: u64 = 1_000_000_000;
@@ -579,7 +579,7 @@ fn ac41_without_hyper_v_the_diskpart_path_compacts_and_detaches() {
     assert_eq!((report.before_bytes, report.after_bytes), (Some(118 * GB), Some(80 * GB)));
     assert_eq!(files.scripts.lock().unwrap().as_slice(), [vhdx::diskpart_compact_script(&disk).unwrap()]);
     let lines = runner.lines();
-    assert_eq!(lines[1], r"diskpart /s C:\data\clean-dev-diskpart-compact.txt");
+    assert_eq!(lines[1], r"diskpart /s C:\data\aioson-os-monitor-diskpart-compact.txt");
 }
 
 /// AC-41: disco preso pelo WSL não é tocado.

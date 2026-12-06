@@ -8,8 +8,8 @@ use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use clean_dev_lib::quarantine::QuarantineTarget;
-use clean_dev_lib::scan::{Candidate, Locations, ScanContext, ScanReport, SilentObserver, run_scan};
+use aioson_os_monitor_lib::quarantine::QuarantineTarget;
+use aioson_os_monitor_lib::scan::{Candidate, Locations, ScanContext, ScanReport, SilentObserver, run_scan};
 
 const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
 const DAY_SECS: u64 = 24 * 60 * 60;
@@ -24,7 +24,7 @@ impl Fixture {
     pub fn new(name: &str) -> Self {
         let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
         let id = NEXT_ID.fetch_add(1, Ordering::SeqCst);
-        let base = std::env::temp_dir().join(format!("clean-dev-scan-{name}-{}-{id}-{nanos}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("aioson-os-monitor-scan-{name}-{}-{id}-{nanos}", std::process::id()));
         fs::create_dir_all(base.join("dev")).unwrap();
         Self { base }
     }

@@ -28,7 +28,7 @@
 {/snippet}
 
 <nav class="nav" aria-label="Navegação principal" data-aioson-id="nav">
-  <a class="brand" href="/" aria-label="Clean Dev, painel">
+  <a class="brand" href="/" aria-label="Aioson OS Monitor, painel">
     <span class="brand-mark" aria-hidden="true">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke-linecap="round">
         <path d="M3 7h18M3 11h18M3 15h18" stroke="var(--linha-2)" stroke-width="1" />
@@ -36,7 +36,7 @@
         <path d="M15 4v17" stroke="var(--zinco)" stroke-width="2" />
       </svg>
     </span>
-    <span><span class="brand-name">Clean Dev</span><span class="brand-sub">guardião do C:</span></span>
+    <span><span class="brand-name">Aioson OS Monitor</span><span class="brand-sub">guardião do C:</span></span>
   </a>
   {#each primaryLinks as link (link.href)}
     {@render navLink(link)}

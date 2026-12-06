@@ -156,7 +156,7 @@
 
 <div class="page-head">
   <div>
-    <h1>Como o Clean Dev age</h1>
+    <h1>Como o Aioson OS Monitor age</h1>
     <p class="page-ctx">configurações</p>
     <p>Tudo aqui é seu. As regras de segurança (nada sai sem confirmação, a IA nunca apaga) não têm chave para desligar.</p>
   </div>

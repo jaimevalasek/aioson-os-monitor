@@ -159,7 +159,7 @@ pub fn prompt(payload: &Payload, now_ms: i64) -> String {
         .collect();
     let groups = serde_json::to_string(&payload.groups).unwrap_or_else(|_| "[]".to_string());
     format!(
-        "Você revisa candidatos de limpeza de disco para o Clean Dev, um app que libera espaço no C: de um desenvolvedor no Windows. Hoje é {today}.\n\
+        "Você revisa candidatos de limpeza de disco para o Aioson OS Monitor, um app que libera espaço no C: de um desenvolvedor no Windows. Hoje é {today}.\n\
 As regras do app já encontraram e classificaram cada item. Você recebe só metadados: caminho, tamanho, idade em dias, regra e data do último commit do projeto. Nenhum conteúdo de arquivo foi enviado. Não use ferramentas, não leia arquivos e não execute nada: responda só com o JSON do schema.\n\
 \n\
 Devolva uma entrada por grupo, com \"target\" igual ao id do grupo (g1, g2…). Se um item do grupo pedir avaliação diferente da do grupo, acrescente uma entrada com \"target\" igual ao id do item (i1, i2…).\n\

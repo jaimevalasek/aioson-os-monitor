@@ -40,6 +40,6 @@ pub fn read_space(root: &str) -> io::Result<DiskSpace> {
 pub fn read_space(_root: &str) -> io::Result<DiskSpace> {
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
-        "Clean Dev só lê discos no Windows",
+        "Aioson OS Monitor só lê discos no Windows",
     ))
 }

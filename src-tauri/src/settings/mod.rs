@@ -1,4 +1,4 @@
-//! Configurações do Clean Dev: padrões do PRD (AC-44), arquivo local em `%APPDATA%`, faixas
+//! Configurações do Aioson OS Monitor: padrões do PRD (AC-44), arquivo local em `%APPDATA%`, faixas
 //! validadas dos dois lados e as mudanças aplicadas na hora.
 pub mod service;
 pub mod store;

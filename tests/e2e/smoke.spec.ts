@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 
-const EXE = resolve('src-tauri/target/release/clean-dev.exe');
+const EXE = resolve('src-tauri/target/release/aioson-os-monitor.exe');
 // 9222 costuma estar ocupada por outros apps WebView2/Chromium na máquina; o smoke usa uma porta própria.
-const CDP_PORT = Number(process.env.CLEAN_DEV_E2E_CDP_PORT ?? 9333);
+const CDP_PORT = Number(process.env.AIOSON_OS_MONITOR_E2E_CDP_PORT ?? 9333);
 const GB = 1024 ** 3;
 
 interface RunningApp {
@@ -55,7 +55,7 @@ async function launchApp(
   env: Record<string, string> = {},
 ): Promise<RunningApp> {
   expect(existsSync(EXE), `binário de release ausente: ${EXE} (rode npm run tauri build)`).toBe(true);
-  const dataDir = mkdtempSync(join(tmpdir(), 'clean-dev-e2e-'));
+  const dataDir = mkdtempSync(join(tmpdir(), 'aioson-os-monitor-e2e-'));
   if (settings !== undefined) {
     const text = typeof settings === 'string' ? settings : JSON.stringify({ aiProvider: 'none', ...settings });
     writeFileSync(join(dataDir, 'settings.json'), text);
@@ -64,7 +64,7 @@ async function launchApp(
   const proc = spawn(EXE, [], {
     env: {
       ...process.env,
-      CLEAN_DEV_DATA_DIR: dataDir,
+      AIOSON_OS_MONITOR_DATA_DIR: dataDir,
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP_PORT}`,
       ...env,
     },
@@ -129,7 +129,7 @@ async function stopApp(app: RunningApp): Promise<void> {
   rmSync(app.dataDir, { recursive: true, force: true });
 }
 
-test.describe('Clean Dev release binary', () => {
+test.describe('Aioson OS Monitor release binary', () => {
   test('AC-01 AC-06 opens on the Painel with the real free space of C: on the ruler and empty widgets', async () => {
     const app = await launchApp();
     try {
@@ -264,7 +264,7 @@ test.describe('Clean Dev release binary', () => {
 // Fase 5: Configurações valem na hora e o cruzamento do aviso dispara uma análise automática.
 // ---------------------------------------------------------------------------------------------
 
-test.describe('Clean Dev settings', () => {
+test.describe('Aioson OS Monitor settings', () => {
   test('AC-03 AC-44 AC-45 AC-46 AC-56 saving the warning above the free space switches the state at once and starts one automatic analysis', async () => {
     test.setTimeout(300_000);
     const freeGb = freeGbFromPowerShell();
@@ -525,7 +525,7 @@ async function searchFixture(page: Page, fixture: ScanFixture): Promise<void> {
   await page.getByRole('searchbox', { name: 'Buscar por caminho ou regra' }).fill(fixture.root.split('\\').pop() ?? '');
 }
 
-test.describe('Clean Dev scan and review', () => {
+test.describe('Aioson OS Monitor scan and review', () => {
   test('AC-08 AC-09 AC-10 AC-11 AC-13 AC-20 AC-21 "Analisar agora" lists exactly the fixture candidates', async () => {
     test.setTimeout(300_000);
     const fixture = buildScanFixture();
@@ -671,9 +671,9 @@ test.describe('Clean Dev scan and review', () => {
     }
   });
 
-  // Smoke do critério de pronto no C:\dev real (opt-in: CLEAN_DEV_E2E_REAL_SCAN=1).
+  // Smoke do critério de pronto no C:\dev real (opt-in: AIOSON_OS_MONITOR_E2E_REAL_SCAN=1).
   test('real C:\\dev scan lists aioson-play target as active and unchecked and release-artifacts only as protected', async () => {
-    test.skip(process.env.CLEAN_DEV_E2E_REAL_SCAN !== '1', 'set CLEAN_DEV_E2E_REAL_SCAN=1 to scan the real C:\\dev');
+    test.skip(process.env.AIOSON_OS_MONITOR_E2E_REAL_SCAN !== '1', 'set AIOSON_OS_MONITOR_E2E_REAL_SCAN=1 to scan the real C:\\dev');
     test.setTimeout(900_000);
     const app = await launchApp();
     try {
@@ -742,7 +742,7 @@ function formatDate(atMs: number): string {
   return new Date(atMs).toLocaleDateString('pt-BR');
 }
 
-test.describe('Clean Dev confirmed batch', () => {
+test.describe('Aioson OS Monitor confirmed batch', () => {
   test('AC-23 AC-24 AC-25 AC-26 AC-29 AC-33 AC-56 confirming a batch deletes the fixture folders, cancelling changes nothing, history keeps it', async () => {
     test.setTimeout(420_000);
     const fixture = buildScanFixture();
@@ -898,7 +898,7 @@ test.describe('Clean Dev confirmed batch', () => {
 });
 
 // Fase 4: quarentena num destino temporário no D: (AC-25, AC-28, AC-34 a AC-37, AC-56).
-test.describe('Clean Dev quarantine', () => {
+test.describe('Aioson OS Monitor quarantine', () => {
   /** Analisa, marca só o incerto da fixture e confirma o lote; devolve o modal visto antes de confirmar. */
   async function quarantineStray(main: Page, fixture: ScanFixture, stray: string, dest: string): Promise<void> {
     await main.locator('[data-aioson-id="topbar"]').getByRole('button', { name: 'Analisar agora' }).click();
@@ -1101,14 +1101,14 @@ function listTree(dir: string): string[] {
   return found;
 }
 
-/** Sessões que uma chamada da IA teria deixado: a pasta da chamada (`clean-dev-ai-…`) no nome ou no conteúdo. */
+/** Sessões que uma chamada da IA teria deixado: a pasta da chamada (`aioson-os-monitor-ai-…`) no nome ou no conteúdo. */
 function aiSessionsSince(before: { claude: Set<string>; codex: Set<string> }): string[] {
   const home = process.env.USERPROFILE ?? '';
-  const claude = listTree(join(home, '.claude', 'projects')).filter((p) => !before.claude.has(p) && p.includes('clean-dev-ai'));
+  const claude = listTree(join(home, '.claude', 'projects')).filter((p) => !before.claude.has(p) && p.includes('aioson-os-monitor-ai'));
   const codex = listTree(join(home, '.codex', 'sessions')).filter((p) => {
     if (before.codex.has(p)) return false;
     try {
-      return statSync(p).isFile() && readFileSync(p, 'utf8').includes('clean-dev-ai');
+      return statSync(p).isFile() && readFileSync(p, 'utf8').includes('aioson-os-monitor-ai');
     } catch {
       return false;
     }
@@ -1126,7 +1126,7 @@ function aiAuditLines(dataDir: string): Array<Record<string, unknown>> {
   return existsSync(path) ? readJsonLines(path).filter((line) => line.kind === 'ai-review') : [];
 }
 
-test.describe('Clean Dev AI review', () => {
+test.describe('Aioson OS Monitor AI review', () => {
   test('AC-03 AC-17 crossing the warning scans and asks the AI; without the provider the rules list stays with "Revisão por IA indisponível" and "Tentar de novo"', async () => {
     test.setTimeout(300_000);
     const fixture = buildScanFixture();
@@ -1180,9 +1180,9 @@ test.describe('Clean Dev AI review', () => {
     }
   });
 
-  // Smoke do critério de pronto com as CLIs reais (gasta tokens; opt-in: CLEAN_DEV_E2E_REAL_AI=1).
+  // Smoke do critério de pronto com as CLIs reais (gasta tokens; opt-in: AIOSON_OS_MONITOR_E2E_REAL_AI=1).
   test('AC-14 AC-15 AC-16 AC-17 AC-19 real Claude Code and Codex explain the list from metadata and leave no session behind', async () => {
-    test.skip(process.env.CLEAN_DEV_E2E_REAL_AI !== '1', 'set CLEAN_DEV_E2E_REAL_AI=1 to call the real Claude Code and Codex');
+    test.skip(process.env.AIOSON_OS_MONITOR_E2E_REAL_AI !== '1', 'set AIOSON_OS_MONITOR_E2E_REAL_AI=1 to call the real Claude Code and Codex');
     test.setTimeout(900_000);
     const fixture = buildScanFixture();
     const before = sessionSnapshot();
@@ -1262,7 +1262,7 @@ function configuredDockerDisk(): string | null {
   return existsSync(path) ? path : null;
 }
 
-test.describe('Clean Dev Docker', () => {
+test.describe('Aioson OS Monitor Docker', () => {
   test('AC-38 AC-56 the Docker screen shows the real docker_data.vhdx from the configured location and its modals cancel without touching Docker', async () => {
     test.setTimeout(240_000);
     const diskPath = configuredDockerDisk();

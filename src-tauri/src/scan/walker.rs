@@ -364,6 +364,6 @@ mod sys {
     use std::path::Path;
 
     pub fn read_dir(_path: &Path) -> io::Result<Vec<DirEntry>> {
-        Err(io::Error::new(io::ErrorKind::Unsupported, "Clean Dev só varre pastas no Windows"))
+        Err(io::Error::new(io::ErrorKind::Unsupported, "Aioson OS Monitor só varre pastas no Windows"))
     }
 }

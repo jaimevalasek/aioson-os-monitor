@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use super::validate;
 
 /// Variável que troca a pasta de dados (usada pelos testes de runtime).
-pub const DATA_DIR_ENV: &str = "CLEAN_DEV_DATA_DIR";
+pub const DATA_DIR_ENV: &str = "AIOSON_OS_MONITOR_DATA_DIR";
 pub const SETTINGS_FILE: &str = "settings.json";
 pub const SETTINGS_VERSION: u32 = 1;
 
@@ -80,7 +80,7 @@ pub struct LoadedSettings {
     pub warning: Option<String>,
 }
 
-/// Pasta de dados: `CLEAN_DEV_DATA_DIR` quando definida, senão a pasta padrão do app.
+/// Pasta de dados: `AIOSON_OS_MONITOR_DATA_DIR` quando definida, senão a pasta padrão do app.
 pub fn resolve_data_dir(default_dir: PathBuf) -> PathBuf {
     match std::env::var_os(DATA_DIR_ENV) {
         Some(dir) if !dir.is_empty() => PathBuf::from(dir),
