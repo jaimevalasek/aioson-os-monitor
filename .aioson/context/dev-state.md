@@ -2,7 +2,7 @@
 last_updated: 2026-12-04
 active_feature: c-drive-space-guard
 active_phase: 7
-next_step: "Phase 7 smoke resume on the release binary: prune (13,3 GB build cache) and stop verified; fixed closed-Desktop read as stopped, WSL shutdown retry, finish re-reads before releasing the lock. Compaction waits for Ubuntu to be free (another session's wsl-resume-build.sh) and the owner's call; then UAC refuse, UAC accept with size before/after and detached, restart; then phase:next to Phase 8"
+next_step: "Phase 7 smoke resume on the release binary: read (118,33 GB), prune (13,3 GB build cache), stop and Docker Desktop 4.101.0 recognized (no update warning, update step hidden in the guide) verified; fixed closed-Desktop read as stopped, WSL shutdown retry, finish re-reads before releasing the lock, guide update step only below 4.98.0. Smoke app was closed (low memory). Next: rebuild release (npm run tauri build) if code changed since, reopen it, then once Ubuntu is free (another session's wsl-resume-build.sh) and the owner allows stopping the running containers: stop, compaction with UAC refused then accepted (size before/after, disk detached), restart Docker; if docker code changed, re-check read/prune/stop; then phase:next to Phase 8"
 status: in_progress
 ---
 

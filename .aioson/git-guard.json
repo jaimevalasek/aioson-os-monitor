@@ -19,7 +19,7 @@
       "reason": "Falso positivo confirmado em 2026-12-04: TokenIsElevated=0 é a leitura do campo de elevação do token de processo do Windows (AC-50), não um segredo."
     },
     {
-      "path": ".aioson/context/prd-resource-pressure-guard.md",
+      "path": ".aioson/context/done/resource-pressure-guard/prd-resource-pressure-guard.md",
       "rules": [
         "generic_secret_assignment"
       ],
