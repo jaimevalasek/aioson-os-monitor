@@ -1,6 +1,6 @@
 [package]
 name = "aioson-os-monitor"
-version = "0.1.0"
+version = "0.2.0"
 description = "Aioson OS Monitor: guardião do espaço livre do C:"
 authors = ["Aioson OS Monitor"]
 edition = "2024"

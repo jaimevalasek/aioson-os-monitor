@@ -1,6 +1,6 @@
 {
   "name": "aioson-os-monitor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Guardião do espaço livre do C: para máquinas de desenvolvimento",
   "private": true,
   "type": "module",
