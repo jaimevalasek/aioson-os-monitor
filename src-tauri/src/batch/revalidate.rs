@@ -127,9 +127,12 @@ fn playwright_old_entries(item: &BatchItem) -> Option<Vec<PathBuf>> {
     Some(catalog::playwright_old_versions(&names).into_iter().map(|name| dir.join(name)).collect())
 }
 
-/// RULE-03 na hora de agir: commit ou arquivo modificado nos últimos N dias.
+/// RULE-03 na hora de agir: commit ou arquivo modificado nos últimos N dias. Como na varredura, o
+/// git só é consultado quando o projeto tem repositório próprio: sem `.git`, o `git log` subiria
+/// até um repositório de fora e traria a data de commit de outro projeto.
 fn project_is_active(root: &Path, ctx: &RevalidationContext<'_>) -> bool {
-    if project::is_recent(project::last_commit_ms(root), ctx.now_ms, ctx.active_project_days) {
+    let has_own_repo = root.join(".git").exists();
+    if has_own_repo && project::is_recent(project::last_commit_ms(root), ctx.now_ms, ctx.active_project_days) {
         return true;
     }
     has_recent_change(root, ctx.now_ms - i64::from(ctx.active_project_days) * DAY_MS)

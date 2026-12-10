@@ -259,6 +259,23 @@ fn ac26_project_that_became_active_after_the_scan_is_skipped() {
     assert!(node.join(r"a\index.js").exists());
 }
 
+/// AC-26, RULE-03: um projeto sem repositório próprio dentro de outro repositório (com commit de
+/// hoje) continua inativo na hora de agir, como na varredura.
+#[test]
+fn ac26_a_project_without_its_own_repo_does_not_take_the_enclosing_repo_commit_date() {
+    let fx = Fixture::new("batch-enclosing-repo");
+    let target = rust_project(&fx, "rusty");
+    // O repositório de fora fica acima da raiz da varredura, como `test-results` dentro deste repositório.
+    commit_repo(&fx.base, 0);
+    let report = fx.scan();
+    assert!(!at(&report, &target).unwrap().is_active, "the scan reads the project as idle");
+    let h = Harness::new(&fx);
+
+    let view = h.run(&report, &[id_of(&report, &target)]);
+    assert_eq!(item(&view, &target).status, ItemStatus::Done, "{:?}", item(&view, &target).reason);
+    assert!(!target.exists());
+}
+
 /// AC-26
 #[test]
 fn ac26_folder_changed_since_the_scan_is_skipped_and_the_rest_of_the_batch_runs() {
