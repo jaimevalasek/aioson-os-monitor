@@ -1,0 +1,56 @@
+{
+  "packet_id": "sha256:9b1a69e56ab0cc3601aa7860224367e2b3600b65d8f41a82fe6982e702b5fba3",
+  "schema_version": "review-packet/v1",
+  "feature_slug": "c-drive-space-guard",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-c-drive-space-guard.md",
+    "sha256": "47b1b18b3796c586519be290db832a9db691cc798116c4a4b8ca0f8620285120",
+    "bytes": 58782
+  },
+  "authorities": [
+    {
+      "kind": "project-context",
+      "path": ".aioson/context/project.context.md",
+      "sha256": "ca0d8678af31b8f1430b6727909816b068cdf80c1bf9f4d133f3295372f2a017",
+      "bytes": 3384
+    },
+    {
+      "kind": "briefing",
+      "path": ".aioson/briefings/c-drive-space-guard/briefings.md",
+      "sha256": "4111bccb7dd027da15fbb5ea0bb7a724a3284c912d2e49400329059fd764d0e6",
+      "bytes": 28185
+    },
+    {
+      "kind": "briefing-refinement",
+      "path": ".aioson/briefings/c-drive-space-guard/refinement-report.md",
+      "sha256": "56b1a6f74f9216707a7bf7b3efa7059b0ef1ca47afc94d312fdb48687655e683",
+      "bytes": 9625
+    },
+    {
+      "kind": "prototype",
+      "path": ".aioson/briefings/c-drive-space-guard/prototype.html",
+      "sha256": "f51d81ce06481242f46fc1bf74808e5b14241aa3cbb121f30b3a91bc62422f8a",
+      "bytes": 164398
+    },
+    {
+      "kind": "prototype-manifest",
+      "path": ".aioson/briefings/c-drive-space-guard/prototype-manifest.md",
+      "sha256": "3b6461f0f01cc2b9708b9a6d959306b9995fcd2cb874ec70bd15976c92aa33b2",
+      "bytes": 11992
+    }
+  ],
+  "reference_path": ".aioson/skills/process/review-intelligence/references/specification.md",
+  "challenge_lenses": [
+    "coverage",
+    "ambiguity",
+    "edge-cases",
+    "failure-modes",
+    "ownership",
+    "verifiability"
+  ],
+  "max_passes": 2,
+  "prepared_at": "2026-12-07T15:08:46.845Z"
+}

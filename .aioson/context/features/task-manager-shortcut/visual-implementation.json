@@ -1,0 +1,543 @@
+{
+  "generator": "aioson verify:artifact@1.0.0",
+  "kind": "visual",
+  "slug": "task-manager-shortcut",
+  "root": "C:\\dev\\playapps\\clean-dev",
+  "mode": "advisory",
+  "ok": false,
+  "blocking": false,
+  "verdict": "fail",
+  "issues": [
+    "native browser dialog call(s): confirm() — use the design system's modal/toast; native dialogs are contractually banned"
+  ],
+  "warnings": [
+    "49 spacing values off the 4px grid (margin-top: 2px, gap: 6px, padding: 3px, padding: 5px, …) — systemless rhythm is the most visible amateur tell",
+    "font families named but never delivered (jetbrains mono variable, inter variable) — no @font-face and no webfont link in the corpus, so most machines silently render the OS fallback instead of the chosen face; link the typeface (the build contract's font exception) or embed a WOFF2 @font-face, and keep a deliberate fallback stack",
+    "shallow material system: the material lever rests on gradients + blur (finish depth 2/7) — a drawn palette with no system-level finish is the measured shape of generic AI output even when every hue is right. Token the finish so every route inherits it: register-sanctioned depth (rules/tonal steps/overlap where shadows are forbidden; a shadow strategy only where allowed), tinted washes, texture or blend at the declared dosage. The signature material is the top note, never the whole system",
+    "declared finish never applied: @keyframes enter — effects that exist only in the stylesheet decorate the code while the user sees flat; wire each one to a real surface or delete it. Dead declarations are not craft, and they read as leftovers in review",
+    "visual conformance NOT measured: no recorded prototype evidence for task-manager-shortcut — nothing to hold the implementation to — this surface was not held to any prototype floor; record the outcome instead of assuming it",
+    "cross-project palette repetition / visual fingerprint: accent hue ~20° on a dark ground resembles recent project \"hzsoft2\" (Δ21°, same hue family on the same ground pole) — palette, type, composition, material and motion fingerprints are compared; this source similarity is a review hint, not proof of identical rendered layouts. Draw a diversified start with `aioson design:seed` (or extract the owner's identity), or record the product reason for continuity"
+  ],
+  "checks": [
+    {
+      "id": "visual",
+      "ok": false,
+      "detail": "native browser dialog call(s): confirm() — use the design system's modal/toast; native dialogs are contractually banned"
+    }
+  ],
+  "metrics": {
+    "declarations": 2132,
+    "scoped_declarations": 2003,
+    "css_scope": {
+      "scoped": true,
+      "excluded_selectors": [
+        ".sr-only",
+        ".chip.crit",
+        ".pauta",
+        ".ruler-after .after-num.idle",
+        ".proj.hidden",
+        ".ruler.compact",
+        ".ruler.compact .free-num",
+        ".ruler.compact .free-num small",
+        ".ruler.compact .ruler-after .after-num",
+        ".ruler.compact .drive-mini",
+        ".src-row .bar span.prot",
+        ".row.is-protected",
+        ".row.is-protected .size",
+        ".risk.baixo",
+        ".risk.medio",
+        ".risk.alto",
+        ".scan-log .cur",
+        ".exec-item .st.ok",
+        ".exec-item .st.skip",
+        ".exec-item .st.run",
+        ".exec-item .st.fail",
+        ".steps-mini span.done",
+        ".steps-mini span.cur",
+        ".st-icon.ok",
+        ".st-icon.skip",
+        ".st-icon.run",
+        ".step.cur .step-n",
+        ".step.done .step-n",
+        ".step.locked",
+        ".chev.open svg",
+        ".input.is-error",
+        ".input.is-valid",
+        ".input.is-loading",
+        ".uac",
+        ".uac .uac-top",
+        ".uac .uac-top b",
+        ".uac .uac-app",
+        ".uac .uac-app .ic",
+        ".uac .uac-btns",
+        ".uac .uac-btns button",
+        ".uac .uac-btns button.primary",
+        ".view.entering > *",
+        ".menu",
+        ".menu h4",
+        ".menu .seg",
+        ".menu .seg button",
+        ".menu .note",
+        ".rel",
+        ".tour-card .prom",
+        ".detail.closed",
+        ".settings-list",
+        ".settings-list dt",
+        ".settings-list dd",
+        ".warn-ink",
+        ".zinco-ink",
+        ".pbar .fill.warn",
+        ".pbar .fill.crit",
+        ".pbar .fill.ok"
+      ],
+      "uncertain_selectors": [
+        ".advisor[data-rules-only='true'] .ai-src span",
+        ".advice[data-outcome='discarded'] .advice-text",
+        ".btn:disabled, .btn[aria-disabled=\"true\"]",
+        ".nav-link[aria-current=\"page\"]",
+        ".nav-link[aria-current=\"page\"]::before",
+        ".nav-link[aria-current=\"page\"] svg",
+        ".seg button[aria-pressed=\"true\"]",
+        ".row[data-current=\"true\"]",
+        ".row[data-current=\"true\"] .rule-id, .row[data-current=\"true\"] .age, .row[data-current=\"true\"] .muted",
+        ".row[data-current=\"true\"]::before",
+        ".cb[aria-checked=\"true\"]",
+        ".cb[aria-checked=\"true\"] svg",
+        ".cb[aria-disabled=\"true\"]",
+        ".rc[aria-checked=\"true\"]",
+        ".switch[aria-checked=\"true\"]",
+        ".switch[aria-checked=\"true\"]::after",
+        ".nav-link > span:not(.count)",
+        ".cb[aria-checked=\"true\"]::before",
+        "body:has(.tray-popover)",
+        ".away[data-on=\"true\"]",
+        ".tl tr[data-problem=\"true\"] .ev",
+        ".seg.dur button[aria-checked=\"true\"]",
+        ".ok-ink",
+        ".degrau[data-status=\"active\"] .d-n",
+        ".degrau[data-status=\"done\"] .d-n",
+        ".degrau[data-status=\"waiting\"] .d-n",
+        ".degrau[data-status=\"armed\"] .d-n",
+        ".degrau[data-status=\"firing\"] .d-n",
+        ".degrau[data-status=\"idle\"] h3",
+        ".trees .grow-up",
+        ".trees .grow-flat",
+        ".trees tr[aria-expanded=\"true\"] td",
+        ":root, [data-theme=\"dark\"]",
+        "[data-theme=\"light\"]"
+      ],
+      "dynamic_markup": true,
+      "limitation": "Source reachability only; cascade, visibility, selector relationships and runtime states require browser inspection."
+    },
+    "composition_signature": "{\"regions\":[\"nav\",\"section\",\"section\",\"section\",\"aside\",\"aside\",\"section\",\"section\",\"section\",\"section\",\"section\",\"section\",\"section\",\"section\",\"section\",\"table\",\"header\",\"main\",\"section\",\"section\",\"section\",\"section\",\"section\",\"section\"],\"layouts\":[\"grid-template-columns: 22px minmax(0, 1fr)\",\"grid-template-columns: minmax(0, 1fr) auto 84px\",\"grid-template-columns: var(--nav-w) minmax(0, 1fr)\",\"flex-direction: column\",\"grid-template-columns: auto 1fr auto\",\"grid-template-columns: repeat(12, minmax(0, 1fr))\",\"grid-template-columns: minmax(0, 1fr)\",\"grid-template-columns: auto 1fr\",\"grid-template-columns: 190px minmax(0, 1fr) 72px\",\"grid-template-columns: minmax(0, 1fr) var(--detail-w)\"],\"media\":[\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\"]}",
+    "token_adherence_pct": 88,
+    "tokenized_values": 609,
+    "literal_values": 86,
+    "spacing_on_grid": 23,
+    "spacing_off_grid": 49,
+    "depth_strategies": [
+      "borders"
+    ],
+    "depth_counts": {
+      "borders": 64,
+      "shadows": 0,
+      "blur": 1
+    },
+    "font_families": [
+      "jetbrains mono variable",
+      "georgia",
+      "inter variable"
+    ],
+    "display_face": null,
+    "font_delivery": {
+      "font_face_blocks": 0,
+      "webfont_linked": false,
+      "stylesheet_urls": [],
+      "declared_families": [],
+      "delivered_families": [],
+      "undelivered_families": [
+        "jetbrains mono variable",
+        "inter variable"
+      ],
+      "delivered": false
+    },
+    "max_font_size_px": 36,
+    "font_size_count": 8,
+    "fluid_type": false,
+    "keyframes": 6,
+    "animated_declarations": 8,
+    "reduced_motion_handled": true,
+    "motion": {
+      "designed": true,
+      "transition_only": false,
+      "transitions": 11,
+      "keyframes": 6,
+      "keyframe_names": [
+        "slide",
+        "shimmer",
+        "fade",
+        "enter",
+        "rise",
+        "drain"
+      ],
+      "applied_keyframes": 5,
+      "applied_keyframe_names": [
+        "slide",
+        "shimmer",
+        "fade",
+        "rise",
+        "drain"
+      ],
+      "unapplied_keyframes": [
+        "enter"
+      ],
+      "animated_declarations": 8,
+      "ambient_loops": 2,
+      "signature": true,
+      "signature_kinds": [
+        "animated backdrop"
+      ],
+      "scroll_reveal": false,
+      "reduced_motion_handled": true,
+      "reduced_motion_declared": true,
+      "reduced_motion_effective": true
+    },
+    "states_present": [
+      "loading",
+      "empty",
+      "error",
+      "disabled",
+      "focus"
+    ],
+    "states_missing": [],
+    "interactive_surface": true,
+    "surface_capabilities": {
+      "focusable": true,
+      "controls": true,
+      "data_entry": true,
+      "async_work": true,
+      "collections": true
+    },
+    "states_owed": [
+      "loading",
+      "empty",
+      "error",
+      "disabled",
+      "focus"
+    ],
+    "states_unmet": [],
+    "max_card_nesting": 2,
+    "max_card_sibling_run": 2,
+    "card_sibling_class": "panel span-12 away",
+    "emoji_glyphs": [],
+    "em_dash_prose": 0,
+    "prototype_anchors": true,
+    "primary_marker": true,
+    "tour_marker": true,
+    "media_elements": 0,
+    "media_evidence": {
+      "status": "absent",
+      "candidates": 0,
+      "verified": 0,
+      "unverified": 0,
+      "items": []
+    },
+    "native_dialog_calls": [
+      "confirm"
+    ],
+    "structured_inputs_without_semantics": [],
+    "destructive_controls": 4,
+    "dialog_machinery": true,
+    "kanban_surface": false,
+    "dnd_markers": false,
+    "management_surface": true,
+    "widget_markers": true,
+    "palette": {
+      "color_literals": 337,
+      "chromatic_share_pct": 22,
+      "hue_clusters": 4,
+      "accent_hue": 20,
+      "accent_chroma": 0.167,
+      "ground": {
+        "hex": "#0b0a08",
+        "l": 0.15,
+        "c": 0.005,
+        "h": 86,
+        "pole": "dark"
+      },
+      "origin": "identity",
+      "provenance": {
+        "reason": "identity_record",
+        "draw": null,
+        "closest_candidate": null,
+        "delta_deg": null
+      }
+    },
+    "tells": {
+      "active": 0,
+      "present": [],
+      "gradient_text": 0,
+      "colored_side_border": 0,
+      "kicker_above_heading": 0,
+      "icon_tile_stack": 0,
+      "chromatic_glow": 0,
+      "block_shadow": 0,
+      "saturated_display_faces": [],
+      "bounce_easing": 0,
+      "tiny_text": 0,
+      "buzzwords": 0,
+      "negation_pivots": 0,
+      "sanctioned_faces": []
+    },
+    "surface_mode": {
+      "mode": "operate",
+      "source": "detected",
+      "detected": "operate",
+      "operate_score": 6,
+      "brand_score": 1,
+      "operate_signals": [
+        "management markers",
+        "data table",
+        "sidebar shell",
+        "toolbar / tabs"
+      ],
+      "brand_signals": [
+        "section rhythm"
+      ]
+    },
+    "utility_classes": {
+      "tokens": 1378,
+      "utility": 0,
+      "share": 0
+    },
+    "embedded_assets": {
+      "bytes": 0,
+      "authored_style_bytes": 0,
+      "authored_style_share_pct": 0,
+      "markup_bytes": 0,
+      "markup_share_pct": 0,
+      "quarantined_bytes": 0,
+      "kinds": {}
+    },
+    "craft": {
+      "measured": true,
+      "mode": "operate",
+      "active_levers": 3,
+      "lever_count": 4,
+      "levers": {
+        "typeface": false,
+        "material": true,
+        "motion": true,
+        "chrome": true
+      },
+      "material_techniques": [
+        "gradients",
+        "blur",
+        "modern color"
+      ],
+      "material_depth": 2,
+      "browser_surfaces": {
+        "count": 6,
+        "present": [
+          "::selection",
+          "caret-color",
+          "scrollbar",
+          ":focus-visible",
+          "underline tuning",
+          "tabular numerals"
+        ]
+      },
+      "weight": {
+        "scored": false,
+        "reason": "operate surface: the premium axis is precision, not weight"
+      },
+      "precision": {
+        "scored": true,
+        "score": 71,
+        "bar": 60,
+        "grades": {
+          "typeface": 0,
+          "tokens": 2,
+          "rhythm": 0,
+          "states": 2,
+          "chrome": 2,
+          "tells": 2,
+          "dialect": 2
+        }
+      },
+      "unapplied_effects": [
+        "@keyframes enter"
+      ],
+      "gradient_count": 7,
+      "layered_shadow_declarations": 0,
+      "grain_noise": false,
+      "blend_modes": 0,
+      "mask_layers": 0,
+      "modern_color_functions": 10,
+      "background_images": 0,
+      "transition_declarations": 11,
+      "scroll_reveal": false,
+      "modern_css": [
+        ":has()",
+        "oklch/color-mix",
+        "popover/dialog"
+      ],
+      "modern_css_capabilities": {
+        "features": [
+          ":has()",
+          "oklch/color-mix",
+          "popover/dialog"
+        ],
+        "capabilities": {
+          "architecture": {
+            "present": [
+              ":has()"
+            ],
+            "count": 1,
+            "active": true
+          },
+          "responsive": {
+            "present": [],
+            "count": 0,
+            "active": false
+          },
+          "color": {
+            "present": [
+              "oklch/color-mix"
+            ],
+            "count": 1,
+            "active": true
+          },
+          "typography": {
+            "present": [],
+            "count": 0,
+            "active": false
+          },
+          "interaction": {
+            "present": [
+              "popover/dialog"
+            ],
+            "count": 1,
+            "active": true
+          },
+          "motion": {
+            "present": [],
+            "count": 0,
+            "active": false
+          },
+          "performance": {
+            "present": [],
+            "count": 0,
+            "active": false
+          }
+        },
+        "active_capabilities": 3,
+        "capability_count": 7
+      }
+    },
+    "design_choices": {},
+    "files": [
+      "src/app.html",
+      "src/lib/styles/app.css",
+      "src/lib/styles/away.css",
+      "src/lib/styles/pressure.css",
+      "src/lib/styles/tokens.css",
+      "src/lib/api.ts",
+      "src/lib/app-state.ts",
+      "src/lib/auto-clean.ts",
+      "src/lib/away.ts",
+      "src/lib/batch.fixtures.ts",
+      "src/lib/batch.ts",
+      "src/lib/components/AppNav.svelte",
+      "src/lib/components/AutoCleanWidget.svelte",
+      "src/lib/components/AwayBanner.svelte",
+      "src/lib/components/AwayModal.svelte",
+      "src/lib/components/AwayPanel.svelte",
+      "src/lib/components/AwayReturnModal.svelte",
+      "src/lib/components/BatchSummary.svelte",
+      "src/lib/components/CandidateDetail.svelte",
+      "src/lib/components/CandidateList.svelte",
+      "src/lib/components/ConfirmModal.svelte",
+      "src/lib/components/DiskRuler.svelte",
+      "src/lib/components/DockerSteps.svelte",
+      "src/lib/components/LastStopPanel.svelte",
+      "src/lib/components/NeverTouchSection.svelte",
+      "src/lib/components/PressureRuler.svelte",
+      "src/lib/components/PressureStrip.svelte",
+      "src/lib/components/ProtectedPathsSection.svelte",
+      "src/lib/components/ReliefLadder.svelte",
+      "src/lib/components/ReliefModal.svelte",
+      "src/lib/components/ScanNowButton.svelte",
+      "src/lib/components/ScanScopeSection.svelte",
+      "src/lib/components/SessionNoticeSection.svelte",
+      "src/lib/components/SettingsField.svelte",
+      "src/lib/components/Toast.svelte",
+      "src/lib/components/Tour.svelte",
+      "src/lib/components/WorkTreeTable.svelte",
+      "src/lib/docker.ts",
+      "src/lib/format.ts",
+      "src/lib/pressure-advisor.ts",
+      "src/lib/pressure-ladder.ts",
+      "src/lib/pressure-settings.ts",
+      "src/lib/pressure.fixtures.ts",
+      "src/lib/pressure.ts",
+      "src/lib/quarantine.ts",
+      "src/lib/review.ts",
+      "src/lib/settings-validation.ts",
+      "src/lib/toasts.ts",
+      "src/routes/+layout.svelte",
+      "src/routes/+layout.ts",
+      "src/routes/+page.svelte",
+      "src/routes/alert/+page.svelte",
+      "src/routes/batch/+page.svelte",
+      "src/routes/docker/+page.svelte",
+      "src/routes/health/+page.svelte",
+      "src/routes/health/report/+page.svelte",
+      "src/routes/history/+page.svelte",
+      "src/routes/quarantine/+page.svelte",
+      "src/routes/review/+page.svelte",
+      "src/routes/settings/+page.svelte"
+    ],
+    "corpus": {
+      "documents": 1,
+      "stylesheets": 4,
+      "components": 57,
+      "files_total": 62,
+      "truncated": 0
+    },
+    "conformance": {
+      "prototype": null,
+      "implementation": null,
+      "state": "not-compared",
+      "compared": [],
+      "not_compared": [
+        "craft",
+        "materials",
+        "tells",
+        "typeface",
+        "display type",
+        "modern CSS"
+      ],
+      "regressed": [],
+      "reason": "no recorded prototype evidence for task-manager-shortcut — nothing to hold the implementation to"
+    },
+    "palette_repeat": {
+      "project": "hzsoft2",
+      "delta_deg": 21,
+      "reason": "same hue family on the same ground pole",
+      "same_face": false,
+      "same_composition": false,
+      "same_material": false,
+      "same_motion": true
+    },
+    "fingerprint_recorded": true,
+    "assurance": {
+      "verdict": "pass",
+      "reasons": [],
+      "static_craft_verified": true,
+      "runtime_craft_verified": false
+    }
+  },
+  "exitCode": 0,
+  "measured_at": "2026-12-10T02:30:25.109Z"
+}

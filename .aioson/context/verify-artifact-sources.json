@@ -1,34 +1,25 @@
 {
   "generator": "aioson verify:artifact@1.0.0",
   "kind": "sources",
-  "slug": "resource-pressure-guard",
+  "slug": "app-i18n",
   "root": "C:\\dev\\playapps\\clean-dev",
   "mode": "advisory",
   "ok": true,
   "blocking": false,
   "verdict": "pass",
   "issues": [],
-  "warnings": [],
+  "warnings": [
+    "source lineage not applicable: no briefing found for this feature"
+  ],
   "checks": [
     {
       "id": "sources",
       "ok": true,
-      "detail": null
+      "detail": "not applicable"
     }
   ],
   "metrics": {
-    "applicable": true,
-    "sources_total": 0,
-    "sources_present": 0,
-    "sources_missing": 0,
-    "promises_total": 18,
-    "promises_required": 17,
-    "promises_research_unpinned": 0,
-    "coverage_rows": 18,
-    "coverage_checked": true,
-    "lifecycle_stage": "pre_product",
-    "absorbed": false,
-    "approval_drift": false
+    "applicable": false
   },
   "exitCode": 0
 }

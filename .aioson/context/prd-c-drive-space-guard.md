@@ -12,11 +12,11 @@ identity: .aioson/briefings/c-drive-space-guard/identity.md
 identity_status: current
 ---
 
-# PRD: Guardião de espaço do C: (Clean Dev)
+# PRD: Guardião de espaço do C: (Aioson OS Monitor)
 
 ## Vision
 
-O Clean Dev mede o espaço livre do `C:` de um desenvolvedor Windows e, antes que o disco trave um build, entrega uma lista do lixo que o próprio fluxo de dev gerou (build do Cargo, `node_modules`, disco do Docker, caches de ferramentas, sessões das CLIs de IA, temp). Cada item da lista tem origem, regra, explicação e custo de regenerar. O app só remove o que o usuário confirmou num lote. Um scanner por regras encontra os itens, o Claude Code ou o Codex revisa e explica, e quem executa é o app.
+O Aioson OS Monitor (nome anterior: Clean Dev) mede o espaço livre do `C:` de um desenvolvedor Windows e, antes que o disco trave um build, entrega uma lista do lixo que o próprio fluxo de dev gerou (build do Cargo, `node_modules`, disco do Docker, caches de ferramentas, sessões das CLIs de IA, temp). Cada item da lista tem origem, regra, explicação e custo de regenerar. O app só remove o que o usuário confirmou num lote. Um scanner por regras encontra os itens, o Claude Code ou o Codex revisa e explica, e quem executa é o app.
 
 ## Problem and users
 
@@ -214,6 +214,7 @@ Desvios aprovados em relação ao protótipo:
 3. **Padrões do prune do Docker.** O protótipo marca containers parados por padrão e mostra uma só linha de imagens. O MVP deixa containers parados desmarcados e separa imagens órfãs (marcadas) de todas as imagens sem uso (desmarcadas). Motivo: a documentação do Docker indica que `container prune` apaga a camada gravável dos containers e que `image prune -a` obriga a baixar tudo de novo (pesquisa da pergunta 7).
 4. **Aviso de versão no guia do Docker.** O guia passa a exigir o Docker Desktop 4.98.0 ou mais novo antes de mover o disco. Motivo: bugs corrigidos entre a 4.91.0 e a 4.98.0 podiam apagar ou falhar a cópia do disco.
 5. **Proteções embutidas sem "Remover".** O protótipo mostra "Remover" também nas proteções embutidas. O MVP só permite remover caminhos do usuário. Motivo: RULE-04 (as embutidas guardam `memory/`, credenciais e possíveis cópias únicas).
+6. **Nome do produto.** O protótipo mostra "Clean Dev" na marca, nos títulos das janelas e nos textos. O app se chama "Aioson OS Monitor" em toda a interface, no instalador e na entrada do início com o Windows. Os caminhos e identificadores já gravados ficam: `%APPDATA%\com.cleandev.app` e o padrão `D:\CleanDev\quarantine`, para que configurações, histórico e quarentena continuem onde estão. Motivo: renomeação feita pelo dono em 2026-12-06 (`project.context.md`).
 
 ## Visual identity
 
@@ -268,6 +269,8 @@ Desvios aprovados em relação ao protótipo:
 | BR-19 | O app fecha ou o PC desliga durante a compactação | Ao reabrir, o app confere que o disco foi desanexado e mostra o resultado e o estado do arquivo | AC-41 |
 | BR-20 | Uma pasta candidata contém um caminho protegido | A pasta aparece como protegida ("contém …") e não pode ser marcada | AC-10 |
 | BR-21 | Os candidatos não cabem no limite de uma chamada de IA | Os grupos que não couberem ficam com o texto da regra e a lista informa quantos não foram revisados | AC-53 |
+| BR-22 | O Windows abre o app no login pela entrada do início automático | O app nasce só na bandeja, sem a janela principal; se já houver uma instância, ela não abre a janela | AC-49 |
+| BR-23 | "Iniciar com o Windows" ligado, mas a entrada foi desligada fora do app (Gerenciador de Tarefas) ou aponta para outro executável | Ao abrir, o app grava a entrada de novo apontando para o executável que está rodando; o interruptor do app é o único controle | AC-49 |
 
 ## Acceptance Criteria
 
@@ -321,7 +324,7 @@ Desvios aprovados em relação ao protótipo:
 | AC-46 | CAP-settings | Caminho protegido aceita pasta ou padrão com curinga (ex.: `**\.git`); raiz extra precisa ser pasta existente dentro da RULE-14; caminhos e raízes só se adicionam ou removem, porque o caminho é a própria identidade; remover pede confirmação num modal; proteções embutidas têm o rótulo "embutido" e não podem ser removidas (RULE-04, RULE-14) | teste automatizado que adiciona e remove pelo formulário + smoke manual |
 | AC-47 | CAP-dashboard, CAP-review | Na primeira abertura, um tour de 5 passos apresenta régua, fontes, IA, confirmação e Docker; o botão de ajuda reabre o tour | smoke manual no app real |
 | AC-48 | CAP-install | O instalador gerado pelo bundler do Tauri instala o app no Windows 11; o app abre na bandeja e a desinstalação não apaga a quarentena no `D:` nem os dados em `%APPDATA%`; reinstalar retoma a quarentena e o histórico | smoke manual de instalação e desinstalação |
-| AC-49 | CAP-install | Com "Iniciar com o Windows" ligado, o app abre minimizado na bandeja após o login; só uma instância roda por vez | smoke manual após reinício do Windows |
+| AC-49 | CAP-install | Com "Iniciar com o Windows" ligado, o app abre minimizado na bandeja após o login; só uma instância roda por vez. Desligar e salvar remove a entrada; ligar e salvar grava de novo | e2e do binário de release aberto com `--minimized` (só a bandeja, janela principal escondida até "Abrir") + smoke manual após reinício do Windows e conferência da entrada em `HKCU\...\CurrentVersion\Run` |
 | AC-50 | CAP-install | O processo do app roda sem elevação; a elevação aparece só nas operações da RULE-09 (RULE-09) | inspeção manual do processo no Gerenciador de Tarefas + smoke manual |
 | AC-51 | CAP-dashboard, CAP-review | Toda ação funciona pelo teclado com foco visível; modais prendem o foco e fecham com Esc; o contraste é de pelo menos 4,5:1 nos temas tinta e porcelana; estados nunca dependem só da cor | verificação manual com teclado + medição de contraste |
 | AC-52 | CAP-dashboard, CAP-review | Com `prefers-reduced-motion` ativo, as transições vão a 0 ms e o progresso da varredura fica estático | smoke manual com a opção de animação do Windows desligada |

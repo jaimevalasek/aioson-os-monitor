@@ -3,7 +3,7 @@
   "root": "C:\\dev\\playapps\\clean-dev",
   "scope": "changed",
   "scope_fallback": null,
-  "scanned_files": 132,
+  "scanned_files": 41,
   "rules_total": 212,
   "coverage": {
     "rules": {
@@ -76,8 +76,8 @@
       "enforcement": "duplicate-declaration",
       "surface": "code",
       "summary": "a top-level helper is written once — the same name and body in two source files is a copy",
-      "violations": 2,
-      "ok": false,
+      "violations": 0,
+      "ok": true,
       "accepted_debt": 0
     },
     {
@@ -326,23 +326,23 @@
     "variation-library"
   ],
   "misdeclared": [],
-  "total": 3,
+  "total": 1,
   "accepted_debt": 0,
   "baseline": null,
   "divergence": null,
   "by_severity": {
     "HIGH": 0,
     "MED": 1,
-    "LOW": 2
+    "LOW": 0
   },
   "ok": true,
   "findings": [
     {
       "category": "FUNCTION_SIZE",
       "severity": "MED",
-      "message": "`run` has 71 logic lines (limit 60, lines 437-515) — extract the steps it narrates into named functions",
+      "message": "`run` has 79 logic lines (limit 60, lines 464-553) — extract the steps it narrates into named functions",
       "file": "src-tauri/src/lib.rs",
-      "line": 437,
+      "line": 464,
       "token": "run",
       "snippet": "pub fn run() {",
       "authority": "advisory",
@@ -352,40 +352,6 @@
         "code-size-limits"
       ],
       "key": "code-size-limits|FUNCTION_SIZE|file:src-tauri/src/lib.rs|run",
-      "baselined": false
-    },
-    {
-      "category": "DUPLICATE_DECLARATION",
-      "severity": "LOW",
-      "message": "`GB` has the same body in 1 other file(s): src/lib/pressure.fixtures.ts:4 — import one of them instead of keeping another copy",
-      "file": "src/lib/batch.fixtures.ts",
-      "line": 4,
-      "token": "GB",
-      "snippet": "const GB = 1024 ** 3;",
-      "authority": "advisory",
-      "rule": "duplicate-declarations",
-      "checker": "duplicate-declaration",
-      "declared_by": [
-        "duplicate-declarations"
-      ],
-      "key": "duplicate-declarations|DUPLICATE_DECLARATION|file:src/lib/batch.fixtures.ts|GB",
-      "baselined": false
-    },
-    {
-      "category": "DUPLICATE_DECLARATION",
-      "severity": "LOW",
-      "message": "`GB` has the same body in 1 other file(s): src/lib/batch.fixtures.ts:4 — import one of them instead of keeping another copy",
-      "file": "src/lib/pressure.fixtures.ts",
-      "line": 4,
-      "token": "GB",
-      "snippet": "const GB = 1024 ** 3;",
-      "authority": "advisory",
-      "rule": "duplicate-declarations",
-      "checker": "duplicate-declaration",
-      "declared_by": [
-        "duplicate-declarations"
-      ],
-      "key": "duplicate-declarations|DUPLICATE_DECLARATION|file:src/lib/pressure.fixtures.ts|GB",
       "baselined": false
     }
   ]

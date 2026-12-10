@@ -16,7 +16,7 @@
       "description": "Estrutura de arquivos e sintaxe básica",
       "assertion": "all files exist and parse",
       "binary": true,
-      "verification": "npm run check && npm run test && cargo test --manifest-path src-tauri/Cargo.toml --test monitor_crossing --test scan_rules --test batch_execution --test quarantine_flow --test settings_store"
+      "verification": "npm run check && npm run test && cargo test --manifest-path src-tauri/Cargo.toml --test monitor_crossing --test scan_rules --test batch_execution --test quarantine_flow --test settings_store --test scan_rules_extended --test autostart"
     },
     {
       "id": "RG-build",

@@ -1,0 +1,100 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:9b1a69e56ab0cc3601aa7860224367e2b3600b65d8f41a82fe6982e702b5fba3",
+  "feature_slug": "c-drive-space-guard",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-c-drive-space-guard.md",
+    "sha256": "47b1b18b3796c586519be290db832a9db691cc798116c4a4b8ca0f8620285120"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Bounded re-review after the 2026-12-04 PASS went stale. The PRD hash was unchanged (1e6d8788); the only authority drift was project.context.md (project_name Clean Dev -> Aioson OS Monitor, owner rename commit 924212b on 2026-12-06; aioson_version bump). Briefing, refinement report, prototype and manifest hashes are identical to the sealed packet, so source coverage (12/12 PROM), the 32/32 prototype interactions and the identity binding carry over; verify:artifact kind=sources and kind=prd are clean and prototype:check --strict is ok. Pass 1 (coverage/ownership): the rename is visible product behavior absent from the PRD; title and vision repaired and recorded as approved prototype deviation 6, keeping the persisted identifiers (%APPDATA%\\com.cleandev.app, D:\\CleanDev\\quarantine) that store.rs and tauri.conf.json still use. Pass 2 (edge-cases/verifiability): the owner reported on 2026-12-07 that start with Windows did not work; the implemented AC-49 slice exposed two unrecorded forks (launch by the Windows entry; entry disabled outside the app or pointing at another exe), now BR-22 and BR-23, and AC-49 evidence now names the release-binary e2e plus the reboot smoke and the Run-key check. Classification stays MEDIUM.",
+  "findings": [
+    {
+      "id": "REVIEW-SHD-013",
+      "lens": "ownership",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The product was renamed to Aioson OS Monitor (project.context.md, commit 924212b) while the PRD title, vision and prototype still named it Clean Dev, with no recorded deviation.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-c-drive-space-guard.md",
+          "detail": "Title and Vision now say Aioson OS Monitor; Prototype contract deviation 6 records the visible rename and keeps %APPDATA%\\com.cleandev.app and D:\\CleanDev\\quarantine as persisted paths."
+        }
+      ],
+      "impact": "QA would judge visible strings against a name the shipped app no longer uses, and a later agent could rename the identifier and orphan settings, history and quarantine.",
+      "recommendation": "Keep deviation 6; never rename the persisted identifier or the default quarantine path without a migration decision.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Low."
+    },
+    {
+      "id": "REVIEW-SHD-014",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "AC-49 had no decision branch for how the app behaves when Windows opens it at login, nor for an entry disabled outside the app or pointing at another executable (reinstall, a test binary).",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-c-drive-space-guard.md",
+          "detail": "BR-22 (login launch: tray only; a running instance does not open the window) and BR-23 (the in-app switch is the single control; opening the app re-registers the entry for the running executable) both cite AC-49."
+        }
+      ],
+      "impact": "Without the branch QA could not decide whether re-enabling a Task Manager-disabled entry is a defect or intended.",
+      "recommendation": "Keep BR-22 and BR-23 as written.",
+      "alternatives": [
+        "Honor a Task Manager disable by turning the in-app switch off instead of re-registering."
+      ],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "The owner may prefer honoring the Task Manager toggle; that is a reversible product choice, recorded as an alternative."
+    },
+    {
+      "id": "REVIEW-SHD-015",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "info",
+      "description": "AC-49 evidence relied only on a manual smoke after reboot.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-c-drive-space-guard.md",
+          "detail": "AC-49 evidence now lists the release-binary e2e launched with --minimized (tray only, main hidden until Abrir) plus the reboot smoke and the HKCU Run entry check; saving off/on removes and rewrites the entry."
+        }
+      ],
+      "impact": "A regression in the minimized start would only surface on the owner's next reboot.",
+      "recommendation": "Keep the e2e and the manual reboot smoke together; the reboot smoke remains the production proof.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "qa",
+      "residual_risk": "Reboot smoke still pending on the owner's machine."
+    },
+    {
+      "id": "REVIEW-SHD-016",
+      "lens": "coverage",
+      "status": "deferred",
+      "severity": "info",
+      "description": "The PRD is 57.4 KB, over the 48 KB advisory budget (Acceptance Criteria 18.5 KB, MVP scope 8.8 KB).",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-c-drive-space-guard.md",
+          "detail": "verify:artifact kind=prd advisory size warning; no contract issue."
+        }
+      ],
+      "impact": "Every agent that reads the PRD whole spends about 15k tokens.",
+      "recommendation": "Optionally move the researched catalog and Docker procedure to a linked file in a later bounded edit; not a blocker.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "product",
+      "residual_risk": "Context cost only."
+    }
+  ],
+  "completed_at": "2026-12-07T15:09:37.000Z"
+}

@@ -1,7 +1,7 @@
 {
   "generator": "aioson verify:artifact@1.0.0",
   "kind": "visual",
-  "slug": "c-drive-space-guard",
+  "slug": "app-i18n",
   "root": "C:\\dev\\playapps\\clean-dev",
   "mode": "advisory",
   "ok": false,
@@ -15,7 +15,7 @@
     "font families named but never delivered (jetbrains mono variable, inter variable) — no @font-face and no webfont link in the corpus, so most machines silently render the OS fallback instead of the chosen face; link the typeface (the build contract's font exception) or embed a WOFF2 @font-face, and keep a deliberate fallback stack",
     "shallow material system: the material lever rests on gradients + blur (finish depth 2/7) — a drawn palette with no system-level finish is the measured shape of generic AI output even when every hue is right. Token the finish so every route inherits it: register-sanctioned depth (rules/tonal steps/overlap where shadows are forbidden; a shadow strategy only where allowed), tinted washes, texture or blend at the declared dosage. The signature material is the top note, never the whole system",
     "declared finish never applied: @keyframes enter — effects that exist only in the stylesheet decorate the code while the user sees flat; wire each one to a real surface or delete it. Dead declarations are not craft, and they read as leftovers in review",
-    "visual conformance: the implementation regressed below the approved prototype's measured floor — precision 93/100 → 71/100, typeface delivered → OS fallback; the real stack makes the craft easier, not harder: restore it or record the deviation in the PRD as approved",
+    "visual conformance NOT measured: no recorded prototype evidence for app-i18n — nothing to hold the implementation to — this surface was not held to any prototype floor; record the outcome instead of assuming it",
     "cross-project palette repetition / visual fingerprint: accent hue ~20° on a dark ground resembles recent project \"hzsoft2\" (Δ21°, same hue family on the same ground pole) — palette, type, composition, material and motion fingerprints are compared; this source similarity is a review hint, not proof of identical rendered layouts. Draw a diversified start with `aioson design:seed` (or extract the owner's identity), or record the product reason for continuity"
   ],
   "checks": [
@@ -26,8 +26,8 @@
     }
   ],
   "metrics": {
-    "declarations": 2125,
-    "scoped_declarations": 1965,
+    "declarations": 2132,
+    "scoped_declarations": 2003,
     "css_scope": {
       "scoped": true,
       "excluded_selectors": [
@@ -79,15 +79,7 @@
         ".menu .seg button",
         ".menu .note",
         ".rel",
-        ".tour-scrim",
-        ".tour-shade",
-        ".tour-hole",
-        ".tour-card",
-        ".tour-card h3",
-        ".tour-card p",
         ".tour-card .prom",
-        ".tour-card .t-actions",
-        ".tour-card .t-actions .count",
         ".detail.closed",
         ".settings-list",
         ".settings-list dt",
@@ -138,8 +130,8 @@
       "limitation": "Source reachability only; cascade, visibility, selector relationships and runtime states require browser inspection."
     },
     "composition_signature": "{\"regions\":[\"nav\",\"section\",\"section\",\"section\",\"aside\",\"aside\",\"section\",\"section\",\"section\",\"section\",\"section\",\"section\",\"section\",\"section\",\"section\",\"table\",\"header\",\"main\",\"section\",\"section\",\"section\",\"section\",\"section\",\"section\"],\"layouts\":[\"grid-template-columns: 22px minmax(0, 1fr)\",\"grid-template-columns: minmax(0, 1fr) auto 84px\",\"grid-template-columns: var(--nav-w) minmax(0, 1fr)\",\"flex-direction: column\",\"grid-template-columns: auto 1fr auto\",\"grid-template-columns: repeat(12, minmax(0, 1fr))\",\"grid-template-columns: minmax(0, 1fr)\",\"grid-template-columns: auto 1fr\",\"grid-template-columns: 190px minmax(0, 1fr) 72px\",\"grid-template-columns: minmax(0, 1fr) var(--detail-w)\"],\"media\":[\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\"]}",
-    "token_adherence_pct": 87,
-    "tokenized_values": 597,
+    "token_adherence_pct": 88,
+    "tokenized_values": 609,
     "literal_values": 86,
     "spacing_on_grid": 23,
     "spacing_off_grid": 49,
@@ -147,7 +139,7 @@
       "borders"
     ],
     "depth_counts": {
-      "borders": 63,
+      "borders": 64,
       "shadows": 0,
       "blur": 1
     },
@@ -261,7 +253,7 @@
     "management_surface": true,
     "widget_markers": true,
     "palette": {
-      "color_literals": 332,
+      "color_literals": 337,
       "chromatic_share_pct": 22,
       "hue_clusters": 4,
       "accent_hue": 20,
@@ -276,15 +268,7 @@
       "origin": "identity",
       "provenance": {
         "reason": "identity_record",
-        "draw": {
-          "source": "record",
-          "path": ".aioson/context/features/c-drive-space-guard/design-seed.json",
-          "labels": [
-            "duo-accent-148",
-            "mono-285",
-            "mono-115"
-          ]
-        },
+        "draw": null,
         "closest_candidate": null,
         "delta_deg": null
       }
@@ -307,7 +291,7 @@
     },
     "surface_mode": {
       "mode": "operate",
-      "source": "declared",
+      "source": "detected",
       "detected": "operate",
       "operate_score": 6,
       "brand_score": 1,
@@ -322,7 +306,7 @@
       ]
     },
     "utility_classes": {
-      "tokens": 1352,
+      "tokens": 1378,
       "utility": 0,
       "share": 0
     },
@@ -451,12 +435,7 @@
         "capability_count": 7
       }
     },
-    "design_choices": {
-      "register": null,
-      "composition_family": "régua + lista densa + gate ancorado",
-      "material_family": "tinta quente com regras de 1px e Pauta; sem sombras fora do modal",
-      "motion_family": "feedback de estado abaixo de 150 ms; o segmento projetado desliza ao selecionar; progresso de varredura em zinco; estático com `prefers-reduced-motion"
-    },
+    "design_choices": {},
     "files": [
       "src/app.html",
       "src/lib/styles/app.css",
@@ -493,6 +472,7 @@
       "src/lib/components/SessionNoticeSection.svelte",
       "src/lib/components/SettingsField.svelte",
       "src/lib/components/Toast.svelte",
+      "src/lib/components/Tour.svelte",
       "src/lib/components/WorkTreeTable.svelte",
       "src/lib/docker.ts",
       "src/lib/format.ts",
@@ -516,68 +496,30 @@
       "src/routes/history/+page.svelte",
       "src/routes/quarantine/+page.svelte",
       "src/routes/review/+page.svelte",
-      "src/routes/settings/+page.svelte",
-      "src/routes/settings/pressure/+page.svelte"
+      "src/routes/settings/+page.svelte"
     ],
     "corpus": {
       "documents": 1,
       "stylesheets": 4,
-      "components": 56,
-      "files_total": 61,
+      "components": 57,
+      "files_total": 62,
       "truncated": 0
     },
-    "motion_ambition": {
-      "asked": 11,
-      "signature_asked": false,
-      "met": true,
-      "delivered": {
-        "signature": true,
-        "signature_kinds": [
-          "animated backdrop"
-        ],
-        "keyframes": 6,
-        "animated_declarations": 8,
-        "ambient_loops": 2,
-        "scroll_reveal": false
-      }
-    },
     "conformance": {
-      "prototype": {
-        "craft": 2,
-        "materials": 1,
-        "weight": null,
-        "precision": 93,
-        "tells": 0,
-        "font_delivered": true,
-        "display_px": 16,
-        "modern_css": 2
-      },
-      "implementation": {
-        "craft": 3,
-        "materials": 2,
-        "weight": null,
-        "precision": 71,
-        "tells": 0,
-        "font_delivered": false,
-        "display_px": 36,
-        "modern_css": 3
-      },
-      "state": "compared",
-      "compared": [
-        "materials",
+      "prototype": null,
+      "implementation": null,
+      "state": "not-compared",
+      "compared": [],
+      "not_compared": [
         "craft",
-        "precision",
+        "materials",
         "tells",
         "typeface",
         "display type",
         "modern CSS"
       ],
-      "not_compared": [],
-      "regressed": [
-        "precision 93/100 → 71/100",
-        "typeface delivered → OS fallback"
-      ],
-      "reason": null
+      "regressed": [],
+      "reason": "no recorded prototype evidence for app-i18n — nothing to hold the implementation to"
     },
     "palette_repeat": {
       "project": "hzsoft2",

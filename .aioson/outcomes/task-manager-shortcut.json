@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "feature": "task-manager-shortcut",
+  "kind": "simple-plan",
+  "classification": null,
+  "verdict": "DONE",
+  "closed_at": "2026-12-10T02:30:25.514Z",
+  "aioson_version": "1.90.0",
+  "catalog_version": 1,
+  "shape": "simple-plan",
+  "autopilot": true,
+  "practices": {
+    "visual_inputs": null,
+    "document_inputs": null,
+    "data_inputs": null,
+    "identity_from_references": null,
+    "prototype_approved": null,
+    "visual_directions": null,
+    "prd_reviewed": null,
+    "phased_plan": null,
+    "runtime_proven": null,
+    "browser_walkthrough": false,
+    "shakedown": false,
+    "decisions_recorded": false,
+    "tests_reported": false,
+    "project_rules": true
+  },
+  "outcome": {
+    "first_pass": null,
+    "fail_cycles": 0,
+    "findings_critical": 0,
+    "findings_high": 0,
+    "findings_medium": 0,
+    "findings_low": 0,
+    "compactions": null,
+    "tokens": null,
+    "duration_hours": null,
+    "agent_sessions": null,
+    "gate_reds": 0
+  }
+}

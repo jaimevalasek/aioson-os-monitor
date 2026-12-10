@@ -26,8 +26,8 @@
     }
   ],
   "metrics": {
-    "declarations": 2125,
-    "scoped_declarations": 1965,
+    "declarations": 2127,
+    "scoped_declarations": 1998,
     "css_scope": {
       "scoped": true,
       "excluded_selectors": [
@@ -79,15 +79,7 @@
         ".menu .seg button",
         ".menu .note",
         ".rel",
-        ".tour-scrim",
-        ".tour-shade",
-        ".tour-hole",
-        ".tour-card",
-        ".tour-card h3",
-        ".tour-card p",
         ".tour-card .prom",
-        ".tour-card .t-actions",
-        ".tour-card .t-actions .count",
         ".detail.closed",
         ".settings-list",
         ".settings-list dt",
@@ -138,8 +130,8 @@
       "limitation": "Source reachability only; cascade, visibility, selector relationships and runtime states require browser inspection."
     },
     "composition_signature": "{\"regions\":[\"nav\",\"section\",\"section\",\"section\",\"aside\",\"aside\",\"section\",\"section\",\"section\",\"section\",\"section\",\"section\",\"section\",\"section\",\"section\",\"table\",\"header\",\"main\",\"section\",\"section\",\"section\",\"section\",\"section\",\"section\"],\"layouts\":[\"grid-template-columns: 22px minmax(0, 1fr)\",\"grid-template-columns: minmax(0, 1fr) auto 84px\",\"grid-template-columns: var(--nav-w) minmax(0, 1fr)\",\"flex-direction: column\",\"grid-template-columns: auto 1fr auto\",\"grid-template-columns: repeat(12, minmax(0, 1fr))\",\"grid-template-columns: minmax(0, 1fr)\",\"grid-template-columns: auto 1fr\",\"grid-template-columns: 190px minmax(0, 1fr) 72px\",\"grid-template-columns: minmax(0, 1fr) var(--detail-w)\"],\"media\":[\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\",\"svg\"]}",
-    "token_adherence_pct": 87,
-    "tokenized_values": 597,
+    "token_adherence_pct": 88,
+    "tokenized_values": 608,
     "literal_values": 86,
     "spacing_on_grid": 23,
     "spacing_off_grid": 49,
@@ -147,7 +139,7 @@
       "borders"
     ],
     "depth_counts": {
-      "borders": 63,
+      "borders": 64,
       "shadows": 0,
       "blur": 1
     },
@@ -261,7 +253,7 @@
     "management_surface": true,
     "widget_markers": true,
     "palette": {
-      "color_literals": 332,
+      "color_literals": 337,
       "chromatic_share_pct": 22,
       "hue_clusters": 4,
       "accent_hue": 20,
@@ -322,7 +314,7 @@
       ]
     },
     "utility_classes": {
-      "tokens": 1352,
+      "tokens": 1373,
       "utility": 0,
       "share": 0
     },
@@ -493,6 +485,7 @@
       "src/lib/components/SessionNoticeSection.svelte",
       "src/lib/components/SettingsField.svelte",
       "src/lib/components/Toast.svelte",
+      "src/lib/components/Tour.svelte",
       "src/lib/components/WorkTreeTable.svelte",
       "src/lib/docker.ts",
       "src/lib/format.ts",
@@ -516,14 +509,13 @@
       "src/routes/history/+page.svelte",
       "src/routes/quarantine/+page.svelte",
       "src/routes/review/+page.svelte",
-      "src/routes/settings/+page.svelte",
-      "src/routes/settings/pressure/+page.svelte"
+      "src/routes/settings/+page.svelte"
     ],
     "corpus": {
       "documents": 1,
       "stylesheets": 4,
-      "components": 56,
-      "files_total": 61,
+      "components": 57,
+      "files_total": 62,
       "truncated": 0
     },
     "motion_ambition": {
@@ -597,5 +589,5 @@
     }
   },
   "exitCode": 0,
-  "measured_at": "2026-12-06T04:17:09.870Z"
+  "measured_at": "2026-12-07T20:35:15.285Z"
 }

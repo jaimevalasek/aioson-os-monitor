@@ -1,9 +1,9 @@
 {
   "generator": "aioson verify:artifact@1.0.0",
   "kind": "prd",
-  "slug": "resource-pressure-guard",
+  "slug": "app-i18n",
   "root": "C:\\dev\\playapps\\clean-dev",
-  "mode": "advisory",
+  "mode": "blocking",
   "ok": true,
   "blocking": false,
   "verdict": "pass",
@@ -17,28 +17,29 @@
     }
   ],
   "metrics": {
-    "caps_total": 12,
-    "caps_required": 12,
-    "fit_rows": 12,
-    "ac_rows": 55,
-    "proms_total": 18,
-    "proms_covered": 18,
+    "caps_total": 5,
+    "caps_required": 5,
+    "fit_rows": 5,
+    "ac_rows": 17,
+    "proms_total": 0,
+    "proms_covered": 0,
     "fit_rows_without_path": 0,
     "cited_paths_missing": 0,
     "weak_evidence_rows": 0,
-    "prototype_status": "current",
+    "vague_behavior_rows": 0,
+    "prototype_status": "none",
     "material_states_missing": [],
     "business_rules": {
-      "rows": 15,
+      "rows": 8,
       "without_ac": 0
     },
     "decision_branches": {
-      "rows": 27,
+      "rows": 7,
       "without_ac": 0
     },
-    "file": ".aioson/context/prd-resource-pressure-guard.md",
-    "briefing_read": true,
-    "bytes": 49142
+    "file": ".aioson/context/prd-app-i18n.md",
+    "briefing_read": false,
+    "bytes": 24819
   },
   "exitCode": 0
 }
