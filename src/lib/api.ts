@@ -616,3 +616,12 @@ export function openDockerDesktop(): Promise<void> {
 export function onDockerUpdated(handler: () => void): Promise<UnlistenFn> {
   return listen('docker-updated', () => handler());
 }
+
+/** Tour de primeira abertura (AC-47): a marca fica na pasta de dados do app. */
+export function getTourDone(): Promise<boolean> {
+  return invoke<boolean>('get_tour_done');
+}
+
+export function markTourDone(): Promise<void> {
+  return invoke<void>('mark_tour_done');
+}

@@ -14,7 +14,8 @@
   import AwayReturnModal from '$lib/components/AwayReturnModal.svelte';
   import ScanNowButton from '$lib/components/ScanNowButton.svelte';
   import Toast from '$lib/components/Toast.svelte';
-  import { onNavigate } from '$lib/api';
+  import Tour from '$lib/components/Tour.svelte';
+  import { getTourDone, markTourDone, onNavigate } from '$lib/api';
   import { diskStatus, now, settingsView, startAppState } from '$lib/app-state';
   import { STATE_CHIP, STATE_LABEL, bytesToGb, formatGbNumber, formatReadingAgo } from '$lib/format';
   import { MEMORY_STATE_CHIP, MEMORY_STATE_LABEL, pressureView, startPressureState } from '$lib/pressure';
@@ -97,6 +98,32 @@
     goto(page.url.pathname, { replaceState: true });
   });
 
+  // Tour de primeira abertura (AC-47): abre sozinho até ser concluído ou pulado; o botão de ajuda reabre.
+  let tourStep = $state<number | null>(null);
+
+  function openTour() {
+    tourStep = 0;
+  }
+
+  function tourDone() {
+    markTourDone().catch((reason) => showToast(String(reason), { tone: 'alert' }));
+  }
+
+  /** Aberto pelo início do Windows, a janela nasce escondida: o tour espera ela aparecer. */
+  function startTourWhenVisible(): () => void {
+    const start = () => {
+      if (document.visibilityState !== 'visible') return false;
+      tourStep = 0;
+      return true;
+    };
+    if (start()) return () => {};
+    const onVisible = () => {
+      if (start()) document.removeEventListener('visibilitychange', onVisible);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }
+
   // Entrada curta entre telas (220 ms; zerada com prefers-reduced-motion).
   let entering = $state(false);
   let enterTimer: ReturnType<typeof setTimeout> | undefined;
@@ -123,7 +150,19 @@
     const stopNavigate = onNavigate((route) => {
       if (!isOverlay()) goto(route);
     });
+    let stopTourWait = () => {};
+    let disposed = false;
+    if (!isOverlay()) {
+      getTourDone().then(
+        (done) => {
+          if (!done && !disposed) stopTourWait = startTourWhenVisible();
+        },
+        () => {},
+      );
+    }
     return () => {
+      disposed = true;
+      stopTourWait();
       stopAppState();
       stopPressure();
       stopNavigate.then((unlisten) => unlisten());
@@ -163,6 +202,9 @@
         </div>
         {#if $diskStatus}<span class="reading mono">{formatReadingAgo($diskStatus.readAtMs, $now)}</span>{/if}
         <ScanNowButton compactLabel />
+        <button class="btn ghost icon" type="button" aria-label="Como funciona (tour)" data-aioson-id="tour-reopen" onclick={openTour}
+          ><svg class="i" aria-hidden="true"><use href="#i-help" /></svg></button
+        >
       </header>
       <main class="view" class:entering id="view" tabindex="-1">
         {@render children()}
@@ -170,6 +212,7 @@
     </div>
   </div>
   <Toast message={$settingsView?.warning ?? null} tone="alert" />
+  <Tour bind:step={tourStep} onDone={tourDone} />
   {#if $awayModalOpen}
     <AwayModal
       startWithWindows={$settingsView?.settings.startWithWindows ?? true}

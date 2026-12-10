@@ -86,6 +86,17 @@ fn remove_protected_path(app: AppHandle, path: String) -> Result<SettingsView, S
     settings_service::remove_protected_path(&app, &path)
 }
 
+/// Tour de primeira abertura (AC-47): aparece até ser concluído ou pulado uma vez.
+#[tauri::command]
+fn get_tour_done(state: State<'_, AppState>) -> bool {
+    settings::store::tour_done(state.data_dir())
+}
+
+#[tauri::command]
+fn mark_tour_done(state: State<'_, AppState>) -> Result<(), String> {
+    settings::store::mark_tour_done(state.data_dir()).map_err(|err| format!("Não deu para gravar o fim do tour ({err})."))
+}
+
 #[tauri::command]
 fn open_main_window(app: AppHandle, route: Option<String>) {
     tray::show_main(&app, route.as_deref());
@@ -473,6 +484,8 @@ pub fn run() {
             add_protected_path,
             remove_protected_path,
             open_main_window,
+            get_tour_done,
+            mark_tour_done,
             start_scan,
             get_scan_snapshot,
             retry_ai_review,

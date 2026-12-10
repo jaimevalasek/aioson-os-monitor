@@ -14,6 +14,8 @@
     projection?: boolean;
     projectedGainGb?: number;
     compact?: boolean;
+    /** Âncora do tour de primeira abertura (só no Painel). */
+    tourAnchor?: string;
   }
 
   let {
@@ -27,6 +29,7 @@
     projection = false,
     projectedGainGb = 0,
     compact = false,
+    tourAnchor,
   }: Props = $props();
 
   const gain = $derived(projection ? projectedGainGb : 0);
@@ -49,7 +52,7 @@
   );
 </script>
 
-<section class="ruler" class:compact data-aioson-id="disk-ruler" aria-label="Régua do drive C:">
+<section class="ruler" class:compact data-aioson-id="disk-ruler" data-aioson-tour={tourAnchor} aria-label="Régua do drive C:">
   <div class="ruler-head">
     <span class="ruler-drive">C:</span>
     <div>

@@ -179,3 +179,20 @@ pub fn load(data_dir: &Path) -> LoadedSettings {
         },
     }
 }
+
+/// Marca do tour de primeira abertura (AC-47), na pasta de dados: sobrevive a reinstalar (AC-48) e
+/// cada pasta de dados isolada começa sem ela.
+const TOUR_FILE: &str = "tour.json";
+
+pub fn tour_done(data_dir: &Path) -> bool {
+    fs::read_to_string(data_dir.join(TOUR_FILE))
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .and_then(|value| value.get("done").and_then(serde_json::Value::as_bool))
+        .unwrap_or(false)
+}
+
+pub fn mark_tour_done(data_dir: &Path) -> io::Result<()> {
+    fs::create_dir_all(data_dir)?;
+    fs::write(data_dir.join(TOUR_FILE), "{\"done\":true}")
+}

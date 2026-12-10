@@ -333,7 +333,7 @@
         </span>
       </div>
 
-      <section class="list" aria-label="Candidatos de limpeza" data-aioson-primary data-aioson-id="review-list">
+      <section class="list" aria-label="Candidatos de limpeza" data-aioson-primary data-aioson-id="review-list" data-aioson-tour="review-list">
         {#if report.unread.length > 0 || sourceLabel || $pendingSnapshot || isScanning || ai?.status === 'pending' || ai?.status === 'unavailable' || (ai?.notSentCount ?? 0) > 0}
           <div class="list-banners">
             {#if $pendingSnapshot}
@@ -433,7 +433,7 @@
         </div>
       {/if}
 
-      <div class="gate" data-aioson-id="confirm-gate">
+      <div class="gate" data-aioson-id="confirm-gate" data-aioson-tour="gate">
         <div class="totals">
           <span class="eyebrow">marcados</span>
           <b data-aioson-id="selection-total">{totals.count} {totals.count === 1 ? 'item' : 'itens'} · {formatBytes(totals.bytes)}</b>

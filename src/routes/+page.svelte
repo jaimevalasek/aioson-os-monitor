@@ -86,6 +86,7 @@
         state={status.state}
         readingText={formatReadingAgo(status.readAtMs, $now)}
         intervalSecs={status.intervalSecs}
+        tourAnchor="ruler"
       />
     </div>
 
@@ -178,7 +179,7 @@
     </a>
 
     {#if report && sources.length > 0}
-      <section class="panel span-8" data-aioson-id="widget-sources" data-state="ready">
+      <section class="panel span-8" data-aioson-id="widget-sources" data-aioson-tour="sources" data-state="ready">
         <div class="panel-head"><h2>Maiores fontes no C:</h2><span class="mono muted">varredura de hoje, {formatClock(report.startedAtMs)}</span></div>
         <ul class="src-list" aria-label="Tamanho por fonte, em GB">
           {#each sources as source (source.key)}
@@ -199,7 +200,7 @@
         <p class="chart-summary">Clique numa linha para ver os itens daquela fonte.</p>
       </section>
     {:else}
-      <section class="panel span-8" data-aioson-id="widget-sources" data-state="empty">
+      <section class="panel span-8" data-aioson-id="widget-sources" data-aioson-tour="sources" data-state="empty">
         <div class="panel-head"><h2>Maiores fontes no C:</h2><span class="mono muted">sem varredura</span></div>
         <div class="empty-state compact-empty">
           <p>
