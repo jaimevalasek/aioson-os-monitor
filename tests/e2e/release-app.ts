@@ -49,18 +49,26 @@ function keepAutoCleanOffUnlessAsked(dataDir: string): void {
   if (!('autoClean' in config)) writeFileSync(file, JSON.stringify({ ...config, autoClean: false }));
 }
 
+/** O tour de primeira abertura (AC-47) cobriria a tela de todo teste: só o teste do tour o pede. */
+function skipTourUnlessAsked(dataDir: string): void {
+  const file = join(dataDir, 'tour.json');
+  if (!existsSync(file)) writeFileSync(file, JSON.stringify({ done: true }));
+}
+
 /**
  * `settings`: objeto gravado como JSON, ou o texto cru do arquivo. Um objeto sem `aiProvider` grava
  * "Sem IA": as varreduras dos testes não chamam a CLI real (os testes da IA escolhem o provedor).
  * `dataFiles`: outros arquivos deixados na pasta de dados antes de abrir (ex.: o diário de um lote
  * interrompido). `env`: variáveis que substituem as do processo (ex.: um PATH sem as CLIs).
  * `reuseDataDir`: reabre com a pasta de dados de uma execução morta (recuperação ao iniciar).
+ * `args`: argumentos do executável (ex.: `--minimized`, como o início com o Windows abre o app).
  */
 export async function launchApp(
   settings?: Record<string, unknown> | string,
   dataFiles: Record<string, string> = {},
   env: Record<string, string> = {},
   reuseDataDir?: string,
+  args: string[] = [],
 ): Promise<RunningApp> {
   expect(existsSync(EXE), `binário de release ausente: ${EXE} (rode npm run tauri build)`).toBe(true);
   const dataDir = reuseDataDir ?? mkdtempSync(join(tmpdir(), 'aioson-os-monitor-e2e-'));
@@ -70,7 +78,8 @@ export async function launchApp(
   }
   for (const [name, text] of Object.entries(dataFiles)) writeFileSync(join(dataDir, name), text);
   keepAutoCleanOffUnlessAsked(dataDir);
-  const proc = spawn(EXE, [], {
+  skipTourUnlessAsked(dataDir);
+  const proc = spawn(EXE, args, {
     env: {
       ...process.env,
       AIOSON_OS_MONITOR_DATA_DIR: dataDir,

@@ -207,6 +207,19 @@ function autoCleanSandbox(name: string) {
     CLAUDE_CONFIG_DIR: join(user, '.claude'),
     PLAYWRIGHT_BROWSERS_PATH: join(local, 'ms-playwright'),
     AIOSON_OS_MONITOR_AGENT_HOME: user,
+    // Caches que as regras estendidas leem do ambiente: o `npm run e2e` exporta o
+    // `npm_config_cache` real, e sem isto o app veria o cache do npm desta máquina.
+    npm_config_cache: join(local, 'npm-cache'),
+    YARN_CACHE_FOLDER: join(local, 'Yarn', 'Cache'),
+    PIP_CACHE_DIR: join(local, 'pip', 'Cache'),
+    UV_CACHE_DIR: join(local, 'uv', 'cache'),
+    NUGET_PACKAGES: join(user, '.nuget', 'packages'),
+    NUGET_HTTP_CACHE_PATH: join(local, 'NuGet', 'v3-cache'),
+    GOCACHE: join(local, 'go-build'),
+    GOMODCACHE: join(user, 'go', 'pkg', 'mod'),
+    GOPATH: join(user, 'go'),
+    COMPOSER_CACHE_DIR: join(local, 'Composer'),
+    HF_HOME: join(user, '.cache', 'huggingface'),
   };
   return { base, root, idleModules: join(idle, 'node_modules'), played, playedTarget: join(played, 'target'), env };
 }

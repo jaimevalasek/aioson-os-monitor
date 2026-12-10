@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
+import { cpus } from 'node:os';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { invokeIn, launchApp, navLink, stopApp } from './release-app';
+import { EXE, invokeIn, killApp, launchApp, navLink, stopApp } from './release-app';
 
 const GB = 1024 ** 3;
 
@@ -24,13 +25,33 @@ interface ScanState {
   report: { startedAtMs: number; trigger: string } | null;
 }
 
+/** Valor da entrada "Aioson OS Monitor" no Run do usuário (o que o Windows abre no login), ou null. */
+function windowsStartEntry(): string | null {
+  const script = "(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).'Aioson OS Monitor'";
+  const out = execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim();
+  return out === '' ? null : out;
+}
+
+function isWindowVisible(page: Page, label: string): Promise<boolean> {
+  return page.evaluate(
+    (l) =>
+      (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<boolean> } }).__TAURI_INTERNALS__.invoke(
+        'plugin:window|is_visible',
+        { label: l },
+      ),
+    label,
+  );
+}
+
 function scanState(page: Page): Promise<ScanState> {
   return invokeIn<ScanState>(page, 'get_scan_snapshot');
 }
 
 test.describe('Aioson OS Monitor release binary', () => {
   test('AC-01 AC-06 opens on the Painel with the real free space of C: on the ruler and empty widgets', async () => {
-    const app = await launchApp();
+    // Padrões do app, com a quarentena num destino vazio: a quarentena real do dono não entra no teste.
+    const quarantine = tempQuarantineDir('boot');
+    const app = await launchApp({ quarantineDir: quarantine });
     try {
       const main = await app.page('/');
       await expect(main).toHaveTitle('Aioson OS Monitor');
@@ -99,6 +120,7 @@ test.describe('Aioson OS Monitor release binary', () => {
       expect((await scanState(main)).report).toBeNull();
     } finally {
       await stopApp(app);
+      rmSync(quarantine, { recursive: true, force: true });
     }
   });
 
@@ -909,6 +931,46 @@ test.describe('Aioson OS Monitor quarantine', () => {
     }
   });
 
+  // O desinstalador NSIS do Tauri (instalação por usuário) só apaga `%APPDATA%\<identificador>` com
+  // /DELETEAPPDATA; a quarentena fica no D:. Instalar e desinstalar de verdade é o smoke manual.
+  test('AC-48 reopening with the data folder the uninstaller keeps resumes the quarantine and the history', async () => {
+    const conf = JSON.parse(readFileSync(resolve('src-tauri/tauri.conf.json'), 'utf8'));
+    expect(conf.identifier).toBe('com.cleandev.app');
+    expect(conf.bundle.targets).toContain('nsis');
+    expect(conf.bundle.windows.nsis.installMode).toBe('currentUser');
+    test.setTimeout(300_000);
+    test.skip(!existsSync('D:\\'), 'the quarantine smoke needs a D: drive');
+
+    const fixture = buildScanFixture();
+    const dest = tempQuarantineDir('reinstall');
+    const first = await launchApp({ scanRoots: [fixture.root], quarantineDir: dest });
+    const stray = join(fixture.root, `online\\C${PRIVATE_COLON}`);
+    let again: Awaited<ReturnType<typeof launchApp>> | null = null;
+    try {
+      await quarantineStray(await first.page('/'), fixture, stray, dest);
+      expect(existsSync(stray)).toBe(false);
+      // Fechado à força, como o desinstalador encerra o app; a pasta de dados fica.
+      await killApp(first);
+
+      again = await launchApp(undefined, {}, {}, first.dataDir);
+      const main = await again.page('/');
+      await navLink(main, 'Quarentena').click();
+      const row = main.locator('[data-aioson-id="quarantine-table"] tbody tr');
+      await expect(row).toHaveCount(1);
+      await expect(row).toContainText(displayTitle(stray));
+      await expect(row).toContainText('em 7 dias');
+      await navLink(main, 'Histórico').click();
+      const batches = main.locator('[data-aioson-id="history-table"] tbody tr.clickable');
+      await expect(batches).toHaveCount(1);
+      await expect(batches.first()).toContainText('1 (0 apagados, 1 quarentena)');
+    } finally {
+      if (again) await stopApp(again);
+      else await stopApp(first);
+      removeScanFixture(fixture);
+      rmSync(dest, { recursive: true, force: true });
+    }
+  });
+
   test('AC-36 AC-37 on start, items past the fixed date leave the destination, the rest stay listed and a missing drive pauses them', async () => {
     const dest = tempQuarantineDir('expiry');
     const offline = missingDriveDir();
@@ -1221,6 +1283,149 @@ test.describe('Aioson OS Monitor Docker', () => {
       expect(after.lastPrune).toBeNull();
       expect(after.lastCompaction).toBeNull();
       for (const name of before.runningDistros) expect(after.runningDistros).toContain(name);
+    } finally {
+      await stopApp(app);
+    }
+  });
+
+  test('AC-49 opened by the Windows start entry, the app stays in the tray and an isolated run leaves the entry alone', async () => {
+    const entryBefore = windowsStartEntry();
+    // Interruptor ligado (padrão) e desligado: com a pasta de dados isolada, nenhum dos dois mexe no registro.
+    for (const startWithWindows of [true, false]) {
+      const app = await launchApp({ startWithWindows }, {}, {}, undefined, ['--minimized']);
+      try {
+        const tray = await app.page('/tray');
+        await expect(tray.getByRole('dialog', { name: 'Aioson OS Monitor na bandeja' })).toHaveCount(1);
+        const main = await app.page('/');
+        await expect.poll(() => isWindowVisible(main, 'main')).toBe(false);
+        // "Abrir o Aioson OS Monitor" na bandeja traz a janela que nasceu escondida.
+        await main.evaluate(() =>
+          (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<void> } }).__TAURI_INTERNALS__.invoke(
+            'open_main_window',
+            { route: null },
+          ),
+        );
+        await expect.poll(() => isWindowVisible(main, 'main')).toBe(true);
+        expect(windowsStartEntry()).toBe(entryBefore);
+      } finally {
+        await stopApp(app);
+      }
+    }
+  });
+});
+
+test.describe('Aioson OS Monitor first open', () => {
+  test('AC-47 AC-51 AC-52 the 5-step tour opens once, walks Painel, Revisão and Docker, the help button reopens it and reduced motion zeroes transitions', async () => {
+    const app = await launchApp({}, { 'tour.json': JSON.stringify({ done: false }) });
+    try {
+      const main = await app.page('/');
+      const card = (title: string) => main.getByRole('dialog', { name: title });
+      const next = main.getByRole('button', { name: 'Próximo' });
+
+      await expect(card('A régua do C:')).toBeVisible();
+      await expect(card('A régua do C:')).toContainText('1 de 5');
+      await expect(next).toBeFocused();
+      // Foco preso no cartão: Tab a partir do último botão volta ao primeiro.
+      await main.keyboard.press('Tab');
+      await expect(main.getByRole('button', { name: 'Pular' })).toBeFocused();
+
+      await next.click();
+      await expect(card('De onde vem o lixo')).toContainText('2 de 5');
+      await next.click();
+      await expect(card('A IA explica cada item')).toBeVisible();
+      await expect.poll(() => new URL(main.url()).pathname).toBe('/review');
+      await next.click();
+      await expect(card('Nada sai sem você')).toContainText('4 de 5');
+      await main.getByRole('button', { name: 'Voltar' }).click();
+      await expect(card('A IA explica cada item')).toContainText('3 de 5');
+      await next.click();
+      await next.click();
+      await expect(card('O maior ocupante: Docker')).toContainText('5 de 5');
+      await expect.poll(() => new URL(main.url()).pathname).toBe('/docker');
+      await main.getByRole('button', { name: 'Começar' }).click();
+      await expect(main.locator('[data-aioson-id="tour-card"]')).toHaveCount(0);
+      await expect.poll(() => new URL(main.url()).pathname).toBe('/');
+      expect(JSON.parse(readFileSync(join(app.dataDir, 'tour.json'), 'utf8'))).toEqual({ done: true });
+
+      // O botão de ajuda reabre o tour; Esc fecha.
+      await main.getByRole('button', { name: 'Como funciona (tour)' }).click();
+      await expect(card('A régua do C:')).toBeVisible();
+      await main.keyboard.press('Escape');
+      await expect(main.locator('[data-aioson-id="tour-card"]')).toHaveCount(0);
+
+      // AC-52: com movimento reduzido, transições e animações vão a 0 ms.
+      await main.emulateMedia({ reducedMotion: 'reduce' });
+      const motion = await main.evaluate(() => {
+        const button = getComputedStyle(document.querySelector('.btn') as Element);
+        return { transition: button.transitionDuration, animation: button.animationDuration };
+      });
+      expect(motion).toEqual({ transition: '0s', animation: '0s' });
+    } catch (error) {
+      await stopApp(app);
+      throw error;
+    }
+    await killApp(app);
+
+    // Concluído uma vez, o tour não volta sozinho na próxima abertura.
+    const again = await launchApp(undefined, {}, {}, app.dataDir);
+    try {
+      const main = await again.page('/');
+      await expect(main.locator('[data-aioson-id="disk-ruler"]')).toBeVisible();
+      await main.waitForTimeout(1500);
+      await expect(main.locator('[data-aioson-id="tour-card"]')).toHaveCount(0);
+    } finally {
+      await stopApp(again);
+    }
+  });
+});
+
+/** CPU acumulada (ms) e memória (bytes) do app e dos processos filhos dele (o WebView2). */
+function processTreeUsage(pid: number): { cpuMs: number; workingSet: number } {
+  const script = `
+$all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId
+$ids = @(${pid}); $queue = @(${pid})
+while ($queue.Count -gt 0) { $next = @(); foreach ($p in $queue) { $next += @($all | Where-Object { $_.ParentProcessId -eq $p } | ForEach-Object { $_.ProcessId }) }; $ids += $next; $queue = $next }
+$procs = Get-Process -Id $ids -ErrorAction SilentlyContinue
+'{0} {1}' -f [math]::Round(($procs | Measure-Object -Property TotalProcessorTime -Sum).Sum.TotalMilliseconds), ($procs | Measure-Object -Property WorkingSet64 -Sum).Sum`;
+  const out = execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim().split(/\s+/);
+  return { cpuMs: Number(out[0]), workingSet: Number(out[1]) };
+}
+
+test.describe('Aioson OS Monitor runs light and without elevation', () => {
+  test('AC-50 the release binary asks for no elevation and starts from a non-elevated shell', async () => {
+    // Sem `requestedExecutionLevel` no manifesto, o Windows roda o app com o token de quem o abriu.
+    const binary = readFileSync(EXE).toString('latin1');
+    const asksElevation = /requireAdministrator|highestAvailable/.test(binary);
+    expect(asksElevation, 'the manifest must not request elevation').toBe(false);
+    const shellIsAdmin = execFileSync(
+      'powershell',
+      ['-NoProfile', '-Command', '([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)'],
+      { encoding: 'utf8' },
+    ).trim();
+    expect(shellIsAdmin, 'run the e2e from a non-elevated shell').toBe('False');
+    const app = await launchApp({}, {}, {}, undefined, ['--minimized']);
+    try {
+      await app.page('/tray');
+      expect(app.proc.exitCode).toBeNull();
+    } finally {
+      await stopApp(app);
+    }
+  });
+
+  test('AC-05 idle in the tray, the app and its WebView2 use under 1% CPU on average over a minute', async () => {
+    test.setTimeout(150_000);
+    const app = await launchApp({}, {}, {}, undefined, ['--minimized']);
+    try {
+      await app.page('/tray');
+      await new Promise((r) => setTimeout(r, 15_000));
+      const pid = app.proc.pid as number;
+      const before = processTreeUsage(pid);
+      const windowMs = 60_000;
+      await new Promise((r) => setTimeout(r, windowMs));
+      const after = processTreeUsage(pid);
+      const cpuPct = ((after.cpuMs - before.cpuMs) / (windowMs * cpus().length)) * 100;
+      expect(cpuPct).toBeLessThan(1);
+      expect(after.workingSet).toBeLessThan(before.workingSet * 1.1);
     } finally {
       await stopApp(app);
     }
