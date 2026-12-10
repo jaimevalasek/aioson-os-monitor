@@ -273,6 +273,16 @@ describe('Docker screen', () => {
     await fireEvent.keyDown(window, { key: 'Escape' });
   });
 
+  it('AC-40 with Docker Desktop closed and a WSL distro running, the stop modal says no container runs instead of blaming the engine', async () => {
+    serve(status({ ...STOPPED, runningDistros: ['Ubuntu'], compactBlocked: 'Ainda há distros WSL rodando (Ubuntu). Pare o WSL no passo 2.' }));
+    render(DockerPage);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Parar o Docker…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Parar o Docker e o WSL agora?' });
+    expect(dialog.textContent).toContain('Nenhum container está rodando, e todas as distros WSL também param (Ubuntu).');
+    expect(dialog.textContent).not.toContain('não respondeu');
+    await fireEvent.keyDown(window, { key: 'Escape' });
+  });
+
   it('AC-43 the move guide shows the steps and the gain, and asks to update below 4.98.0', async () => {
     serve(status());
     render(DockerPage);

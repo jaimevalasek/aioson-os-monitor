@@ -16,6 +16,7 @@
     effectiveStage,
     hasPairWarning,
     initialStage,
+    isContainerListKnown,
     PRUNE_CONSEQUENCE,
     pruneTitle,
     refreshDockerStatus,
@@ -370,7 +371,7 @@
 {#if status && modal === 'stop'}
   <ConfirmModal
     title={STOP_TITLE}
-    consequence={stopConsequence(status.runningContainers, status.runningDistros, status.engine === 'running')}
+    consequence={stopConsequence(status.runningContainers, status.runningDistros, isContainerListKnown(status.engine))}
     confirmLabel={stopLabel(status.runningContainers)}
     tone="solid-zinco"
     dataId="docker-stop-modal"

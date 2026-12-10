@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CompactionResult, DockerStatus, PruneOptionView } from './api';
-import { compactionGain, defaultSelection, effectiveStage, hasPairWarning, initialStage, selectionBytes, stepClass, stopConsequence, stopLabel } from './docker';
+import { compactionGain, defaultSelection, effectiveStage, hasPairWarning, initialStage, isContainerListKnown, selectionBytes, stepClass, stopConsequence, stopLabel } from './docker';
 
 const GB = 1024 ** 3;
 
@@ -121,5 +121,13 @@ describe('Docker stop modal with an engine that does not answer', () => {
     const text = stopConsequence([], ['docker-desktop'], false);
     expect(text).not.toContain('Nenhum container');
     expect(text).toContain('o engine não respondeu para listá-los');
+  });
+
+  it('AC-40 the list is known when the engine answered or Docker Desktop is stopped, unknown while it does not answer or is starting', () => {
+    expect(isContainerListKnown('running')).toBe(true);
+    expect(isContainerListKnown('stopped')).toBe(true);
+    expect(isContainerListKnown('notInstalled')).toBe(true);
+    expect(isContainerListKnown('unreachable')).toBe(false);
+    expect(isContainerListKnown('starting')).toBe(false);
   });
 });

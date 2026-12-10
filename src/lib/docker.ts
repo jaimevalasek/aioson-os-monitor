@@ -1,7 +1,15 @@
 // Regras da tela Docker que não dependem do DOM: em que etapa o fluxo está, a seleção do prune e
 // os textos dos modais (AC-39 a AC-43, AC-56).
 import { writable } from 'svelte/store';
-import { getDockerStatus, type CompactionResult, type DockerStatus, type DockerTask, type PruneOptionId, type PruneOptionView } from './api';
+import {
+  getDockerStatus,
+  type CompactionResult,
+  type DockerEngineState,
+  type DockerStatus,
+  type DockerTask,
+  type PruneOptionId,
+  type PruneOptionView,
+} from './api';
 import { formatBytes } from './format';
 
 export type DockerStage = 'prune' | 'stop' | 'compact' | 'restart' | 'done';
@@ -83,6 +91,11 @@ export const PRUNE_CONSEQUENCE =
   'Não dá para desfazer: o que sair volta só baixando ou buildando de novo. O C: só muda depois da compactação no passo 3.';
 
 export const STOP_TITLE = 'Parar o Docker e o WSL agora?';
+
+/** A lista de containers é a real: o engine respondeu, ou o Docker Desktop está parado (nada roda). */
+export function isContainerListKnown(engine: DockerEngineState): boolean {
+  return engine === 'running' || engine === 'stopped' || engine === 'notInstalled';
+}
 
 /** `isListKnown`: o engine respondeu e a lista de containers é a real. */
 export function stopConsequence(containers: string[], distros: string[], isListKnown = true): string {
