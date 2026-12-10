@@ -410,8 +410,18 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     tray::create(app)?;
     // As janelas do tauri.conf.json têm `create: false` e nascem aqui, depois do `manage`:
     // assim o primeiro `invoke` da interface já encontra o estado do app.
+    // Aberto pelo início com o Windows (`--minimized`), a janela principal nasce escondida
+    // e o app fica só na bandeja (AC-49).
+    let starts_in_tray = settings::autostart::launched_minimized(std::env::args_os());
     for config in app.config().app.windows.clone() {
-        WebviewWindowBuilder::from_config(app.handle(), &config)?.build()?;
+        let builder = WebviewWindowBuilder::from_config(app.handle(), &config)?;
+        let builder = if starts_in_tray && config.label == tray::MAIN_WINDOW { builder.visible(false) } else { builder };
+        builder.build()?;
+    }
+    // A entrada do início com o Windows segue o interruptor salvo; o padrão é ligado (AC-44, AC-49).
+    let start_with_windows = app.state::<AppState>().settings().start_with_windows;
+    if let Err(err) = settings::autostart::sync(app.handle(), start_with_windows) {
+        eprintln!("{err}");
     }
     monitor::spawn_loop(app.handle().clone());
     // Memória, CPU e árvores do Play a cada 2 s, com a janela aberta ou fechada (AC-PG-01).
@@ -437,9 +447,17 @@ fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
 pub fn run() {
     tauri::Builder::default()
         // Uma só instância: abrir o app de novo traz a janela existente.
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            tray::show_main(app, None);
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            // Um segundo início pelo Windows não abre a janela da instância que já roda.
+            if !settings::autostart::launched_minimized(&argv) {
+                tray::show_main(app, None);
+            }
         }))
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .args([settings::autostart::MINIMIZED_ARG])
+                .build(),
+        )
         .plugin(tauri_plugin_positioner::init())
         .plugin(tauri_plugin_notification::init())
         .setup(setup)

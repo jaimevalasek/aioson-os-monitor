@@ -5,6 +5,7 @@ use std::fs;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
+use super::autostart;
 use super::validate::{self, FieldError, SettingsDraft};
 use super::{Settings, Theme};
 use crate::app_state::AppState;
@@ -108,7 +109,13 @@ pub fn save(app: &AppHandle, draft: &SettingsDraft) -> Result<SettingsView, Save
         quarantine_service::emit_updated(app);
     }
     monitor::apply_settings(app, thresholds_changed);
-    Ok(emit_updated(app))
+    let view = emit_updated(app);
+    if saved.start_with_windows != current.start_with_windows {
+        // O valor já está gravado; se o registro recusar, o próximo início do app tenta de novo.
+        autostart::sync(app, saved.start_with_windows)
+            .map_err(|err| SaveError::general(format!("Configurações salvas. {err}")))?;
+    }
+    Ok(view)
 }
 
 /// Tema (tinta ou porcelana): vale e grava na hora.

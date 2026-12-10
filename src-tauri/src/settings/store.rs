@@ -83,10 +83,15 @@ pub struct LoadedSettings {
 
 /// Pasta de dados: aceita também a variável usada pelas versões anteriores.
 pub fn resolve_data_dir(default_dir: PathBuf) -> PathBuf {
+    data_dir_override().unwrap_or(default_dir)
+}
+
+/// A pasta de dados pedida pela variável de ambiente (testes e2e e smokes isolados), se houver.
+pub fn data_dir_override() -> Option<PathBuf> {
     std::env::var_os(DATA_DIR_ENV)
         .filter(|dir| !dir.is_empty())
         .or_else(|| std::env::var_os(LEGACY_DATA_DIR_ENV).filter(|dir| !dir.is_empty()))
-        .map_or(default_dir, PathBuf::from)
+        .map(PathBuf::from)
 }
 
 pub fn settings_path(data_dir: &Path) -> PathBuf {
