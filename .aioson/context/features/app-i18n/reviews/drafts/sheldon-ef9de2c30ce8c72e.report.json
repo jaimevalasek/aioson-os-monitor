@@ -1,0 +1,278 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:ef9de2c30ce8c72e13b30b93bd689407326bfec9d4c8cd2b3cbcf50f147e57d2",
+  "feature_slug": "app-i18n",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-app-i18n.md",
+    "sha256": "45732f8587bae4891e6635461588fcadccc53dfc3d85dfc9a216ea5bae7223fa"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Two passes done with an independent read-only repository review. 1 blocking and 7 major gaps repaired in place (text-dependent logic, scan rule catalog, persisted sentences, Windows-language source, en formats, numeric inputs, language matching, AI output language); minor surfaces added. No owner decision outstanding.",
+  "findings": [
+    {
+      "id": "SH-001",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "(Blocking before repair) App logic branches on Portuguese display text (kill labels, agent-session detection, Docker timeout).",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "src/lib/away.ts",
+          "detail": "killLabel uses reason.startsWith(órfão…)"
+        },
+        {
+          "type": "code",
+          "path": "src/lib/pressure-ladder.ts",
+          "detail": "origin.includes(sessão)"
+        },
+        {
+          "type": "code",
+          "path": "src-tauri/src/docker/service.rs",
+          "detail": "err.contains(passou de)"
+        }
+      ],
+      "impact": "Would let Planner/Dev build incompatible or broken behavior in English.",
+      "recommendation": "Added RULE-app-i18n-07 (stable codes + params, legacy pt text still recognized) and AC-app-i18n-17.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "none"
+    },
+    {
+      "id": "SH-002",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Scan rule catalog texts (~270) were not in scope.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "src-tauri/src/scan/catalog.rs",
+          "detail": "RuleInfo source_label/explanation/regen_cost/action"
+        }
+      ],
+      "impact": "Would let Planner/Dev build incompatible or broken behavior in English.",
+      "recommendation": "Added to CAP-app-i18n-backend-text, fit row, AC-06; RULE-04 clarifies tool names stay, descriptions translate.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "none"
+    },
+    {
+      "id": "SH-003",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "\"Recorded text stays as recorded\" contradicted structured history rendering.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "src-tauri/src/history.rs",
+          "detail": "enums rendered at read time; PressureAudit.reason stored as sentence"
+        }
+      ],
+      "impact": "Would let Planner/Dev build incompatible or broken behavior in English.",
+      "recommendation": "RULE-05 and AC-14 rewritten: data renders in current language, stored sentences keep original language.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "none"
+    },
+    {
+      "id": "SH-004",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "\"Windows language\" undefined; settings save/restore could overwrite it.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "src/routes/settings/+page.svelte",
+          "detail": "Restaurar padrões"
+        }
+      ],
+      "impact": "Would let Planner/Dev build incompatible or broken behavior in English.",
+      "recommendation": "RULE-01 defines display language read by backend; RULE-06 + AC-04: only the Language control writes it.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "none"
+    },
+    {
+      "id": "SH-005",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "English formats underspecified (clock, third-language locale).",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "src-tauri/src/pressure/notice.rs",
+          "detail": "24h clock"
+        }
+      ],
+      "impact": "Would let Planner/Dev build incompatible or broken behavior in English.",
+      "recommendation": "File tag = formatting locale; en follows en-US incl. 12h AM/PM, applied from the approved \"follow the language conventions\" promise; AC-08 updated.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "none"
+    },
+    {
+      "id": "SH-006",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Numeric settings fields force comma decimal.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "src/lib/settings-validation.ts",
+          "detail": "\".\" converted to \",\""
+        },
+        {
+          "type": "code",
+          "path": "src-tauri/src/settings/validate.rs",
+          "detail": "ex.: 15 ou 12,5"
+        }
+      ],
+      "impact": "Would let Planner/Dev build incompatible or broken behavior in English.",
+      "recommendation": "AC-08 covers input/output decimal and validation examples per language.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "none"
+    },
+    {
+      "id": "SH-007",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Hardcoded pt→pt-BR/else→en defeats added languages.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-app-i18n.md",
+          "detail": "RULE-01"
+        }
+      ],
+      "impact": "Would let Planner/Dev build incompatible or broken behavior in English.",
+      "recommendation": "RULE-01 now matches exact tag, then primary language, else en; owner decision preserved for the two shipped files; BR-06 added.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "none"
+    },
+    {
+      "id": "SH-008",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "AI output language for regenCost and third languages unspecified.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "src-tauri/src/ai/payload.rs",
+          "detail": "explanation/regenCost em português"
+        }
+      ],
+      "impact": "Would let Planner/Dev build incompatible or broken behavior in English.",
+      "recommendation": "CAP-ai, fit and AC-07: instructions stay internal, only output language follows the active language tag + name.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "none"
+    },
+    {
+      "id": "SH-009",
+      "lens": "verifiability",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Notification action buttons registered once at startup.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "src-tauri/src/monitor/notify.rs",
+          "detail": "action types registered once"
+        }
+      ],
+      "impact": "Would let Planner/Dev build incompatible or broken behavior in English.",
+      "recommendation": "AC-05 requires working buttons after switch; non-blocking open question routes an early proof to Planner.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Windows may need re-registration; Planner proves it early."
+    },
+    {
+      "id": "SH-010",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Missing surfaces: window titles, html lang, Rust decimal replace, hardcoded pt-BR in two routes, elevated helper errors, settings validation.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "src-tauri/tauri.conf.json",
+          "detail": "window titles"
+        },
+        {
+          "type": "code",
+          "path": "src/app.html",
+          "detail": "lang=pt-BR"
+        }
+      ],
+      "impact": "Would let Planner/Dev build incompatible or broken behavior in English.",
+      "recommendation": "Added to fit rows, CAP-backend-text and AC-04/06.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "none"
+    },
+    {
+      "id": "SH-011",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Existing pt tests could flip to English on jsdom/non-pt machines.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "vite.config.js",
+          "detail": "jsdom environment"
+        }
+      ],
+      "impact": "Would let Planner/Dev build incompatible or broken behavior in English.",
+      "recommendation": "Success metric: test setup pins pt-BR; expected strings unchanged.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "none"
+    },
+    {
+      "id": "SH-012",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Bad language value or invalid language file could reset settings or crash.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "src-tauri/src/settings/store.rs",
+          "detail": "whole-file parse"
+        }
+      ],
+      "impact": "Would let Planner/Dev build incompatible or broken behavior in English.",
+      "recommendation": "RULE-08, RULE-03, BR-07, AC-11, AC-12 updated.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "none"
+    }
+  ],
+  "completed_at": "2026-12-10T02:46:54.186Z"
+}

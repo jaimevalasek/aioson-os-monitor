@@ -1,0 +1,32 @@
+{
+  "packet_id": "sha256:ef9de2c30ce8c72e13b30b93bd689407326bfec9d4c8cd2b3cbcf50f147e57d2",
+  "schema_version": "review-packet/v1",
+  "feature_slug": "app-i18n",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-app-i18n.md",
+    "sha256": "45732f8587bae4891e6635461588fcadccc53dfc3d85dfc9a216ea5bae7223fa",
+    "bytes": 24667
+  },
+  "authorities": [
+    {
+      "kind": "project-context",
+      "path": ".aioson/context/project.context.md",
+      "sha256": "1ffd9175150938a270846166065bcfe17f86d140b6810c37d5824ea872bacee8",
+      "bytes": 3384
+    }
+  ],
+  "reference_path": ".aioson/skills/process/review-intelligence/references/specification.md",
+  "challenge_lenses": [
+    "coverage",
+    "ambiguity",
+    "edge-cases",
+    "failure-modes",
+    "ownership",
+    "verifiability"
+  ],
+  "max_passes": 2,
+  "prepared_at": "2026-12-10T02:46:54.186Z"
+}
