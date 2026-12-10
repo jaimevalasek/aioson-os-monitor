@@ -3,7 +3,7 @@
   "root": "C:\\dev\\playapps\\clean-dev",
   "scope": "changed",
   "scope_fallback": null,
-  "scanned_files": 41,
+  "scanned_files": 148,
   "rules_total": 212,
   "coverage": {
     "rules": {
@@ -28,8 +28,8 @@
       "enforcement": "file-size",
       "surface": "code",
       "summary": "a file stays under its logic-line limit — a God object is a measured finding, not a feeling",
-      "violations": 0,
-      "ok": true,
+      "violations": 1,
+      "ok": false,
       "accepted_debt": 0
     },
     {
@@ -40,7 +40,7 @@
       "enforcement": "function-size",
       "surface": "code",
       "summary": "a function stays under its logic-line limit — one responsibility per named body",
-      "violations": 1,
+      "violations": 2,
       "ok": false,
       "accepted_debt": 0
     },
@@ -76,8 +76,8 @@
       "enforcement": "duplicate-declaration",
       "surface": "code",
       "summary": "a top-level helper is written once — the same name and body in two source files is a copy",
-      "violations": 0,
-      "ok": true,
+      "violations": 1,
+      "ok": false,
       "accepted_debt": 0
     },
     {
@@ -326,23 +326,40 @@
     "variation-library"
   ],
   "misdeclared": [],
-  "total": 1,
+  "total": 4,
   "accepted_debt": 0,
   "baseline": null,
   "divergence": null,
   "by_severity": {
     "HIGH": 0,
-    "MED": 1,
-    "LOW": 0
+    "MED": 3,
+    "LOW": 1
   },
   "ok": true,
   "findings": [
     {
       "category": "FUNCTION_SIZE",
       "severity": "MED",
-      "message": "`run` has 79 logic lines (limit 60, lines 464-553) — extract the steps it narrates into named functions",
+      "message": "`lock` has 148 logic lines (limit 60, lines 53-319) — extract the steps it narrates into named functions",
+      "file": "src-tauri/src/app_state.rs",
+      "line": 53,
+      "token": "lock",
+      "snippet": "pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {",
+      "authority": "advisory",
+      "rule": "code-size-limits",
+      "checker": "function-size",
+      "declared_by": [
+        "code-size-limits"
+      ],
+      "key": "code-size-limits|FUNCTION_SIZE|file:src-tauri/src/app_state.rs|lock",
+      "baselined": false
+    },
+    {
+      "category": "FUNCTION_SIZE",
+      "severity": "MED",
+      "message": "`run` has 80 logic lines (limit 60, lines 475-565) — extract the steps it narrates into named functions",
       "file": "src-tauri/src/lib.rs",
-      "line": 464,
+      "line": 475,
       "token": "run",
       "snippet": "pub fn run() {",
       "authority": "advisory",
@@ -352,6 +369,40 @@
         "code-size-limits"
       ],
       "key": "code-size-limits|FUNCTION_SIZE|file:src-tauri/src/lib.rs|run",
+      "baselined": false
+    },
+    {
+      "category": "FILE_SIZE",
+      "severity": "MED",
+      "message": "501 logic lines (limit 500) — split by responsibility before writing more here; design-docs/file-size.md lists the split strategies",
+      "file": "src-tauri/src/pressure/trees.rs",
+      "line": 1,
+      "token": "file-size",
+      "snippet": "501 logic lines",
+      "authority": "advisory",
+      "rule": "code-size-limits",
+      "checker": "file-size",
+      "declared_by": [
+        "code-size-limits"
+      ],
+      "key": "code-size-limits|FILE_SIZE|file:src-tauri/src/pressure/trees.rs|file-size",
+      "baselined": false
+    },
+    {
+      "category": "DUPLICATE_DECLARATION",
+      "severity": "LOW",
+      "message": "`GB` has the same body in 1 other file(s): src/lib/batch.fixtures.ts:4 — import one of them instead of keeping another copy",
+      "file": "src/lib/pressure.fixtures.ts",
+      "line": 4,
+      "token": "GB",
+      "snippet": "const GB = 1024 ** 3;",
+      "authority": "advisory",
+      "rule": "duplicate-declarations",
+      "checker": "duplicate-declaration",
+      "declared_by": [
+        "duplicate-declarations"
+      ],
+      "key": "duplicate-declarations|DUPLICATE_DECLARATION|file:src/lib/pressure.fixtures.ts|GB",
       "baselined": false
     }
   ]

@@ -1,0 +1,40 @@
+{
+  "version": "1.0",
+  "protocol_id": "hnd-qa-end-1796889427545",
+  "created_at": "2026-12-10T07:57:07.545Z",
+  "workflow_mode": "feature",
+  "classification": "MEDIUM",
+  "feature_slug": "app-i18n",
+  "from": {
+    "agent_id": "qa",
+    "capability_transferred": "verify_feature"
+  },
+  "to": {
+    "agent_id": null,
+    "capability_required": null
+  },
+  "capabilities_transferred": [
+    "verify_feature"
+  ],
+  "artifact_uris": [
+    {
+      "path": ".aioson/context/qa-report-app-i18n.md",
+      "kind": "qa_report",
+      "agent": "qa",
+      "added_at": "2026-12-10T07:57:07.544Z"
+    },
+    {
+      "path": ".aioson/runtime/technical-evidence.json",
+      "kind": "evidence",
+      "agent": "qa",
+      "added_at": "2026-12-10T07:57:07.544Z"
+    }
+  ],
+  "gate_status": {},
+  "autonomy_mode": null,
+  "validation": {
+    "handoff_contract_ok": true,
+    "technical_gate_ok": true,
+    "validated_at": "2026-12-10T07:57:07.545Z"
+  }
+}

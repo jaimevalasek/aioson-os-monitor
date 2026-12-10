@@ -246,7 +246,7 @@
       "confirm"
     ],
     "structured_inputs_without_semantics": [],
-    "destructive_controls": 4,
+    "destructive_controls": 1,
     "dialog_machinery": true,
     "kanban_surface": false,
     "dnd_markers": false,
@@ -306,7 +306,7 @@
       ]
     },
     "utility_classes": {
-      "tokens": 1378,
+      "tokens": 1381,
       "utility": 0,
       "share": 0
     },
@@ -476,6 +476,7 @@
       "src/lib/components/WorkTreeTable.svelte",
       "src/lib/docker.ts",
       "src/lib/format.ts",
+      "src/lib/i18n.svelte.ts",
       "src/lib/pressure-advisor.ts",
       "src/lib/pressure-ladder.ts",
       "src/lib/pressure-settings.ts",
@@ -495,14 +496,13 @@
       "src/routes/health/report/+page.svelte",
       "src/routes/history/+page.svelte",
       "src/routes/quarantine/+page.svelte",
-      "src/routes/review/+page.svelte",
-      "src/routes/settings/+page.svelte"
+      "src/routes/review/+page.svelte"
     ],
     "corpus": {
       "documents": 1,
       "stylesheets": 4,
-      "components": 57,
-      "files_total": 62,
+      "components": 58,
+      "files_total": 63,
       "truncated": 0
     },
     "conformance": {
