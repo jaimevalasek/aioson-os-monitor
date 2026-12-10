@@ -7,9 +7,10 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use super::validate;
+use crate::i18n::t;
 
 /// Variável que troca a pasta de dados (usada pelos testes de runtime).
 pub const DATA_DIR_ENV: &str = "AIOSON_OS_MONITOR_DATA_DIR";
@@ -49,6 +50,17 @@ pub struct Settings {
     pub protected_paths: Vec<String>,
     pub start_with_windows: bool,
     pub theme: Theme,
+    /// Idioma escolhido em Configurações; sem escolha (`None`), vale o idioma do Windows
+    /// (RULE-app-i18n-01). Só o controle "Idioma" grava este campo (RULE-app-i18n-06).
+    #[serde(deserialize_with = "lenient_language")]
+    pub language: Option<String>,
+}
+
+/// RULE-app-i18n-08: um idioma de tipo errado no arquivo vira "sem escolha" sozinho, sem invalidar
+/// as outras configurações; uma etiqueta que não existe mais é ignorada na resolução.
+fn lenient_language<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(value.as_str().map(str::trim).filter(|tag| !tag.is_empty()).map(str::to_string))
 }
 
 impl Default for Settings {
@@ -69,6 +81,7 @@ impl Default for Settings {
             protected_paths: Vec::new(),
             start_with_windows: true,
             theme: Theme::Dark,
+            language: None,
         }
     }
 }
@@ -112,7 +125,7 @@ pub fn save(data_dir: &Path, settings: &Settings, replaces_unreadable: bool) -> 
 }
 
 /// Devolve ao padrão os campos fora da faixa e diz quais foram (os nomes da tela).
-pub fn sanitize(settings: &mut Settings) -> Vec<&'static str> {
+pub fn sanitize(settings: &mut Settings) -> Vec<String> {
     let defaults = Settings::default();
     let mut fixed = Vec::new();
     if validate::warning_error(settings.warning_gb).is_some()
@@ -120,27 +133,27 @@ pub fn sanitize(settings: &mut Settings) -> Vec<&'static str> {
     {
         settings.warning_gb = defaults.warning_gb;
         settings.critical_gb = defaults.critical_gb;
-        fixed.push("aviso e crítico");
+        fixed.push(t("settings.load.field.thresholds"));
     }
     if validate::interval_error(settings.read_interval_secs).is_some() {
         settings.read_interval_secs = defaults.read_interval_secs;
-        fixed.push("leitura");
+        fixed.push(t("settings.load.field.interval"));
     }
     if validate::ai_timeout_error(settings.ai_timeout_secs).is_some() {
         settings.ai_timeout_secs = defaults.ai_timeout_secs;
-        fixed.push("desistir da IA");
+        fixed.push(t("settings.load.field.ai_timeout"));
     }
     if validate::quarantine_dir_error(&settings.quarantine_dir, &settings.scan_roots).is_some() {
         settings.quarantine_dir = defaults.quarantine_dir;
-        fixed.push("pasta da quarentena");
+        fixed.push(t("settings.load.field.quarantine_dir"));
     }
     if validate::days_error(settings.quarantine_retention_days).is_some() {
         settings.quarantine_retention_days = defaults.quarantine_retention_days;
-        fixed.push("dias na quarentena");
+        fixed.push(t("settings.load.field.retention"));
     }
     if validate::days_error(settings.active_project_days).is_some() {
         settings.active_project_days = defaults.active_project_days;
-        fixed.push("projeto ativo");
+        fixed.push(t("settings.load.field.active_project"));
     }
     settings.version = SETTINGS_VERSION;
     fixed
@@ -152,20 +165,13 @@ pub fn load(data_dir: &Path) -> LoadedSettings {
         Ok(text) => match serde_json::from_str::<Settings>(&text) {
             Ok(mut settings) => {
                 let fixed = sanitize(&mut settings);
-                let warning = (!fixed.is_empty()).then(|| {
-                    format!(
-                        "Valores fora da faixa no arquivo de configurações voltaram ao padrão: {}. Salve para gravar.",
-                        fixed.join(", ")
-                    )
-                });
+                let warning = (!fixed.is_empty())
+                    .then(|| crate::i18n::t_with("settings.load.out_of_range", &[("fields", &fixed.join(", "))]));
                 LoadedSettings { settings, warning }
             }
             Err(_) => LoadedSettings {
                 settings: Settings::default(),
-                warning: Some(
-                    "O arquivo de configurações não pôde ser lido. O app está usando os padrões; o arquivo original não foi alterado."
-                        .to_string(),
-                ),
+                warning: Some(t("settings.load.unreadable")),
             },
         },
         Err(err) if err.kind() == io::ErrorKind::NotFound => {
@@ -173,9 +179,7 @@ pub fn load(data_dir: &Path) -> LoadedSettings {
         }
         Err(_) => LoadedSettings {
             settings: Settings::default(),
-            warning: Some(
-                "Não foi possível abrir o arquivo de configurações. O app está usando os padrões.".to_string(),
-            ),
+            warning: Some(t("settings.load.unopenable")),
         },
     }
 }

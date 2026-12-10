@@ -1,6 +1,7 @@
 <script lang="ts">
   // Faixa de pressão no Painel (AC-PG-31): estado, memória, CPU, freio e modo ausente; leva à Saúde.
-  import { MEMORY_STATE_CHIP, MEMORY_STATE_INK, MEMORY_STATE_LABEL, memorySourceText, type PressureView } from '$lib/pressure';
+  import { t } from '$lib/i18n.svelte';
+  import { MEMORY_STATE_CHIP, MEMORY_STATE_INK, memorySourceText, memoryStateLabel, type PressureView } from '$lib/pressure';
 
   interface Props {
     view: PressureView | null;
@@ -21,26 +22,26 @@
   href="/health"
   data-aioson-id="pressure-strip"
   data-state={!view ? 'loading' : sample ? 'ready' : 'error'}
-  aria-label="Pressão da máquina: abrir Saúde"
+  aria-label={t('pressure_strip.aria')}
 >
-  <span class="eyebrow" class:zinco={state !== 'normal'}>pressão</span>
+  <span class="eyebrow" class:zinco={state !== 'normal'}>{t('pressure_strip.eyebrow')}</span>
   {#if !view}
-    <span class="mono muted">lendo memória e CPU…</span>
+    <span class="mono muted">{t('pressure_strip.loading')}</span>
   {:else if !sample}
-    <span class="mono muted">Não deu para ler a memória e a CPU.</span>
+    <span class="mono muted">{t('pressure_strip.error')}</span>
   {:else}
-    <span class="ps-item"><span class="mono muted">memória</span><b class={MEMORY_STATE_INK[state]} data-aioson-id="strip-memory">{memory}%</b><span
+    <span class="ps-item"><span class="mono muted">{t('pressure_strip.memory')}</span><b class={MEMORY_STATE_INK[state]} data-aioson-id="strip-memory">{memory}%</b><span
         class="mono muted"
         data-aioson-id="strip-memory-source">{memorySourceText(sample)}</span
       ></span>
     <span class="mini" aria-hidden="true"><span style:width="{memory}%" style:background={BAR_COLOR[state]}></span></span>
     <span class="ps-item"><span class="mono muted">cpu</span><b data-aioson-id="strip-cpu">{cpu}%</b></span>
-    <span class="chip {MEMORY_STATE_CHIP[state]}" data-aioson-id="strip-state"><span class="dot"></span>{MEMORY_STATE_LABEL[state]}</span>
+    <span class="chip {MEMORY_STATE_CHIP[state]}" data-aioson-id="strip-state"><span class="dot"></span>{memoryStateLabel(state)}</span>
     <span class="mono muted" data-aioson-id="strip-ladder"
-      >{braked > 0 ? `${braked} ${braked === 1 ? 'trabalho freado' : 'trabalhos freados'}` : 'nada freado'} · modo ausente {view.awayMode
-        ? 'ligado'
-        : 'desligado'}</span
+      >{braked > 0 ? t('pressure_strip.braked', { count: braked }) : t('pressure_strip.none_braked')} · {view.awayMode
+        ? t('pressure_strip.away_on')
+        : t('pressure_strip.away_off')}</span
     >
   {/if}
-  <span class="ps-go">Abrir Saúde<svg class="i" aria-hidden="true"><use href="#i-arrow" /></svg></span>
+  <span class="ps-go">{t('pressure_strip.open_health')}<svg class="i" aria-hidden="true"><use href="#i-arrow" /></svg></span>
 </a>

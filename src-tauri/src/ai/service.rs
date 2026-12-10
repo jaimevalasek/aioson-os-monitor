@@ -13,12 +13,14 @@ use super::provider::{self, CliRunner};
 use super::{AiReviewState, AiStatus, ReviewRequest, run_review};
 use crate::app_state::{AppState, lock};
 use crate::history::{self, AuditEvent};
+use crate::i18n;
 use crate::scan::ScanReport;
 use crate::scan::service::now_ms;
 use crate::settings::{AiProvider, Settings};
 
 pub const UPDATED_EVENT: &str = "ai-review-updated";
-pub const RETRY_BUSY: &str = "A revisão por IA desta lista já está em andamento.";
+/// Chave da recusa de "Tentar de novo" com a revisão desta lista rodando.
+pub const RETRY_BUSY: &str = "ai.error.retry_busy";
 
 /// A revisão em andamento: o relatório e o sinal que a interrompe quando outra começa.
 #[derive(Default)]
@@ -107,7 +109,7 @@ pub fn start(app: &AppHandle, started_at_ms: i64) {
     if spawned.is_err() {
         let failed = AiReviewState {
             status: AiStatus::Unavailable,
-            reason: Some("Não foi possível iniciar a revisão por IA.".to_string()),
+            reason: Some(i18n::t("ai.error.start")),
             ..AiReviewState::default()
         };
         emit(app, state.apply_ai_review(started_at_ms, failed, &Default::default()));
@@ -121,15 +123,15 @@ pub fn retry(app: &AppHandle, started_at_ms: i64) -> Result<(), String> {
     let state = app.state::<AppState>();
     let settings = state.settings();
     if settings.ai_provider == AiProvider::None {
-        return Err("A revisão por IA está desligada em Configurações.".to_string());
+        return Err(i18n::t("ai.error.off"));
     }
     let is_running = lock(&app.state::<AiState>().running).as_ref().is_some_and(|(id, _)| *id == started_at_ms);
     if is_running {
-        return Err(RETRY_BUSY.to_string());
+        return Err(i18n::t(RETRY_BUSY));
     }
     let report = state
         .restart_ai_review(started_at_ms, AiReviewState::pending(settings.ai_provider))
-        .ok_or_else(|| "Esta lista não está mais disponível. Analise de novo.".to_string())?;
+        .ok_or_else(|| i18n::t("batch_exec.error.list_gone"))?;
     emit(app, Some(report));
     start(app, started_at_ms);
     Ok(())

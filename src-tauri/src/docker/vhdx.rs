@@ -9,6 +9,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use super::engine::{CommandRunner, CommandSpec, Program};
+use crate::i18n::{t, t_with};
 use crate::scan::protect;
 
 pub const DATA_DISK: &str = "docker_data.vhdx";
@@ -73,22 +74,27 @@ pub fn discover(input: &DiscoveryInput<'_>) -> Option<VhdxLocation> {
 /// O processo elevado só compacta o disco que ele mesmo descobre de novo: caminho absoluto, sem
 /// `.`/`..`, nome de disco do Docker, arquivo comum (não link) e igual ao descoberto.
 pub fn validate_target(requested: &Path, expected: Option<&Path>) -> Result<(), String> {
-    let refuse = |why: &str| Err(format!("pedido recusado: {} {why}", requested.display()));
+    let path = requested.display().to_string();
+    let refuse = |key: &str| Err(t_with(key, &[("path", &path)]));
     let is_plain = requested.is_absolute() && requested.components().all(|c| !matches!(c, Component::ParentDir | Component::CurDir));
     if !is_plain {
-        return refuse("não é um caminho absoluto simples");
+        return refuse("docker_be.vhdx.refused.not_plain");
     }
     let name = requested.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
     if name != DATA_DISK && name != LEGACY_DATA_DISK {
-        return refuse("não é o disco de dados do Docker");
+        return refuse("docker_be.vhdx.refused.not_data_disk");
     }
-    let Some(expected) = expected else { return refuse("não confere: o disco do Docker não foi encontrado") };
+    let Some(expected) = expected else { return refuse("docker_be.vhdx.refused.disk_not_found") };
     if protect::normalize(&requested.to_string_lossy()) != protect::normalize(&expected.to_string_lossy()) {
-        return refuse(&format!("não confere com o disco do Docker ({})", expected.display()));
+        return Err(t_with(
+            "docker_be.vhdx.refused.mismatch",
+            &[("path", &path), ("expected", &expected.display())],
+        ));
     }
-    let meta = fs::symlink_metadata(requested).map_err(|err| format!("pedido recusado: {} ({err})", requested.display()))?;
+    let meta = fs::symlink_metadata(requested)
+        .map_err(|err| t_with("docker_be.vhdx.refused.unreadable", &[("path", &path), ("err", &err)]))?;
     if !meta.is_file() || is_reparse_point(&meta) {
-        return refuse("não é um arquivo comum");
+        return refuse("docker_be.vhdx.refused.not_regular_file");
     }
     Ok(())
 }
@@ -170,7 +176,7 @@ pub fn diskpart_spec(script_file: &Path, timeout: Duration) -> CommandSpec {
 fn diskpart_path(path: &Path) -> Result<String, String> {
     let text = path.display().to_string();
     let is_safe = path.is_absolute() && text.chars().all(|c| c.is_ascii() && !c.is_ascii_control() && c != '"');
-    if is_safe { Ok(text) } else { Err(format!("o caminho {text} não pode ir para um script do diskpart")) }
+    if is_safe { Ok(text) } else { Err(t_with("docker_be.vhdx.diskpart_unsafe_path", &[("path", &text)])) }
 }
 
 pub fn diskpart_compact_script(path: &Path) -> Result<String, String> {
@@ -224,17 +230,18 @@ pub fn is_free(path: &Path) -> bool {
     OpenOptions::new().read(true).open(path).is_ok()
 }
 
-pub const IN_USE: &str = "O disco virtual está em uso. Pare o Docker e o WSL no passo 2 e tente de novo.";
+/// Chave do catálogo: chame `t(IN_USE)`.
+pub const IN_USE: &str = "docker_be.vhdx.in_use";
 
 fn run_diskpart(script: Result<String, String>, file: &Path, runner: &dyn CommandRunner, files: &dyn VhdxFiles, timeout: Duration) -> Result<(), String> {
     let script = script?;
-    files.write_script(file, &script).map_err(|err| format!("não foi possível gravar o script do diskpart ({err})"))?;
+    files.write_script(file, &script).map_err(|err| t_with("docker_be.vhdx.diskpart_script_failed", &[("err", &err)]))?;
     let result = runner.run(&diskpart_spec(file, timeout));
     files.remove_script(file);
     match result {
         Ok(out) if out.success() => Ok(()),
-        Ok(out) => Err(format!("o diskpart terminou com erro ({})", out.error_summary())),
-        Err(err) => Err(err),
+        Ok(out) => Err(t_with("docker_be.vhdx.diskpart_error", &[("detail", &out.error_summary())])),
+        Err(err) => Err(err.to_string()),
     }
 }
 
@@ -250,11 +257,11 @@ pub fn compact(path: &Path, work_dir: &Path, runner: &dyn CommandRunner, files: 
         error: None,
     };
     if report.before_bytes.is_none() {
-        report.error = Some(format!("O disco virtual {} não foi encontrado.", path.display()));
+        report.error = Some(t_with("docker_be.vhdx.not_found", &[("path", &path.display())]));
         return report;
     }
     if !files.is_free(path) {
-        report.error = Some(IN_USE.to_string());
+        report.error = Some(t(IN_USE));
         report.after_bytes = report.before_bytes;
         return report;
     }
@@ -265,14 +272,17 @@ pub fn compact(path: &Path, work_dir: &Path, runner: &dyn CommandRunner, files: 
         Ok(out) if out.code == Some(MOUNT_FAILED) => {
             report.method = Some(CompactionMethod::Diskpart);
             if let Err(err) = run_diskpart(diskpart_compact_script(path), &compact_script, runner, files, COMPACT_TIMEOUT) {
-                report.error = Some(format!("A compactação pelo diskpart falhou: {err}. O Hyper-V também não montou o disco ({}).", out.error_summary()));
+                report.error = Some(t_with(
+                    "docker_be.vhdx.diskpart_failed",
+                    &[("err", &err), ("detail", &out.error_summary())],
+                ));
             }
         }
         Ok(out) => {
             report.method = Some(CompactionMethod::OptimizeVhd);
-            report.error = Some(format!("O Optimize-VHD falhou ({}).", out.error_summary()));
+            report.error = Some(t_with("docker_be.vhdx.optimize_failed", &[("detail", &out.error_summary())]));
         }
-        Err(err) => report.error = Some(err),
+        Err(err) => report.error = Some(err.to_string()),
     }
     // Sempre desanexar, mesmo depois de um erro (AC-41).
     if !files.is_free(path) {
@@ -284,7 +294,7 @@ pub fn compact(path: &Path, work_dir: &Path, runner: &dyn CommandRunner, files: 
     report.is_detached = files.is_free(path);
     report.after_bytes = files.size(path);
     if !report.is_detached && report.error.is_none() {
-        report.error = Some("O disco continuou anexado depois da compactação. Reinicie o Windows antes de abrir o Docker.".to_string());
+        report.error = Some(t("docker_be.vhdx.still_attached"));
     }
     report
 }

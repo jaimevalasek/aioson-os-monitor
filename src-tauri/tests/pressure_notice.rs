@@ -13,7 +13,7 @@ use aioson_os_monitor_lib::pressure::hook_install::{self, AgentCli, BACKUP_SUFFI
 use aioson_os_monitor_lib::pressure::notice::{
     self, NOTICE_TTL_MS, NoticeAction, NoticeCause, NoticeState, NotDeliveredReason, SessionNotice,
 };
-use aioson_os_monitor_lib::pressure::trees::{TreeKind, WorkTree};
+use aioson_os_monitor_lib::pressure::trees::{OriginKind, TreeKind, WorkTree};
 use serde_json::Value;
 
 const GB: u64 = 1 << 30;
@@ -215,6 +215,7 @@ fn tree(label: &str, project: &str, agent: Option<ProcessKey>) -> WorkTree {
         growth_mb_per_min: 210.0,
         ports: Vec::new(),
         origin: Some(format!("claude · sessão do {project}")),
+        origin_kind: Some(OriginKind::Agent),
         guard: None,
         stale: None,
         is_build_or_test: true,
@@ -352,4 +353,69 @@ fn ac_pg_28_waiting_delivered_and_not_delivered_with_the_reason() {
     let w = views.iter().find(|v| v.id == waiting.id).unwrap();
     assert_eq!((w.state, w.reason), (NoticeState::NotDelivered, Some(NotDeliveredReason::Expired)));
     assert_eq!(views[0].id, waiting.id, "newest first");
+}
+
+// ---------- AC-app-i18n-06: o aviso sai no idioma em uso quando é criado ----------
+
+#[test]
+fn ac_app_i18n_06_the_notice_is_written_in_english_when_english_is_active() {
+    use aioson_os_monitor_lib::i18n;
+    let other = {
+        let mut t = tree("cargo build", "aioson-play", None);
+        t.id = "100-1".to_string();
+        t
+    };
+    let text = i18n::with_language("en", || {
+        notice::compose(
+            &tree("playwright test", "aioson-os-monitor", Some(AGENT)),
+            &NoticeCause::MemoryEmergency { memory_pct: 96.2, emergency_pct: 95.0 },
+            "2:32 PM",
+            Some(&other),
+        )
+    });
+    assert_eq!(
+        text,
+        "Aioson OS Monitor: ended `playwright test` in aioson-os-monitor at 2:32 PM. The machine's memory stayed at 96% for 10 s (emergency from 95%). Rerun with --workers=2 or after cargo build in aioson-play finishes."
+    );
+    let paused = i18n::with_language("en", || {
+        notice::compose(
+            &tree("cargo build", "aioson-play", Some(AGENT)),
+            &NoticeCause::Paused { memory_pct: Some(91.0), critical_pct: 90.0, max_mins: 5 },
+            "9:05 AM",
+            None,
+        )
+    });
+    assert_eq!(
+        paused,
+        "Aioson OS Monitor: paused `cargo build` in aioson-play at 9:05 AM for at most 5 min, because the machine's memory is at 91% (critical from 90%). The command resumes on its own when memory drops; do not run it again while it is stopped."
+    );
+    let owner = i18n::with_language("en", || {
+        notice::compose(&tree("vitest", "site", Some(AGENT)), &NoticeCause::Owner { memory_pct: Some(88.0) }, "9:05 AM", None)
+    });
+    assert_eq!(
+        owner,
+        "Aioson OS Monitor: the PC owner ended `vitest` in site at 9:05 AM from Aioson OS Monitor's Health (machine memory at 88%). Rerun with --maxWorkers=2."
+    );
+}
+
+#[test]
+fn ac_app_i18n_06_a_notice_created_before_the_switch_keeps_its_language_when_delivered() {
+    use aioson_os_monitor_lib::i18n;
+    let dir = temp_dir("i18n");
+    let cause = NoticeCause::Owner { memory_pct: None };
+    let before = i18n::with_language("pt-BR", || {
+        notice::for_tree(&tree("vite", "site", Some(AGENT)), NoticeAction::Killed, &cause, T0, None).unwrap()
+    });
+    notice::push(&dir, before.clone()).unwrap();
+    let after = i18n::with_language("en", || {
+        notice::for_tree(&tree("vite", "blog", Some(AGENT)), NoticeAction::Killed, &cause, T0 + 1_000, None).unwrap()
+    });
+    notice::push(&dir, after.clone()).unwrap();
+    let origin: HashSet<ProcessKey> = [AGENT].into();
+    let texts = i18n::with_language("en", || notice::deliver(&dir, &origin, "PostToolUse", T0 + 2_000).unwrap());
+    assert_eq!(texts.len(), 2);
+    assert!(texts[0].starts_with("Aioson OS Monitor: o dono do PC encerrou `vite` em site às "), "{}", texts[0]);
+    assert!(texts[1].starts_with("Aioson OS Monitor: the PC owner ended `vite` in blog at "), "{}", texts[1]);
+    assert!(texts[1].ends_with("from Aioson OS Monitor's Health. Rerun when memory drops."), "{}", texts[1]);
+    let _ = fs::remove_dir_all(&dir);
 }

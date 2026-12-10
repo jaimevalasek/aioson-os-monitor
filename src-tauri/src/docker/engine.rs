@@ -1,6 +1,7 @@
 //! Docker Desktop pela CLI oficial (RULE-10): versão, contexto, uso (`docker system df`), containers
 //! em execução, prunes na ordem da AC-39, `docker desktop stop|start` e `wsl --shutdown`. Todo
 //! comando é um vetor de argumentos rodado por um `CommandRunner` (substituído nos testes).
+use std::fmt;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -9,6 +10,8 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+use crate::i18n::{t, t_count, t_with};
 
 /// Programas que o fluxo do Docker roda; os do Windows saem da pasta do sistema, nunca do PATH.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,13 +67,46 @@ impl CommandOutput {
         let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
         let tail = lines[lines.len().saturating_sub(2)..].join(" · ");
         let tail: String = tail.chars().take(240).collect();
-        if tail.is_empty() { format!("código {}", self.code.map_or("?".to_string(), |c| c.to_string())) } else { tail }
+        if tail.is_empty() {
+            t_with("docker_be.exit_code", &[("code", &self.code.map_or("?".to_string(), |c| c.to_string()))])
+        } else {
+            tail
+        }
+    }
+}
+
+/// Por que um comando não trouxe saída. Os erros que mudam o que a tela faz são variantes, não
+/// texto: o texto segue o idioma (RULE-app-i18n-07).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RunError {
+    CliMissing,
+    /// Passou do prazo e foi encerrado.
+    TimedOut { command: String, secs: u64 },
+    /// Não deu para rodar ou acompanhar o comando.
+    Failed(String),
+}
+
+impl fmt::Display for RunError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::CliMissing => f.write_str(&t(CLI_MISSING)),
+            Self::TimedOut { command, secs } => {
+                f.write_str(&t_with("docker_be.timed_out", &[("command", command), ("secs", secs)]))
+            }
+            Self::Failed(message) => f.write_str(message),
+        }
+    }
+}
+
+impl From<RunError> for String {
+    fn from(err: RunError) -> Self {
+        err.to_string()
     }
 }
 
 /// Roda um comando (substituído nos testes).
 pub trait CommandRunner: Send + Sync {
-    fn run(&self, spec: &CommandSpec) -> Result<CommandOutput, String>;
+    fn run(&self, spec: &CommandSpec) -> Result<CommandOutput, RunError>;
 }
 
 /// Saída de `wsl.exe` vem em UTF-16LE (sem `WSL_UTF8`); o resto em UTF-8.
@@ -94,7 +130,8 @@ pub fn find_docker(path_dirs: &[PathBuf], install_location: Option<&Path>) -> Op
     in_path.or_else(|| install_location.map(|dir| dir.join(r"resources\bin\docker.exe")).filter(|p| p.is_file()))
 }
 
-pub const CLI_MISSING: &str = "a CLI do Docker não foi encontrada";
+/// Chave do catálogo: chame `t(CLI_MISSING)`.
+pub const CLI_MISSING: &str = "docker_be.cli_missing";
 
 /// Executa no sistema: sem console, com prazo, saída lida em paralelo.
 pub struct SystemRunner {
@@ -102,9 +139,9 @@ pub struct SystemRunner {
 }
 
 impl SystemRunner {
-    fn program_path(&self, program: Program) -> Result<PathBuf, String> {
+    fn program_path(&self, program: Program) -> Result<PathBuf, RunError> {
         match program {
-            Program::Docker => self.docker.clone().ok_or_else(|| CLI_MISSING.to_string()),
+            Program::Docker => self.docker.clone().ok_or(RunError::CliMissing),
             Program::Wsl => Ok(system_dir().join("wsl.exe")),
             Program::PowerShell => Ok(system_dir().join(r"WindowsPowerShell\v1.0\powershell.exe")),
             Program::Diskpart => Ok(system_dir().join("diskpart.exe")),
@@ -123,7 +160,7 @@ fn drain<R: Read + Send + 'static>(reader: Option<R>) -> thread::JoinHandle<Vec<
 }
 
 impl CommandRunner for SystemRunner {
-    fn run(&self, spec: &CommandSpec) -> Result<CommandOutput, String> {
+    fn run(&self, spec: &CommandSpec) -> Result<CommandOutput, RunError> {
         let program = self.program_path(spec.program)?;
         let mut command = Command::new(&program);
         command.args(&spec.args).current_dir(std::env::temp_dir()).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -136,7 +173,9 @@ impl CommandRunner for SystemRunner {
             // CREATE_NO_WINDOW: o app de bandeja não abre console.
             command.creation_flags(0x0800_0000);
         }
-        let mut child = command.spawn().map_err(|err| format!("não foi possível rodar {} ({err})", spec.display()))?;
+        let mut child = command.spawn().map_err(|err| {
+            RunError::Failed(t_with("docker_be.run_failed", &[("command", &spec.display()), ("err", &err)]))
+        })?;
         let stdout = drain(child.stdout.take());
         let stderr = drain(child.stderr.take());
         let started = Instant::now();
@@ -146,10 +185,15 @@ impl CommandRunner for SystemRunner {
                 Ok(None) if started.elapsed() > spec.timeout => {
                     let _ = child.kill();
                     let _ = child.wait();
-                    return Err(format!("{} passou de {} s e foi encerrado", spec.display(), spec.timeout.as_secs()));
+                    return Err(RunError::TimedOut { command: spec.display(), secs: spec.timeout.as_secs() });
                 }
                 Ok(None) => thread::sleep(Duration::from_millis(100)),
-                Err(err) => return Err(format!("não foi possível acompanhar {} ({err})", spec.display())),
+                Err(err) => {
+                    return Err(RunError::Failed(t_with(
+                        "docker_be.watch_failed",
+                        &[("command", &spec.display()), ("err", &err)],
+                    )))
+                }
             }
         };
         Ok(CommandOutput {
@@ -274,17 +318,18 @@ pub fn parse_context(stdout: &str) -> Option<ContextInfo> {
 pub fn context_refusal(context: &ContextInfo, version: &EngineVersion) -> Option<String> {
     let endpoint = context.endpoint.to_ascii_lowercase();
     if !endpoint.starts_with("npipe:////./pipe/") {
-        return Some(format!(
-            "O contexto atual do Docker ({}) aponta para {}, fora do Docker Desktop deste PC. Um prune ali não libera espaço no C:. Volte ao engine local com docker context use {DESKTOP_CONTEXT}.",
-            context.name,
-            if context.endpoint.is_empty() { "um endpoint desconhecido" } else { &context.endpoint },
+        let endpoint =
+            if context.endpoint.is_empty() { t("docker_be.refusal.unknown_endpoint") } else { context.endpoint.clone() };
+        return Some(t_with(
+            "docker_be.refusal.remote_context",
+            &[("name", &context.name), ("endpoint", &endpoint), ("context", &DESKTOP_CONTEXT)],
         ));
     }
     if !version.platform.as_deref().is_some_and(|p| p.starts_with("Docker Desktop")) {
-        return Some(format!("O contexto atual do Docker ({}) não é o engine do Docker Desktop. O prune fica bloqueado.", context.name));
+        return Some(t_with("docker_be.refusal.not_desktop", &[("name", &context.name)]));
     }
     if version.server_os.as_deref().is_some_and(|os| os != "linux") {
-        return Some("O Docker Desktop está no modo de containers Windows, que não usa o docker_data.vhdx. O prune fica bloqueado.".to_string());
+        return Some(t("docker_be.refusal.windows_containers"));
     }
     None
 }
@@ -438,20 +483,16 @@ pub struct PruneOptionView {
     pub command: String,
 }
 
-/// Marcar containers e volumes juntos (AC-39).
-pub const PAIR_WARNING: &str = "Containers parados e volumes anônimos juntos: dados de bancos criados sem volume nomeado se perdem. O app poda os volumes antes dos containers, então os volumes dos containers parados ficam desta vez.";
-
-fn count_label(count: u32, one: &str, many: &str) -> String {
-    format!("{count} {}", if count == 1 { one } else { many })
-}
+/// Marcar containers e volumes juntos (AC-39). Chave do catálogo: chame `t(PAIR_WARNING)`.
+pub const PAIR_WARNING: &str = "docker_be.prune.pair_warning";
 
 pub fn prune_option_views(usage: &DockerUsage, breakdown: &PruneBreakdown, context: &str) -> Vec<PruneOptionView> {
     let command = |option| prune_commands(&[option], context).first().map(CommandSpec::display).unwrap_or_default();
     vec![
         PruneOptionView {
             id: PruneOption::BuildCache,
-            label: "Cache de build sem uso".to_string(),
-            hint: format!("{} sem uso; o próximo build fica mais lento", count_label(breakdown.unused_build_cache, "entrada", "entradas")),
+            label: t("docker_be.prune.build_cache.label"),
+            hint: t_count("docker_be.prune.build_cache.hint", breakdown.unused_build_cache as u64, &[]),
             estimated_bytes: usage.build_cache.reclaimable_bytes,
             is_default: true,
             warning: None,
@@ -459,8 +500,8 @@ pub fn prune_option_views(usage: &DockerUsage, breakdown: &PruneBreakdown, conte
         },
         PruneOptionView {
             id: PruneOption::DanglingImages,
-            label: "Imagens órfãs".to_string(),
-            hint: format!("{} sem tag e sem container", count_label(breakdown.dangling_images.0, "imagem", "imagens")),
+            label: t("docker_be.prune.dangling_images.label"),
+            hint: t_count("docker_be.prune.dangling_images.hint", breakdown.dangling_images.0 as u64, &[]),
             estimated_bytes: breakdown.dangling_images.1,
             is_default: true,
             warning: None,
@@ -468,29 +509,32 @@ pub fn prune_option_views(usage: &DockerUsage, breakdown: &PruneBreakdown, conte
         },
         PruneOptionView {
             id: PruneOption::UnusedImages,
-            label: "Todas as imagens sem uso".to_string(),
-            hint: format!("{} sem container", count_label(breakdown.unused_images, "imagem", "imagens")),
+            label: t("docker_be.prune.unused_images.label"),
+            hint: t_count("docker_be.prune.unused_images.hint", breakdown.unused_images as u64, &[]),
             estimated_bytes: usage.images.reclaimable_bytes,
             is_default: false,
-            warning: Some("O próximo uso baixa ou builda a imagem de novo.".to_string()),
+            warning: Some(t("docker_be.prune.unused_images.warning")),
             command: command(PruneOption::UnusedImages),
         },
         PruneOptionView {
             id: PruneOption::StoppedContainers,
-            label: "Containers parados".to_string(),
-            hint: format!("{} de {} parados", breakdown.stopped_containers, breakdown.total_containers),
+            label: t("docker_be.prune.stopped_containers.label"),
+            hint: t_with(
+                "docker_be.prune.stopped_containers.hint",
+                &[("stopped", &breakdown.stopped_containers), ("total", &breakdown.total_containers)],
+            ),
             estimated_bytes: usage.containers.reclaimable_bytes,
             is_default: false,
-            warning: Some("Apaga a camada gravável e a configuração desses containers.".to_string()),
+            warning: Some(t("docker_be.prune.stopped_containers.warning")),
             command: command(PruneOption::StoppedContainers),
         },
         PruneOptionView {
             id: PruneOption::AnonymousVolumes,
-            label: "Volumes anônimos sem uso".to_string(),
-            hint: format!("{}; volumes nomeados não entram", count_label(breakdown.anonymous_volumes.0, "volume", "volumes")),
+            label: t("docker_be.prune.anonymous_volumes.label"),
+            hint: t_count("docker_be.prune.anonymous_volumes.hint", breakdown.anonymous_volumes.0 as u64, &[]),
             estimated_bytes: breakdown.anonymous_volumes.1,
             is_default: false,
-            warning: Some("Podem guardar dados de bancos criados sem volume nomeado.".to_string()),
+            warning: Some(t("docker_be.prune.anonymous_volumes.warning")),
             command: command(PruneOption::AnonymousVolumes),
         },
     ]

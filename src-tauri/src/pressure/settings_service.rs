@@ -9,6 +9,7 @@ use super::config::{self, NeverTouchItem, PressureConfig, PressureDraft};
 use super::service::{self, PressureState};
 use crate::ai;
 use crate::app_state::AppState;
+use crate::i18n::{t, t_with};
 use crate::settings::AiProvider;
 use crate::settings::service::SaveError;
 
@@ -16,24 +17,28 @@ use crate::settings::service::SaveError;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BuiltinNeverTouch {
-    pub label: &'static str,
-    pub why: &'static str,
+    pub label: String,
+    pub why: String,
 }
 
-/// O que é protegido por padrão (as árvores do Play, dos bancos e das CLIs já vêm com o motivo).
-pub const BUILTIN_NEVER_TOUCH: &[BuiltinNeverTouch] = &[
-    BuiltinNeverTouch { label: "aioson-play.exe e WebViews do Play", why: "embutido" },
-    BuiltinNeverTouch { label: "Aioson OS Monitor", why: "embutido" },
-    BuiltinNeverTouch { label: "postgres.exe · mysqld.exe · mariadbd.exe · redis-server.exe", why: "embutido · bancos" },
-    BuiltinNeverTouch { label: "claude.exe · codex.exe", why: "embutido · CLIs de agente" },
-];
+/// O que é protegido por padrão (as árvores do Play, dos bancos e das CLIs já vêm com o motivo),
+/// no idioma em uso.
+pub fn builtin_never_touch() -> Vec<BuiltinNeverTouch> {
+    let item = |label: String, why: &str| BuiltinNeverTouch { label, why: t(why) };
+    vec![
+        item(t("pressure_be.builtin.play_label"), "pressure_be.builtin.why"),
+        item("Aioson OS Monitor".to_string(), "pressure_be.builtin.why"),
+        item("postgres.exe · mysqld.exe · mariadbd.exe · redis-server.exe".to_string(), "pressure_be.builtin.why_databases"),
+        item("claude.exe · codex.exe".to_string(), "pressure_be.builtin.why_agent_clis"),
+    ]
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PressureSettingsView {
     pub config: PressureConfig,
     pub defaults: PressureConfig,
-    pub builtins: &'static [BuiltinNeverTouch],
+    pub builtins: Vec<BuiltinNeverTouch>,
     /// Valores que voltaram ao padrão ou arquivo ilegível.
     pub warning: Option<String>,
     pub path: String,
@@ -44,8 +49,9 @@ pub struct PressureSettingsView {
 /// A ordem em que a IA conselheira tenta os provedores, terminando em "só regras".
 pub fn ai_chain(provider: AiProvider, fallback: bool) -> String {
     let mut names: Vec<&str> = ai::provider_order(provider, fallback).into_iter().map(ai::provider_name).collect();
-    names.push("só regras");
-    names.join(", depois ")
+    let rules_only = t("pressure_be.ai_chain.rules_only");
+    names.push(&rules_only);
+    names.join(&t("pressure_be.ai_chain.then"))
 }
 
 pub fn view(app: &AppHandle) -> PressureSettingsView {
@@ -54,7 +60,7 @@ pub fn view(app: &AppHandle) -> PressureSettingsView {
     PressureSettingsView {
         config: state.config(),
         defaults: PressureConfig::default(),
-        builtins: BUILTIN_NEVER_TOUCH,
+        builtins: builtin_never_touch(),
         warning: state.config_warning(),
         path: config::config_path(&data_dir).display().to_string(),
         ai_chain: {
@@ -67,7 +73,8 @@ pub fn view(app: &AppHandle) -> PressureSettingsView {
 /// Grava, aplica e acorda o laço para a próxima leitura já usar o novo.
 fn store(app: &AppHandle, next: PressureConfig) -> Result<PressureSettingsView, String> {
     let data_dir = app.state::<AppState>().data_dir().to_path_buf();
-    config::save(&data_dir, &next).map_err(|err| format!("Não deu para gravar {}: {err}.", config::CONFIG_FILE))?;
+    config::save(&data_dir, &next)
+        .map_err(|err| t_with("pressure_be.config.save_failed", &[("file", &config::CONFIG_FILE), ("err", &err)]))?;
     app.state::<PressureState>().set_config(next);
     service::refresh(app);
     Ok(view(app))
@@ -77,7 +84,7 @@ fn store(app: &AppHandle, next: PressureConfig) -> Result<PressureSettingsView, 
 pub fn save(app: &AppHandle, draft: &PressureDraft) -> Result<PressureSettingsView, SaveError> {
     let fields = config::validate_draft(draft);
     if !fields.is_empty() {
-        return Err(SaveError { message: "Corrija os campos marcados.".to_string(), fields });
+        return Err(SaveError { message: t("pressure_be.validate.fix_fields"), fields });
     }
     let mut next = app.state::<PressureState>().config();
     draft.apply_to(&mut next);
@@ -117,8 +124,8 @@ pub fn add_never_touch(app: &AppHandle, input: &str) -> Result<PressureSettingsV
 
 /// "Nunca tocar" numa árvore da Saúde: guarda "{executável} em {pasta}" da raiz.
 pub fn add_never_touch_tree(app: &AppHandle, tree_id: &str) -> Result<PressureSettingsView, String> {
-    let tree = app.state::<PressureState>().tree(tree_id).ok_or_else(|| "Essa árvore não existe mais.".to_string())?;
-    let root = tree.members.iter().find(|m| m.key.pid == tree.root_pid).ok_or_else(|| "Essa árvore não existe mais.".to_string())?;
+    let tree = app.state::<PressureState>().tree(tree_id).ok_or_else(|| t("pressure_be.tree_gone"))?;
+    let root = tree.members.iter().find(|m| m.key.pid == tree.root_pid).ok_or_else(|| t("pressure_be.tree_gone"))?;
     let folder = (!tree.cwd.is_empty()).then(|| tree.cwd.clone());
     let item = NeverTouchItem { exe: Some(root.name.clone()), folder };
     let mut next = app.state::<PressureState>().config();
@@ -130,7 +137,7 @@ pub fn add_never_touch_tree(app: &AppHandle, tree_id: &str) -> Result<PressureSe
 pub fn remove_never_touch(app: &AppHandle, label: &str) -> Result<PressureSettingsView, String> {
     let mut next = app.state::<PressureState>().config();
     if !config::remove_never_touch(&mut next, label) {
-        return Err("Esse item já saiu da lista.".to_string());
+        return Err(t("pressure_be.never_touch.already_removed"));
     }
     store(app, next)
 }

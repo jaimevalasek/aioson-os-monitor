@@ -8,6 +8,7 @@
   import { now } from '$lib/app-state';
   import { formatClock } from '$lib/format';
   import { cliLabel, formatGb, noticeStateText } from '$lib/pressure';
+  import { t } from '$lib/i18n.svelte';
   import { awayModalOpen, getAwayReport, pendingItems, periodText, timeline, type AwayReport } from '$lib/away';
 
   let report = $state<AwayReport | null>(null);
@@ -35,16 +36,16 @@
 
 <div class="page-head">
   <div>
-    <h1>Relatório da ausência</h1>
-    <p class="page-ctx" data-aioson-id="report-period">{report ? periodText(report, $now) : 'modo ausente'}</p>
+    <h1>{t('health_report.title')}</h1>
+    <p class="page-ctx" data-aioson-id="report-period">{report ? periodText(report, $now) : t('health_report.away_mode')}</p>
   </div>
-  <a class="btn sm ghost" href="/health">Voltar para Saúde</a>
+  <a class="btn sm ghost" href="/health">{t('health_report.back')}</a>
 </div>
 
 {#if pageState === 'loading'}
   <div class="home-grid" data-state="loading" aria-busy="true">
     <section class="panel span-12" data-state="loading">
-      <p class="soft">Lendo o log de auditoria e o gravador de voo…</p>
+      <p class="soft">{t('health_report.loading')}</p>
       <div class="skel-rows"><div class="skel w80"></div><div class="skel w60"></div></div>
     </section>
   </div>
@@ -52,17 +53,17 @@
   <div class="home-grid" data-state="error">
     <div class="span-12 banner err" role="alert">
       <svg class="i" aria-hidden="true"><use href="#i-alert" /></svg>
-      <div class="b-body"><b>Não deu para ler o relatório.</b><p>{error}</p></div>
-      <div class="b-actions"><button class="btn sm" type="button" onclick={load}>Tentar de novo</button></div>
+      <div class="b-body"><b>{t('health_report.error')}</b><p>{error}</p></div>
+      <div class="b-actions"><button class="btn sm" type="button" onclick={load}>{t('health_report.retry')}</button></div>
     </div>
   </div>
 {:else if pageState === 'none'}
   <div class="home-grid" data-state="empty">
     <section class="panel span-12 empty-state" data-state="empty" data-aioson-id="report-none">
-      <h2 class="voice-human">Nenhuma ausência ainda.</h2>
-      <p>Ligue o modo ausente antes de sair. Na volta, este relatório mostra tudo o que o app fez sozinho.</p>
+      <h2 class="voice-human">{t('health_report.none.title')}</h2>
+      <p>{t('health_report.none.body')}</p>
       <button class="btn gate" type="button" onclick={() => awayModalOpen.set(true)}
-        ><svg class="i" aria-hidden="true"><use href="#i-moon" /></svg>Estou saindo…</button
+        ><svg class="i" aria-hidden="true"><use href="#i-moon" /></svg>{t('health_report.none.leaving')}</button
       >
     </section>
   </div>
@@ -70,32 +71,40 @@
   <div class="home-grid" data-state={pageState}>
     {#if pageState === 'empty'}
       <section class="panel span-12 empty-state" data-state="empty" data-aioson-id="report-empty">
-        <h2 class="voice-human">Nada aconteceu enquanto você estava fora.</h2>
-        <p>Nenhuma ação de pressão e nenhuma parada inesperada nesse período.</p>
-        <a class="btn" href="/health">Voltar para Saúde</a>
+        <h2 class="voice-human">{t('health_report.empty.title')}</h2>
+        <p>{t('health_report.empty.body')}</p>
+        <a class="btn" href="/health">{t('health_report.back')}</a>
       </section>
     {:else}
       <section class="panel span-12" data-aioson-id="report-summary">
         <div class="rep-sum">
-          <div><b>{report.session?.episodes ?? 0}</b><span>episódios</span></div>
-          <div><b>{report.rows.length}</b><span>ações</span></div>
-          <div><b>{formatGb(report.memoryFreedBytes)}</b><span>memória devolvida</span></div>
-          <div><b>{formatGb(report.diskFreedBytes)}</b><span>C: liberado</span></div>
-          <div><b class={report.crashes === 0 ? 'ok-ink' : 'crit-ink'}>{report.crashes}</b><span>travamentos</span></div>
+          <div><b>{report.session?.episodes ?? 0}</b><span>{t('health_report.sum.episodes')}</span></div>
+          <div><b>{report.rows.length}</b><span>{t('health_report.sum.actions')}</span></div>
+          <div><b>{formatGb(report.memoryFreedBytes)}</b><span>{t('health_report.sum.memory_freed')}</span></div>
+          <div><b>{formatGb(report.diskFreedBytes)}</b><span>{t('health_report.sum.disk_freed')}</span></div>
+          <div><b class={report.crashes === 0 ? 'ok-ink' : 'crit-ink'}>{report.crashes}</b><span>{t('health_report.sum.crashes')}</span></div>
         </div>
       </section>
       <section class="panel {pending.length > 0 ? 'span-8' : 'span-12'}" data-aioson-id="report-timeline">
         <div class="panel-head">
-          <h2>O que o app fez</h2>
-          <span class="mono muted">{entries.length === 1 ? '1 evento' : `${entries.length} eventos`}</span>
+          <h2>{t('health_report.timeline.title')}</h2>
+          <span class="mono muted">{t('health_report.timeline.events', { count: entries.length })}</span>
         </div>
         <table class="tbl tl">
-          <thead><tr><th>Hora</th><th>Degrau</th><th>Ação</th><th>Por quê</th><th>Resultado</th></tr></thead>
+          <thead>
+            <tr>
+              <th>{t('health_report.col.time')}</th>
+              <th>{t('health_report.col.step')}</th>
+              <th>{t('health_report.col.action')}</th>
+              <th>{t('health_report.col.why')}</th>
+              <th>{t('health_report.col.result')}</th>
+            </tr>
+          </thead>
           <tbody>
             {#each entries as entry, index (index)}
               <tr data-problem={entry.isProblem}>
                 <td class="time">{formatClock(entry.atMs)}</td>
-                <td class="sub">{entry.step ? `degrau ${entry.step}` : '—'}</td>
+                <td class="sub">{entry.step ? t('health_report.step', { step: entry.step }) : '—'}</td>
                 <td><div class="ev">{entry.action}</div><div class="sub">{entry.target}</div></td>
                 <td class="sub">{entry.why}</td>
                 <td class="sub">{entry.result}</td>
@@ -105,9 +114,9 @@
         </table>
         {#each report.notices as notice (notice.id)}
           <div style="margin-top: var(--s-4)" data-aioson-id="report-notice">
-            <span class="eyebrow">aviso à sessão · {formatClock(notice.createdAtMs)}</span>
+            <span class="eyebrow">{t('health_report.notice.eyebrow', { clock: formatClock(notice.createdAtMs) })}</span>
             <div class="session-note">
-              <span class="sn-meta">aviso para {cliLabel(notice.cli)} · {noticeStateText(notice)}</span>{notice.text}
+              <span class="sn-meta">{t('ladder.session_note', { cli: cliLabel(notice.cli), state: noticeStateText(notice) })}</span>{notice.text}
             </div>
           </div>
         {/each}
@@ -115,7 +124,7 @@
     {/if}
     {#if pending.length > 0}
       <section class="panel {pageState === 'empty' ? 'span-12' : 'span-4'}" data-aioson-id="report-pending">
-        <span class="eyebrow zinco">esperando você</span>
+        <span class="eyebrow zinco">{t('health_report.pending')}</span>
         <div class="pend">
           {#each pending as item (item.title)}
             <div class="banner warn">

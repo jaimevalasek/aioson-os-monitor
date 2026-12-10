@@ -28,6 +28,7 @@ use super::journal::{self, ActionJournal, PauseEntry};
 use super::ladder::{Decider, LadderEvent, TreeRef};
 use super::trees::{StaleMark, TreeKind, WorkTree};
 use crate::app_state::lock;
+use crate::i18n::{t, t_with};
 
 /// Spike de 2026-12-04 (`researchs/resource-pressure-spike-2026/summary.md`): um `cargo build`
 /// suspenso por 3 min sob uma sessão real do Claude Code e outra do Codex voltou e terminou sem o
@@ -322,16 +323,16 @@ impl Relief {
 
     /// "Pausar": suspende cada processo da árvore, gravando a pausa no diário antes.
     pub fn pause(&mut self, hands: &Hands<'_>, request: &Request<'_>, tree_id: &str, decided_by: Decider) -> Result<Vec<LadderEvent>, String> {
-        let tree = request.find(tree_id).ok_or_else(|| "Essa árvore não existe mais.".to_string())?;
+        let tree = request.find(tree_id).ok_or_else(|| t("pressure_be.tree_gone"))?;
         may_pause_or_kill(tree, request.config)?;
         if self.pauses.contains_key(tree_id) {
-            return Err(format!("{} já está pausado.", tree.label));
+            return Err(t_with("relief_be.already_paused", &[("label", &tree.label)]));
         }
         let tree_ref = TreeRef::from(tree);
         let until_ms = request.now_ms + u64::from(request.config.pause_max_mins) * 60_000;
         let mut journal = lock(hands.journal);
         if hands.halted.load(Ordering::SeqCst) {
-            return Err("O app está fechando: nada foi pausado.".to_string());
+            return Err(t("relief_be.closing_nothing_paused"));
         }
         let mut suspended: Vec<PauseEntry> = Vec::new();
         // A raiz primeiro: congelada, ela não cria filhos novos enquanto os outros são suspensos.
@@ -340,7 +341,7 @@ impl Relief {
         for key in members {
             let entry = PauseEntry { key, tree_id: tree.id.clone(), paused_at_ms: request.now_ms, until_ms };
             let failure = match journal.record_pause(entry.clone()) {
-                Err(err) => Some(format!("não deu para gravar o diário de ações ({err}); nada foi pausado")),
+                Err(err) => Some(t_with("relief_be.journal_failed_nothing_paused", &[("err", &err)])),
                 Ok(()) => match hands.control.suspend(key) {
                     Ok(()) => {
                         suspended.push(entry);
@@ -358,12 +359,12 @@ impl Relief {
                     let _ = journal::resume(hands.control, entry);
                     let _ = journal.forget_pause(&entry.key);
                 }
-                return Err(format!("Não deu para pausar {}: {reason}.", tree.label));
+                return Err(t_with("relief_be.pause_failed", &[("label", &tree.label), ("reason", &reason)]));
             }
         }
         drop(journal);
         if suspended.is_empty() {
-            return Err("Essa árvore não existe mais.".to_string());
+            return Err(t("pressure_be.tree_gone"));
         }
         let other = other_heavy(request.trees, tree_id).map(TreeRef::from);
         self.pauses.insert(
@@ -403,7 +404,7 @@ impl Relief {
     pub fn resume(&mut self, hands: &Hands<'_>, tree_id: &str, now_ms: u64) -> Result<Vec<LadderEvent>, String> {
         let event = self
             .resume_pause(hands, tree_id, now_ms, ResumeCause::Owner)
-            .ok_or_else(|| "Essa árvore não está pausada.".to_string())?;
+            .ok_or_else(|| t("relief_be.not_paused"))?;
         Ok(vec![event])
     }
 
@@ -464,12 +465,12 @@ impl Relief {
         decided_by: Decider,
     ) -> Result<(KillReport, Vec<LadderEvent>), String> {
         if from_ladder && !request.is_pressured() {
-            return Err("A pressão passou: nada foi encerrado.".to_string());
+            return Err(t("relief_be.pressure_passed_nothing_killed"));
         }
         let (report, events) = self.kill_checked(hands, request, tree_ids, from_ladder, decided_by);
         if report.killed.is_empty() {
             let reasons: Vec<String> = report.refused.iter().map(|r| format!("{}: {}", r.tree.label, r.reason)).collect();
-            return Err(format!("Nada foi encerrado. {}.", reasons.join("; ")));
+            return Err(t_with("relief_be.nothing_killed_reasons", &[("reasons", &reasons.join("; "))]));
         }
         if from_ladder {
             self.last_kill = Some(KillDone { at_ms: request.now_ms, trees: report.killed.clone(), freed_bytes: report.freed_bytes });
@@ -484,13 +485,13 @@ impl Relief {
         for id in tree_ids {
             let Some(tree) = request.find(id) else {
                 let tree = TreeRef { id: id.clone(), label: id.clone(), project: String::new() };
-                report.refused.push(KillRefusal { tree, reason: "essa árvore não existe mais".to_string() });
+                report.refused.push(KillRefusal { tree, reason: t("relief_be.refused.tree_gone") });
                 continue;
             };
             let tree_ref = TreeRef::from(tree);
             let checked = may_pause_or_kill(tree, request.config).and_then(|()| {
                 if from_ladder && tree.stale.is_none() {
-                    Err("deixou de ser órfão, esquecido ou duplicado".to_string())
+                    Err(t("relief_be.refused.no_longer_stale"))
                 } else {
                     Ok(())
                 }
@@ -498,8 +499,9 @@ impl Relief {
             let result = checked.and_then(|()| self.terminate(hands, tree));
             match result {
                 Ok(()) => {
-                    let reason = tree.stale.as_ref().map(|mark| mark.reason.clone()).unwrap_or_else(|| "encerrado por você".to_string());
-                    events.push(LadderEvent::Killed { tree: tree_ref.clone(), decided_by, reason, freed_bytes: tree.memory_bytes });
+                    let reason = tree.stale.as_ref().map(|mark| mark.reason.clone()).unwrap_or_else(|| t("relief_be.killed_by_owner"));
+                    let stale = tree.stale.as_ref().map(|mark| mark.kind);
+                    events.push(LadderEvent::Killed { tree: tree_ref.clone(), decided_by, reason, stale, freed_bytes: tree.memory_bytes });
                     report.freed_bytes += tree.memory_bytes;
                     report.killed.push(tree_ref);
                 }
@@ -516,9 +518,9 @@ impl Relief {
     fn terminate(&mut self, hands: &Hands<'_>, tree: &WorkTree) -> Result<(), String> {
         let journal = lock(hands.journal);
         if hands.halted.load(Ordering::SeqCst) {
-            return Err("o app está fechando".to_string());
+            return Err(t("emergency_be.skipped.app_closing"));
         }
-        let root = tree.members.iter().find(|m| m.key.pid == tree.root_pid).ok_or_else(|| "a raiz já terminou".to_string())?;
+        let root = tree.members.iter().find(|m| m.key.pid == tree.root_pid).ok_or_else(|| t("relief_be.root_ended"))?;
         let others: Vec<ProcessKey> = tree.members.iter().filter(|m| m.key.pid != tree.root_pid).map(|m| m.key).collect();
         terminate_members(hands.control, root.key, &others).map_err(|err| err.reason)?;
         drop(journal);
@@ -541,17 +543,17 @@ pub fn terminate_members(control: &dyn ProcessControl, root: ProcessKey, others:
 /// "nunca tocar" do dono, em nenhum processo da árvore. O freio continua permitido.
 pub fn may_pause_or_kill(tree: &WorkTree, config: &PressureConfig) -> Result<(), String> {
     if let Some(guard) = &tree.guard {
-        return Err(format!("Protegido por padrão ({guard}): nunca é pausado nem encerrado. Só o freio é permitido."));
+        return Err(t_with("relief_be.guarded", &[("guard", &guard)]));
     }
     if tree.kind != TreeKind::Work {
-        return Err("Só árvores de trabalho podem ser pausadas ou encerradas.".to_string());
+        return Err(t("relief_be.only_work_trees"));
     }
     let protected = tree
         .members
         .iter()
         .find_map(|m| config.never_touch_for(&m.name, m.exe.as_deref(), m.cwd.as_deref()));
     if let Some(item) = protected {
-        return Err(format!("\"{}\" está na sua lista \"nunca tocar\". Só o freio é permitido.", item.label()));
+        return Err(t_with("relief_be.never_touch", &[("label", &item.label())]));
     }
     Ok(())
 }

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
@@ -10,6 +10,7 @@ import { get } from 'svelte/store';
 import type { CompactionResult, DockerStatus, PruneOptionView } from '$lib/api';
 import { dockerStage, dockerStatus, restartChoice } from '$lib/docker';
 import { formatBytes } from '$lib/format';
+import { applyLanguage } from '$lib/i18n.svelte';
 import { toasts } from '$lib/toasts';
 import DockerPage from './+page.svelte';
 
@@ -315,5 +316,94 @@ describe('Docker screen', () => {
     render(DockerPage);
     expect(await screen.findByText('Sem Docker Desktop neste PC.')).toBeTruthy();
     expect(document.body.textContent).toContain('não está instalado neste PC');
+  });
+});
+
+describe('AC-app-i18n-06 Docker screen in English', () => {
+  afterEach(() => applyLanguage('pt-BR'));
+
+  it('the screen, the steps and the move guide read in English; tool names and paths stay the same', async () => {
+    applyLanguage('en');
+    serve(status());
+    render(DockerPage);
+    await screen.findByText(DISK);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Docker disk');
+    expect(screen.getByText('docker desktop 4.88.1 · context desktop-linux')).toBeTruthy();
+    expect(document.body.textContent).toContain('location set in Docker Desktop');
+    expect(screen.getByRole('button', { name: 'Clean inside Docker…' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Skip this step' })).toBeTruthy();
+    expect(screen.getByText('Stop Docker and WSL')).toBeTruthy();
+    const guide = screen.getByText('Move the Docker disk to D:').closest('section')!;
+    expect(guide.textContent).toContain('Open Docker Desktop at Settings › Resources › Advanced.');
+    expect(guide.querySelector('code')?.textContent).toBe('Settings › Resources › Advanced');
+    expect(guide.textContent).toContain(String.raw`In Disk image location, choose a folder on D: outside the Docker installation, such as D:\Docker.`);
+    expect(guide.textContent).toContain('Version 4.88.1 has bugs');
+    const debian = document.querySelector('[data-aioson-id="distro-Debian"]')!;
+    expect(debian.textContent).toContain('on C:');
+    expect(debian.textContent).toContain('To move:');
+    expect(document.querySelector('[data-aioson-id="distro-Ubuntu"]')?.textContent).toContain('running');
+  });
+
+  it('the stop and compact modals and their buttons read in English', async () => {
+    applyLanguage('en');
+    serve(status());
+    render(DockerPage);
+    dockerStage.set('stop');
+    await fireEvent.click(await screen.findByRole('button', { name: 'Stop Docker…' }));
+    const stop = screen.getByRole('dialog', { name: 'Stop Docker and WSL now?' });
+    expect(stop.textContent).toContain('2 containers will stop');
+    expect(within(stop).getByRole('button', { name: 'Stop 2 containers' })).toBeTruthy();
+    expect(within(stop).getByRole('list', { name: 'Running containers' })).toBeTruthy();
+  });
+
+  it('a refused compaction shows the English refusal', async () => {
+    applyLanguage('en');
+    serve(status({ ...STOPPED, lastCompaction: compaction({ status: 'refused', afterBytes: null, error: 'Administrator permission refused' }) }));
+    render(DockerPage);
+    dockerStage.set('compact');
+    expect(await screen.findByText('Nothing changed on the virtual disk. Docker is still stopped.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+});
+
+describe('AC-app-i18n-13 Docker screen after a language switch', () => {
+  afterEach(() => applyLanguage('pt-BR'));
+
+  it('a reading made in Portuguese is not shown in English while the new reading runs', async () => {
+    serve(status(STOPPED));
+    const first = render(DockerPage);
+    expect(await screen.findByText('O Docker Desktop está parado.')).toBeTruthy();
+    first.unmount();
+
+    applyLanguage('en');
+    let answer: (value: DockerStatus) => void = () => undefined;
+    vi.mocked(invoke).mockImplementation((command: string) =>
+      command === 'get_docker_status' ? new Promise<DockerStatus>((resolve) => (answer = resolve)) : Promise.resolve(undefined),
+    );
+    render(DockerPage);
+    expect(document.body.textContent).not.toContain('O Docker Desktop está parado.');
+    expect(document.body.textContent).not.toContain('O prune precisa dele rodando.');
+    answer(status({ ...STOPPED, engineNote: 'Docker Desktop is stopped.', pruneBlocked: 'Prune needs it running.' }));
+    expect(await screen.findByText('Docker Desktop is stopped.')).toBeTruthy();
+    expect(document.body.textContent).not.toContain('O Docker Desktop está parado.');
+  });
+
+  it('a reading asked in Portuguese that answers after the switch does not replace the English one', async () => {
+    const answers: ((value: DockerStatus) => void)[] = [];
+    vi.mocked(invoke).mockReset();
+    vi.mocked(invoke).mockImplementation((command: string) =>
+      command === 'get_docker_status' ? new Promise<DockerStatus>((resolve) => answers.push(resolve)) : Promise.resolve(undefined),
+    );
+    const first = render(DockerPage);
+    first.unmount();
+    applyLanguage('en');
+    render(DockerPage);
+    expect(answers).toHaveLength(2);
+    answers[1](status({ ...STOPPED, engineNote: 'Docker Desktop is stopped.', pruneBlocked: 'Prune needs it running.' }));
+    expect(await screen.findByText('Docker Desktop is stopped.')).toBeTruthy();
+    answers[0](status(STOPPED));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(get(dockerStatus)?.engineNote).toBe('Docker Desktop is stopped.');
+    expect(document.body.textContent).not.toContain('O Docker Desktop está parado.');
   });
 });

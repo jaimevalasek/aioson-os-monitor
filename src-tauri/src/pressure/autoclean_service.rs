@@ -82,7 +82,7 @@ pub fn follow(app: &AppHandle, view: &PressureView, tools: Option<Vec<autoclean:
             *lock(&state.pending_since_ms) = None;
             AutoCleanView { enabled, waiting: None }
         }
-        Gate::Wait(reason) => AutoCleanView { enabled, waiting: Some(reason.to_string()) },
+        Gate::Wait(reason) => AutoCleanView { enabled, waiting: Some(crate::i18n::t(reason)) },
         Gate::Run => {
             *lock(&state.pending_since_ms) = None;
             if let Some(report) = snapshot.report.as_ref() {

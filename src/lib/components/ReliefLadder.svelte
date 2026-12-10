@@ -6,6 +6,7 @@
   // "só regras" com o motivo, analisando, ou cada ação "sugerida pela IA" com a explicação, a
   // proposta com botão (o mesmo modal do degrau) e o guia de configuração (AC-PG-40 a AC-PG-43).
   import { formatClock } from '$lib/format';
+  import { t } from '$lib/i18n.svelte';
   import type { AdviceGuide, AdviceItem } from '$lib/pressure';
   import { adviceRow, type AdvisorLine } from '$lib/pressure-advisor';
   import type { LadderStep, StepAction } from '$lib/pressure-ladder';
@@ -38,16 +39,18 @@
 
 <section class="panel span-5" data-aioson-id="relief-ladder" data-aioson-primary data-state="ready">
   <div class="panel-head">
-    <h2>Escada de alívio</h2>
-    <span class="mono muted">{episodeStartedAtMs !== null ? `episódio de ${formatClock(episodeStartedAtMs)}` : 'sem episódio'}</span>
+    <h2>{t('relief.title')}</h2>
+    <span class="mono muted"
+      >{episodeStartedAtMs !== null ? t('relief.episode', { clock: formatClock(episodeStartedAtMs) }) : t('relief.no_episode')}</span
+    >
   </div>
   <div class="mode-line">
     {#if awayMode}
       <svg class="i" aria-hidden="true"><use href="#i-moon" /></svg>
-      <span><b style="color: var(--ouro-ink)">Modo ausente:</b> os degraus 1 a 3 agem sozinhos, e a emergência também.</span>
+      <span><b style="color: var(--ouro-ink)">{t('relief.away.label')}</b> {t('relief.away.text')}</span>
     {:else}
       <svg class="i" aria-hidden="true"><use href="#i-info" /></svg>
-      <span><b>Com você no PC:</b> o freio age sozinho. Pausar e encerrar pedem você; a emergência espera 15 s.</span>
+      <span><b>{t('relief.present.label')}</b> {t('relief.present.text')}</span>
     {/if}
   </div>
   <ol class="escada">
@@ -106,10 +109,12 @@
       {/each}
       {#each advisor.guides as guide, index (index)}
         <div class="advice" data-outcome="guide" data-aioson-id="advice-guide-{index}">
-          <span class="chip">guia da IA</span>
+          <span class="chip">{t('relief.ai_guide')}</span>
           <span class="advice-text">{guide.title}</span>
           {#if onGuide}
-            <button class="btn sm" type="button" data-aioson-id="advice-guide-{index}-open" onclick={() => onGuide(guide)}>Ver como aplicar</button>
+            <button class="btn sm" type="button" data-aioson-id="advice-guide-{index}-open" onclick={() => onGuide(guide)}
+              >{t('relief.guide_open')}</button
+            >
           {/if}
         </div>
       {/each}

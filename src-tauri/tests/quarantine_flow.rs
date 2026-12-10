@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aioson_os_monitor_lib::app_state::{AppState, BATCH_BLOCKED_BY_QUARANTINE, QUARANTINE_BLOCKED_BY_BATCH};
+use aioson_os_monitor_lib::app_state::AppState;
 use aioson_os_monitor_lib::batch::actions::{ToolCommand, ToolRunner};
 use aioson_os_monitor_lib::batch::executor::{self, ExecEnv, SilentBatchObserver};
 use aioson_os_monitor_lib::batch::journal::{self, Journal};
@@ -19,7 +19,7 @@ use aioson_os_monitor_lib::batch::{BatchProposal, BatchStatus, BatchView, Confir
 use aioson_os_monitor_lib::elevated::{ElevatedOutcome, ElevatedRequest, ElevatedRunner};
 use aioson_os_monitor_lib::history::{self, QuarantineEventKind};
 use aioson_os_monitor_lib::quarantine::index::{self, RecordState};
-use aioson_os_monitor_lib::quarantine::transfer::{COPY_MISMATCH, FileCopier, LINK_INSIDE, SystemCopier};
+use aioson_os_monitor_lib::quarantine::transfer::{FileCopier, SystemCopier};
 use aioson_os_monitor_lib::quarantine::{self, QuarantineTarget, expiry, restore};
 use aioson_os_monitor_lib::scan::catalog;
 use aioson_os_monitor_lib::scan::project::DAY_MS;
@@ -230,7 +230,7 @@ fn ac28_corrupted_copy_leaves_the_source_intact_and_fails_the_item() {
     let view = h.run(&report, &[item.id]);
     let result = &view.items[0];
     assert_eq!(result.status, ItemStatus::Failed);
-    assert!(result.reason.as_deref().is_some_and(|r| r.starts_with(COPY_MISMATCH)), "{:?}", result.reason);
+    assert!(result.reason.as_deref().is_some_and(|r| r.starts_with("a cópia não confere com a origem")), "{:?}", result.reason);
     for (file, text) in files.iter().zip(["julho", "agosto b", "agosto c"]) {
         assert_eq!(fs::read_to_string(file).unwrap(), text, "the source is untouched");
     }
@@ -305,7 +305,7 @@ fn rule11_uncertain_item_with_a_junction_inside_stays_in_place() {
 
     let view = h.run(&report, &[item.id]);
     assert_eq!(view.items[0].status, ItemStatus::Failed);
-    assert!(view.items[0].reason.as_deref().is_some_and(|r| r.starts_with(LINK_INSIDE)), "{:?}", view.items[0].reason);
+    assert!(view.items[0].reason.as_deref().is_some_and(|r| r.starts_with("contém um link (junção ou simbólico) e fica no lugar")), "{:?}", view.items[0].reason);
     assert!(stray.join("a.txt").exists() && stray.join("link").exists());
     assert_eq!(fs::read_to_string(&target).unwrap(), "alvo");
     assert!(files_under(h.root()).is_empty());
@@ -506,7 +506,7 @@ fn ac36_purge_now_removes_the_item_from_the_destination() {
     assert!(!record.dir.exists());
     assert!(index::read(&h.data_dir).is_empty());
     assert_eq!(history::read_quarantine_events(&h.data_dir)[0].kind, QuarantineEventKind::Purged);
-    assert_eq!(expiry::purge_now(&h.data_dir, &record.id, now_ms()).unwrap_err(), restore::NOT_IN_QUARANTINE);
+    assert_eq!(expiry::purge_now(&h.data_dir, &record.id, now_ms()).unwrap_err(), "Este item não está mais na quarentena.");
 }
 
 /// AC-37: com o destino de um item desconectado, restaurar, apagar e expirar ficam pausados e a tela avisa.
@@ -563,13 +563,15 @@ fn rule15_quarantine_actions_and_batches_never_run_together() {
     let state = AppState::new(fx.path("appdata"), LoadedSettings { settings: Settings::default(), warning: None });
 
     state.begin_batch().unwrap();
-    assert_eq!(state.begin_quarantine().unwrap_err(), QUARANTINE_BLOCKED_BY_BATCH);
-    assert_eq!(state.quarantine_blocked_reason().as_deref(), Some(QUARANTINE_BLOCKED_BY_BATCH));
+    let blocked = "Uma limpeza está em andamento. Restaurar e apagar voltam quando ela terminar.";
+    assert_eq!(state.begin_quarantine().unwrap_err(), blocked);
+    assert_eq!(state.quarantine_blocked_reason().as_deref(), Some(blocked));
     state.end_batch();
 
     state.begin_quarantine().unwrap();
-    assert_eq!(state.begin_batch().unwrap_err(), BATCH_BLOCKED_BY_QUARANTINE);
-    assert_eq!(state.check_can_start_batch().unwrap_err(), BATCH_BLOCKED_BY_QUARANTINE);
+    let busy = "Uma ação da quarentena está em andamento. Confirme o lote quando ela terminar.";
+    assert_eq!(state.begin_batch().unwrap_err(), busy);
+    assert_eq!(state.check_can_start_batch().unwrap_err(), busy);
     state.end_quarantine();
     state.begin_batch().unwrap();
 }

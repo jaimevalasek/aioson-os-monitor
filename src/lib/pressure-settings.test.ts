@@ -1,12 +1,11 @@
 // AC-PG-50 e AC-PG-52: máscara de dígitos, faixas e ordem dos limiares com as mesmas mensagens do
 // domínio, e a validação de "Adicionar" no "nunca tocar".
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { applyLanguage } from './i18n.svelte';
 import {
-  NEVER_TOUCH_DUPLICATE,
-  NEVER_TOUCH_EMPTY,
-  NEVER_TOUCH_FORMAT,
   maskNeverTouch,
   maskPressureField,
+  neverTouchKey,
   neverTouchLabel,
   pressureDraftFrom,
   pressureFormFrom,
@@ -75,12 +74,12 @@ describe('AC-PG-50 pressure thresholds', () => {
 
 describe('AC-PG-52 never touch', () => {
   it('refuses empty, a bad format and a duplicate with the PRD messages', () => {
-    expect(validateNeverTouch('  ', [])).toBe(NEVER_TOUCH_EMPTY);
-    expect(NEVER_TOUCH_EMPTY).toBe('Digite um executável ou uma pasta.');
-    expect(validateNeverTouch('redis-server', [])).toBe(NEVER_TOUCH_FORMAT);
-    expect(validateNeverTouch('dev\\projeto', [])).toBe(NEVER_TOUCH_FORMAT);
+    expect(validateNeverTouch('  ', [])).toBe('Digite um executável ou uma pasta.');
+    const format = 'Use o nome do executável (ex.: redis-server.exe) ou uma pasta (ex.: C:\\dev\\meu-projeto).';
+    expect(validateNeverTouch('redis-server', [])).toBe(format);
+    expect(validateNeverTouch('dev\\projeto', [])).toBe(format);
     const list = [{ exe: 'redis-server.exe', folder: null }, { exe: null, folder: 'C:\\dev\\demo' }];
-    expect(validateNeverTouch('REDIS-SERVER.EXE', list)).toBe(NEVER_TOUCH_DUPLICATE);
+    expect(validateNeverTouch('REDIS-SERVER.EXE', list)).toBe('Esse item já está na lista.');
     expect(validateNeverTouch('C:\\dev\\demo\\', list)).toBe('Esse item já está na lista.');
     expect(validateNeverTouch('postgres.exe', list)).toBeNull();
     expect(validateNeverTouch('C:\\dev\\outro', list)).toBeNull();
@@ -94,5 +93,36 @@ describe('AC-PG-52 never touch', () => {
     expect(neverTouchLabel({ exe: 'node.exe', folder: 'C:\\dev\\demo' })).toBe('node.exe em C:\\dev\\demo');
     expect(neverTouchLabel({ exe: 'node.exe', folder: null })).toBe('node.exe');
     expect(neverTouchLabel({ exe: null, folder: 'C:\\dev\\demo' })).toBe('C:\\dev\\demo');
+  });
+});
+
+describe('AC-app-i18n-06 pressure settings messages in English', () => {
+  afterEach(() => applyLanguage('pt-BR'));
+
+  it('threshold and range messages follow the active language', () => {
+    applyLanguage('en');
+    expect(validatePressureField('emergencyPct', form({ emergencyPct: '90' }))).toBe('Emergency must stay above critical (90%).');
+    expect(validatePressureField('attentionPct', form({ attentionPct: '92' }))).toBe('Attention must stay below critical (90%).');
+    expect(validatePressureField('criticalPct', form({ criticalPct: '49' }))).toBe('Use a number from 50 to 99.');
+    expect(validatePressureField('cpuSaturatedPct', form({ cpuSaturatedPct: '101' }))).toBe('Use a number from 50 to 100.');
+    expect(validatePressureField('cpuWindowSecs', form({ cpuWindowSecs: '9' }))).toBe('Use 10 to 600 seconds.');
+    expect(validatePressureField('pauseMaxMins', form({ pauseMaxMins: '16' }))).toBe('Use 1 to 15 minutes.');
+  });
+
+  it('"never touch" refusals and the pair label are in English', () => {
+    applyLanguage('en');
+    const list = [{ exe: 'redis-server.exe', folder: null }];
+    expect(validateNeverTouch('  ', [])).toBe('Type an executable or a folder.');
+    expect(validateNeverTouch('redis-server', [])).toBe('Use the executable name (e.g. redis-server.exe) or a folder (e.g. C:\\dev\\my-project).');
+    expect(validateNeverTouch('redis-server.exe', list)).toBe('This item is already on the list.');
+    expect(neverTouchLabel({ exe: 'node.exe', folder: 'C:\\dev\\demo' })).toBe('node.exe in C:\\dev\\demo');
+  });
+
+  it('RULE-app-i18n-07 the removal identity does not follow the language', () => {
+    const pair = { exe: 'node.exe', folder: 'C:\\dev\\demo' };
+    applyLanguage('en');
+    expect(neverTouchKey(pair)).toBe('node.exe em C:\\dev\\demo');
+    applyLanguage('pt-BR');
+    expect(neverTouchKey(pair)).toBe('node.exe em C:\\dev\\demo');
   });
 });

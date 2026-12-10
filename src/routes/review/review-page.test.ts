@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/review') } }));
@@ -21,6 +21,7 @@ import {
   selectedIds,
   toggleSelected,
 } from '$lib/app-state';
+import { applyLanguage } from '$lib/i18n.svelte';
 import { pressureView } from '$lib/pressure';
 import { view as pressureFixture } from '$lib/pressure.fixtures';
 import ReviewPage from './+page.svelte';
@@ -371,5 +372,129 @@ describe('Review page auto-clean texts', () => {
     expect(context()).toBe('revisão · nada sai sem você');
     expect(screen.getByText(/Nada sai do C: sem a sua confirmação\./)).toBeTruthy();
     pressureView.set(null);
+  });
+});
+
+/** Palavras da interface em português que não podem sobrar na tela em inglês. */
+const PORTUGUESE_UI = /[ãõçáéíóúâêà]|\b(não|itens|limpar|marcar|marcados|regra|quarentena|apagar|revisar|varredura|candidatos|protegidos?)\b/i;
+
+describe('Review page in English', () => {
+  afterEach(() => applyLanguage('pt-BR'));
+
+  it('AC-app-i18n-06 AC-app-i18n-15 the list, filters, detail, gate and batch modal read in English; the stored AI text stays as written', async () => {
+    resetReviewState();
+    setDisk();
+    applyLanguage('en');
+    const demoted = candidate('engine', {
+      rule: 'cargo-target',
+      category: 'uncertain',
+      path: 'C:\\dev\\engine\\target',
+      isRecommended: false,
+      review: DEMOTED_REVIEW,
+    });
+    const locked = candidate('release', {
+      rule: 'release-artifacts',
+      category: 'protected',
+      ruleCategory: 'protected',
+      path: 'C:\\dev\\engine\\release-artifacts',
+      isRecommended: false,
+      protection: 'May be the only copy of an installer or package already shipped.',
+    });
+    const snapshot = withAi(snapshotWith(4001, [candidate('idle'), demoted, locked]), { status: 'done', provider: 'claude', durationMs: 34_000 });
+    applyScanSnapshot({
+      ...snapshot,
+      report: snapshot.report && { ...snapshot.report, unread: [{ path: 'C:\\dev\\locked', reason: 'no read permission' }] },
+    });
+    const proposal: BatchProposal = {
+      id: 'p-en',
+      reportStartedAtMs: 4001,
+      totalBytes: GB,
+      deleteCount: 1,
+      deleteBytes: GB,
+      quarantineCount: 0,
+      quarantineBytes: 0,
+      quarantineDir: String.raw`D:\CleanDev\quarantine`,
+      quarantineRetentionDays: 7,
+      quarantineExpiresAtMs: 0,
+      quarantineNote: null,
+      items: [
+        {
+          candidateId: 'idle',
+          rule: 'node-modules',
+          category: 'regenerable',
+          action: 'delete',
+          path: 'C:\\dev\\idle\\node_modules',
+          label: null,
+          estimatedBytes: GB,
+          freedBytes: null,
+          status: 'waiting',
+          step: null,
+          reason: null,
+          via: null,
+          commandLine: null,
+          demotedByAi: false,
+        },
+      ],
+    };
+    const mockedInvoke = vi.mocked(invoke);
+    mockedInvoke.mockReset();
+    mockedInvoke.mockImplementation(async (command: string) => (command === 'prepare_batch' ? proposal : undefined));
+    render(ReviewPage);
+
+    expect(screen.getByRole('heading', { name: 'What can leave C:' })).toBeTruthy();
+    expect(document.querySelector('[data-aioson-id="ai-meta"]')?.textContent).toBe('AI: Claude Code in 34 s');
+    const filters = screen.getByRole('group', { name: 'Filter by category' });
+    expect(within(filters).getAllByRole('button').map((b) => b.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'All 3',
+      'Regenerable 1',
+      'Uncertain 1',
+      'Protected 1',
+    ]);
+    expect(document.querySelector('[data-aioson-id="scan-unread"]')?.textContent).toContain('1 location not read');
+    expect(document.querySelector('[data-aioson-id="scan-unread"]')?.textContent).toContain('C:\\dev\\locked · no read permission');
+    const row = document.querySelector('[data-aioson-id="ai-engine"]')?.textContent ?? '';
+    expect(row).toContain('medium risk');
+    expect(row).toContain('AI: quarantine, reversible');
+    expect(document.querySelector('[data-aioson-id="cand-release"]')?.textContent).toContain('protected');
+    expect(document.querySelector('[data-aioson-id="selection-total"]')?.textContent).toBe('1 item · 1.0 GB');
+    expect(document.querySelector('[data-aioson-id="selection-split"]')?.textContent).toBe('1 delete for good (1.0 GB) · 0 quarantine (0 MB)');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'View details of C:\\dev\\engine\\target' }));
+    const detail = screen.getByRole('complementary', { name: 'Item details' }).textContent ?? '';
+    // A explicação da IA aparece como foi escrita (RULE-app-i18n-05); o resto da tela segue o inglês.
+    expect(detail).toContain(DEMOTED_REVIEW.explanation);
+    expect(detail).toContain('Claude Code · metadata only · no session saved');
+    expect(detail).toContain('Moved to the quarantine in ');
+    expect(detail).toContain('The AI downgraded this item from deleting for good to the quarantine.');
+    expect(screen.getByRole('button', { name: 'Always ignore' })).toBeTruthy();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Review and confirm' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Clean 1 item (1.0 GB) from C:?' });
+    expect(dialog.textContent).toContain('Delete for good: 1 item.');
+    expect(dialog.textContent).toContain('This cannot be undone.');
+    expect(dialog.textContent).toContain('delete · C:\\dev\\idle\\node_modules');
+    expect(within(dialog).getByRole('button', { name: 'Clean 1.0 GB' })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    const screenText = (document.body.textContent ?? '').replace(DEMOTED_REVIEW.explanation, '').replace(DEMOTED_REVIEW.regenCost, '');
+    expect(screenText).not.toMatch(PORTUGUESE_UI);
+    await fireEvent.keyDown(window, { key: 'Escape' });
+  });
+
+  it("AC-app-i18n-06 the scanning state and the empty review read in English", () => {
+    resetReviewState();
+    setDisk();
+    applyLanguage('en');
+    scanSnapshot.set({ status: 'scanning', progress: { percent: 42, current: 'C:\\dev', log: ['C:\\dev\\aioson-play'] }, report: null, error: null });
+    const first = render(ReviewPage);
+    expect(screen.getByText('Scanning C:')).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: 'Scan progress' }).getAttribute('aria-valuenow')).toBe('42');
+    expect(screen.getByText('The rule-based list shows up as soon as the scan finishes.')).toBeTruthy();
+    first.unmount();
+
+    applyScanSnapshot({ status: 'idle', progress: null, error: null, report: null });
+    render(ReviewPage);
+    expect(screen.getByText('No analysis yet.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Analyze now' })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(PORTUGUESE_UI);
   });
 });

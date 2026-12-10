@@ -31,11 +31,16 @@ import {
   type SettingsView,
 } from './api';
 import { isBatchRunning } from './batch';
+import { applyLanguage, markLanguageReady } from './i18n.svelte';
 import { EMPTY_FILTER, pruneSelection, recommendedIds, type ReviewFilter } from './review';
 
 export const diskStatus = writable<DiskStatus | null>(null);
 export const diskError = writable<string | null>(null);
 export const settingsView = writable<SettingsView | null>(null);
+// Cada janela aplica o idioma do backend na carga e a cada atualização (troca ao vivo, AC-app-i18n-04).
+settingsView.subscribe((view) => {
+  if (view) applyLanguage(view.language);
+});
 
 /** Estado da análise: ociosa ou varrendo, com o último relatório. */
 export const scanSnapshot = writable<ScanSnapshot | null>(null);
@@ -218,7 +223,10 @@ export function startAppState(onRecoveredBatch?: () => void): () => void {
     onSettingsUpdated(settingsView.set),
   ];
   getDiskStatus().then(applyStatus, (message: string) => diskError.set(String(message)));
-  getSettings().then(settingsView.set, () => settingsView.set(null));
+  getSettings().then(settingsView.set, () => {
+    settingsView.set(null);
+    markLanguageReady();
+  });
   getScanSnapshot().then(applyScanSnapshot, () => undefined);
   getBatchView().then((view) => {
     batchView.set(view);

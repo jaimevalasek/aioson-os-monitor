@@ -13,6 +13,7 @@ use super::executor::{self, BatchObserver, ExecEnv};
 use super::journal::{self, JournalState};
 use super::{BatchItem, BatchProposal, BatchStatus, BatchView, ConfirmedBatch, ItemOutcome, ItemStatus, ProposalView};
 use crate::app_state::AppState;
+use crate::i18n;
 use crate::elevated::SystemElevation;
 use crate::monitor::{self, disk};
 use crate::quarantine::transfer::SystemCopier;
@@ -29,7 +30,7 @@ fn free_space() -> Option<u64> {
 }
 
 fn locations() -> Result<Locations, String> {
-    Locations::from_env().map_err(|err| format!("Não foi possível localizar as pastas do usuário ({err})."))
+    Locations::from_env().map_err(|err| i18n::t_with("settings.error.user_folders", &[("error", &err)]))
 }
 
 struct EmitObserver {
@@ -75,7 +76,7 @@ pub fn prepare(app: &AppHandle, report_started_at_ms: i64, ids: &[String]) -> Re
     state.check_can_start_batch()?;
     let report = state
         .report_by_started_at(report_started_at_ms)
-        .ok_or_else(|| "Esta lista não está mais disponível. Analise de novo.".to_string())?;
+        .ok_or_else(|| i18n::t("batch_exec.error.list_gone"))?;
     let settings = state.settings();
     let target = QuarantineTarget {
         dir: PathBuf::from(&settings.quarantine_dir),
@@ -97,7 +98,7 @@ pub fn confirm(app: &AppHandle, proposal_id: &str) -> Result<BatchView, String> 
     let state = app.state::<AppState>();
     let proposal = state
         .take_proposal()
-        .ok_or_else(|| "Nenhum lote foi mostrado para confirmação.".to_string())?;
+        .ok_or_else(|| i18n::t("batch_exec.error.no_proposal"))?;
     let batch = proposal.confirm(proposal_id, now_ms())?;
     locations()?;
     state.begin_batch()?;
@@ -110,7 +111,7 @@ pub fn confirm(app: &AppHandle, proposal_id: &str) -> Result<BatchView, String> 
     if let Err(err) = spawned {
         state.set_batch_view(None);
         state.end_batch();
-        return Err(format!("Não foi possível iniciar a limpeza ({err})."));
+        return Err(i18n::t_with("batch_exec.error.start", &[("err", &err)]));
     }
     Ok(view)
 }
@@ -140,7 +141,7 @@ pub fn run_automatic(app: &AppHandle, batch: ConfirmedBatch, guard: AutoGuard, d
     if let Err(err) = spawned {
         state.set_batch_view(None);
         state.end_batch();
-        return Err(format!("Não foi possível iniciar a limpeza automática ({err})."));
+        return Err(i18n::t_with("batch_exec.error.auto_start", &[("err", &err)]));
     }
     Ok(())
 }

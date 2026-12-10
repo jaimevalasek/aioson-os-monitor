@@ -77,7 +77,7 @@ impl ProcessReader {
             })
             .collect();
         if processes.is_empty() {
-            return Err("o Windows não devolveu a lista de processos".to_string());
+            return Err(crate::i18n::t("pressure_be.processes.list_failed"));
         }
         Ok(ProcessTable {
             processes,

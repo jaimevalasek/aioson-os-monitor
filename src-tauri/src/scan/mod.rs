@@ -16,6 +16,7 @@ use std::time::Instant;
 use serde::{Deserialize, Serialize};
 
 use crate::ai::{AiReview, AiReviewState, Recommendation};
+use crate::i18n;
 use crate::settings::Settings;
 use catalog::{Category, DirFacts, RuleInfo};
 pub use locations::{DockerDisk, Locations};
@@ -73,7 +74,7 @@ impl Candidate {
     pub fn new(rule: &'static str, path: &Path, entries: Vec<PathBuf>, measure: &Measure) -> Self {
         let info = catalog::rule(rule);
         let scan_protection = if info.category == Category::Protected {
-            Some(info.explanation.to_string())
+            Some(info.explanation())
         } else {
             measure
                 .protected_hit
@@ -164,9 +165,9 @@ pub struct UnreadLocation {
 impl UnreadLocation {
     fn from_error(path: &Path, err: &io::Error) -> Self {
         let reason = match err.kind() {
-            io::ErrorKind::PermissionDenied => "sem permissão de leitura".to_string(),
-            io::ErrorKind::NotFound => "não existe mais".to_string(),
-            _ => format!("não foi possível ler ({err})"),
+            io::ErrorKind::PermissionDenied => i18n::t("scan.unread.permission_denied"),
+            io::ErrorKind::NotFound => i18n::t("scan.unread.not_found"),
+            _ => i18n::t_with("scan.unread.unreadable", &[("err", err)]),
         };
         Self { path: path.display().to_string(), reason }
     }
@@ -288,20 +289,20 @@ pub fn validate_roots(roots: &[String], locations: &Locations) -> (Vec<PathBuf>,
         let path = PathBuf::from(raw.trim().replace('/', "\\"));
         let overlaps = |a: &str, b: &str| protect::is_within(a, b) || protect::is_within(b, a);
         let reason = if !normalized.starts_with(r"c:\") {
-            Some("a raiz precisa ficar no C:")
+            Some("scan.root.not_on_c")
         } else if forbidden.iter().any(|f| overlaps(&normalized, f)) {
-            Some("a raiz não pode ficar em Windows, Program Files, AppData nem nos locais do catálogo")
+            Some("scan.root.forbidden")
         } else if accepted.iter().any(|(other, _)| overlaps(&normalized, other)) {
-            Some("a raiz sobrepõe outra raiz")
+            Some("scan.root.overlaps")
         } else if walker::is_link(&path) {
-            Some("a raiz é um link, e links não são seguidos")
+            Some("scan.root.is_link")
         } else if !path.is_dir() {
-            Some("a pasta não existe")
+            Some("scan.root.missing")
         } else {
             None
         };
         match reason {
-            Some(reason) => refused.push(UnreadLocation { path: path.display().to_string(), reason: reason.to_string() }),
+            Some(key) => refused.push(UnreadLocation { path: path.display().to_string(), reason: i18n::t(key) }),
             None => accepted.push((normalized, path)),
         }
     }

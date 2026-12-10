@@ -6,16 +6,18 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use super::BatchItem;
+use crate::i18n;
 use crate::scan::catalog::{self, DirFacts};
 use crate::scan::project::{self, DAY_MS};
 use crate::scan::protect::{self, Protector};
 use crate::scan::walker::{self, DirEntry};
 
-pub const SKIP_ACTIVE: &str = "o projeto ficou ativo";
-pub const SKIP_CHANGED: &str = "mudou desde a varredura";
-pub const SKIP_GONE: &str = "não existe mais";
-pub const SKIP_RULE: &str = "a regra não casa mais";
-pub const SKIP_PROTECTED: &str = "ficou protegido";
+// Chaves dos motivos de pulo nos arquivos de idioma.
+pub const SKIP_ACTIVE: &str = "batch_exec.skip.active";
+pub const SKIP_CHANGED: &str = "batch_exec.skip.changed";
+pub const SKIP_GONE: &str = "batch_exec.skip.gone";
+pub const SKIP_RULE: &str = "batch_exec.skip.rule";
+pub const SKIP_PROTECTED: &str = "batch_exec.skip.protected";
 
 pub struct RevalidationContext<'a> {
     pub protector: &'a Protector,
@@ -43,16 +45,16 @@ enum EntryState {
 pub fn revalidate(item: &BatchItem, ctx: &RevalidationContext<'_>) -> Revalidation {
     let item_path = Path::new(&item.path);
     if protect::user_protection(item_path, ctx.user_paths).is_some() {
-        return Revalidation::Skip(SKIP_PROTECTED.to_string());
+        return Revalidation::Skip(i18n::t(SKIP_PROTECTED));
     }
     if !rule_still_matches(item) {
-        return Revalidation::Skip(SKIP_RULE.to_string());
+        return Revalidation::Skip(i18n::t(SKIP_RULE));
     }
     if !item.was_active
         && let Some(root) = &item.project_root
         && project_is_active(Path::new(root), ctx)
     {
-        return Revalidation::Skip(SKIP_ACTIVE.to_string());
+        return Revalidation::Skip(i18n::t(SKIP_ACTIVE));
     }
     let still_old = playwright_old_entries(item);
     let (mut changed, mut protected_count, mut protected) = (0usize, 0usize, None::<String>);
@@ -77,15 +79,15 @@ pub fn revalidate(item: &BatchItem, ctx: &RevalidationContext<'_>) -> Revalidati
     }
     if entries.is_empty() {
         let reason = match protected {
-            Some(why) => format!("{SKIP_PROTECTED} ({why})"),
-            None if changed > 0 => SKIP_CHANGED.to_string(),
-            None => SKIP_GONE.to_string(),
+            Some(why) => i18n::t_with("batch_exec.skip.protected_why", &[("why", &why)]),
+            None if changed > 0 => i18n::t(SKIP_CHANGED),
+            None => i18n::t(SKIP_GONE),
         };
         return Revalidation::Skip(reason);
     }
     let left = changed + protected_count;
     let note = (left > 0).then(|| {
-        format!("{left} de {} entradas ficaram no lugar (mudaram desde a varredura ou estão protegidas)", item.entries.len())
+        i18n::t_with("batch_exec.note.entries_left", &[("left", &left), ("total", &item.entries.len())])
     });
     Revalidation::Proceed { entries, note }
 }
@@ -226,7 +228,7 @@ fn inspect(path: &Path, protector: &Protector, changed_since: Option<i64>) -> En
         return EntryState::Changed;
     }
     if let Some(reason) = protector.builtin_reason(path, &entry) {
-        return EntryState::Protected(reason.to_string());
+        return EntryState::Protected(i18n::t(reason));
     }
     if !entry.is_dir() {
         return EntryState::Unchanged;
@@ -238,7 +240,7 @@ fn inspect(path: &Path, protector: &Protector, changed_since: Option<i64>) -> En
         for child in &children {
             let child_path = dir.join(&child.name);
             if let Some(reason) = protector.builtin_reason(&child_path, child) {
-                return EntryState::Protected(reason.to_string());
+                return EntryState::Protected(i18n::t(reason));
             }
             if is_newer(child.modified_ms) {
                 return EntryState::Changed;

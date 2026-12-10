@@ -8,6 +8,7 @@
   import { applyQuarantine, isBatchActive, now, quarantine, refreshQuarantine } from '$lib/app-state';
   import ConfirmModal from '$lib/components/ConfirmModal.svelte';
   import { displayPath, formatBytes } from '$lib/format';
+  import { t } from '$lib/i18n.svelte';
   import {
     driveLabel,
     expiryText,
@@ -21,15 +22,13 @@
   } from '$lib/quarantine';
   import { showToast } from '$lib/toasts';
 
-  const BATCH_RUNNING = 'Uma limpeza está em andamento. Restaurar e apagar voltam quando ela terminar.';
-
   onMount(refreshQuarantine);
 
   const view = $derived($quarantine);
   const items = $derived(view?.items ?? []);
   const totalBytes = $derived(items.reduce((total, item) => total + item.sizeBytes, 0));
   const drive = $derived(view ? driveLabel(view.dir) : 'D:');
-  const blocked = $derived(view?.blocked ?? ($isBatchActive ? BATCH_RUNNING : null));
+  const blocked = $derived(view?.blocked ?? ($isBatchActive ? t('quarantine.batch_running') : null));
 
   let pending = $state<{ kind: 'restore' | 'purge'; item: QuarantineItem } | null>(null);
   let isBusy = $state(false);
@@ -50,7 +49,7 @@
         showToast(message, { tone });
       } else {
         applyQuarantine(await purgeQuarantineItem(item.id));
-        showToast('Apagado da quarentena.');
+        showToast(t('quarantine.toast.purged'));
       }
     } catch (error) {
       showToast(String(error), { tone: 'alert' });
@@ -64,34 +63,28 @@
 
 <div class="page-head">
   <div>
-    <h1>Quarentena</h1>
+    <h1>{t('page.quarantine')}</h1>
     <p class="page-ctx">{view?.dir ?? ''}</p>
-    <p>
-      O que é incerto não é apagado de vez: fica no {drive} por {view?.retentionDays ?? 7} dias e pode voltar para o lugar original. Ao
-      expirar, sai do {drive} de vez: essa saída foi autorizada quando você confirmou o lote.
-    </p>
+    <p>{t('quarantine.intro', { drive, days: view?.retentionDays ?? 7 })}</p>
   </div>
-  <span class="mono muted" data-aioson-id="quarantine-total">{items.length} {items.length === 1 ? 'item' : 'itens'} · {formatBytes(totalBytes)}</span>
+  <span class="mono muted" data-aioson-id="quarantine-total">{t('common.items', { count: items.length })} · {formatBytes(totalBytes)}</span>
 </div>
 
 {#if view?.unavailableDrive}
   <div class="banner err" role="alert" data-state="error" style="margin-bottom: 16px" data-aioson-id="d-unavailable">
     <svg class="i lg" aria-hidden="true"><use href="#i-alert" /></svg>
     <div class="b-body">
-      <b>O {view.unavailableDrive} não está acessível</b>
-      <p>
-        Restaurar e expirar ficam pausados até o {view.unavailableDrive} voltar. Nada é apagado enquanto isso, e novos itens incertos são
-        pulados em vez de apagados.
-      </p>
+      <b>{t('quarantine.unavailable.title', { drive: view.unavailableDrive })}</b>
+      <p>{t('quarantine.unavailable.text', { drive: view.unavailableDrive })}</p>
     </div>
-    <button class="btn sm" type="button" data-aioson-id="action-retry-drive" onclick={refreshQuarantine}>Tentar de novo</button>
+    <button class="btn sm" type="button" data-aioson-id="action-retry-drive" onclick={refreshQuarantine}>{t('review.ai_unavailable.retry')}</button>
   </div>
 {/if}
 
 {#if blocked}
   <div class="banner warn" role="status" style="margin-bottom: 16px" data-aioson-id="quarantine-blocked">
     <svg class="i lg" aria-hidden="true"><use href="#i-info" /></svg>
-    <div class="b-body"><b>Ações pausadas</b><p>{blocked}</p></div>
+    <div class="b-body"><b>{t('quarantine.paused')}</b><p>{blocked}</p></div>
   </div>
 {/if}
 
@@ -102,21 +95,21 @@
   </section>
 {:else if items.length === 0}
   <section class="panel empty-state" data-state="empty" data-aioson-id="quarantine-empty">
-    <h2 class="voice-human">A quarentena está vazia.</h2>
-    <p>Itens incertos que você confirmar numa limpeza ficam aqui por {view.retentionDays} dias antes de expirar.</p>
-    <a class="btn ghost" href="/review">Ir para a revisão</a>
+    <h2 class="voice-human">{t('quarantine.empty.heading')}</h2>
+    <p>{t('quarantine.empty.text', { days: view.retentionDays })}</p>
+    <a class="btn ghost" href="/review">{t('batch.empty.open_review')}</a>
   </section>
 {:else}
   <div class="tbl-wrap" data-state="ready">
-    <table class="tbl" aria-label="Itens em quarentena" data-aioson-id="quarantine-table">
+    <table class="tbl" aria-label={t('quarantine.table_aria')} data-aioson-id="quarantine-table">
       <thead>
         <tr>
-          <th>Caminho original</th>
-          <th class="hide-sm-col">Regra</th>
-          <th>Movido em</th>
-          <th>Expira</th>
-          <th style="text-align: right">Tamanho</th>
-          <th style="text-align: right">Ações</th>
+          <th>{t('quarantine.col.path')}</th>
+          <th class="hide-sm-col">{t('quarantine.col.rule')}</th>
+          <th>{t('quarantine.col.moved')}</th>
+          <th>{t('quarantine.col.expires')}</th>
+          <th style="text-align: right">{t('quarantine.col.size')}</th>
+          <th style="text-align: right">{t('quarantine.col.actions')}</th>
         </tr>
       </thead>
       <tbody>
@@ -124,11 +117,11 @@
           <tr data-aioson-id="quar-{item.id}" data-path={item.path} data-state={item.state}>
             <td class="p">
               {displayPath(item.path)}{#if item.label}&nbsp;<span class="muted">({item.label})</span>{/if}
-              {#if item.root !== view.dir}<div class="muted q-note">em {item.root}</div>{/if}
+              {#if item.root !== view.dir}<div class="muted q-note">{t('quarantine.in_root', { root: item.root })}</div>{/if}
               {#if item.state === 'held' && item.note}<div class="q-note q-held">{item.note}</div>{/if}
               {#if item.conflicts.length > 0}
                 <div class="q-note" data-aioson-id="conflicts-{item.id}">
-                  {item.conflicts.length === 1 ? 'Conflito' : `${item.conflicts.length} conflitos`} (já existe no caminho original, não foi sobrescrito):
+                  {t('quarantine.conflicts', { count: item.conflicts.length })}
                   <ul class="q-conflicts">
                     {#each item.conflicts as conflict (conflict)}<li>{displayPath(conflict)}</li>{/each}
                   </ul>
@@ -150,7 +143,7 @@
                   disabled={isLocked(item)}
                   data-aioson-id="restore-{item.id}"
                   onclick={() => (pending = { kind: 'restore', item })}
-                  ><svg class="i" aria-hidden="true"><use href="#i-undo" /></svg>Restaurar</button
+                  ><svg class="i" aria-hidden="true"><use href="#i-undo" /></svg>{t('quarantine.restore')}</button
                 >
                 <button
                   class="btn danger sm"
@@ -158,7 +151,7 @@
                   disabled={isLocked(item)}
                   data-aioson-id="purge-{item.id}"
                   onclick={() => (pending = { kind: 'purge', item })}
-                  ><svg class="i" aria-hidden="true"><use href="#i-trash" /></svg>Apagar agora</button
+                  ><svg class="i" aria-hidden="true"><use href="#i-trash" /></svg>{t('quarantine.purge')}</button
                 >
               </div>
             </td>
@@ -173,7 +166,7 @@
   <ConfirmModal
     title={restoreTitle(pending.item)}
     consequence={restoreConsequence(pending.item)}
-    confirmLabel="Restaurar {formatBytes(pending.item.sizeBytes)}"
+    confirmLabel={t('quarantine.restore_confirm', { size: formatBytes(pending.item.sizeBytes) })}
     tone="solid-zinco"
     dataId="restore-modal"
     {isBusy}
@@ -184,7 +177,7 @@
   <ConfirmModal
     title={purgeTitle(pending.item)}
     consequence={purgeConsequence(pending.item, $now)}
-    confirmLabel="Apagar {formatBytes(pending.item.sizeBytes)}"
+    confirmLabel={t('quarantine.purge_confirm', { size: formatBytes(pending.item.sizeBytes) })}
     tone="solid-danger"
     dataId="purge-modal"
     {isBusy}

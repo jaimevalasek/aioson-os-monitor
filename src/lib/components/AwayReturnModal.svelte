@@ -4,6 +4,7 @@
   import ConfirmModal from './ConfirmModal.svelte';
   import { returnRows, type AwayReport, type AwayView } from '$lib/away';
   import { formatClock } from '$lib/format';
+  import { t } from '$lib/i18n.svelte';
 
   interface Props {
     away: AwayView;
@@ -17,10 +18,10 @@
 </script>
 
 <ConfirmModal
-  title="Enquanto você estava fora"
-  consequence="Desde {formatClock(away.startedAtMs)}. Desligar o modo ausente agora?"
-  confirmLabel="Desligar"
-  cancelLabel="Manter ligado"
+  title={t('away.return.title')}
+  consequence={t('away.return.consequence', { clock: formatClock(away.startedAtMs) })}
+  confirmLabel={t('away.turn_off')}
+  cancelLabel={t('away.return.keep')}
   tone="solid-zinco"
   dataId="away-return"
   {isBusy}
@@ -34,9 +35,9 @@
       {/each}
     </div>
   {:else}
-    <p class="soft" aria-busy="true">Lendo o que aconteceu…</p>
+    <p class="soft" aria-busy="true">{t('away.return.loading')}</p>
   {/if}
   {#snippet secondary()}
-    <a class="btn ghost" href="/health/report" data-aioson-id="away-return-report" onclick={onReport}>Ver relatório</a>
+    <a class="btn ghost" href="/health/report" data-aioson-id="away-return-report" onclick={onReport}>{t('away.view_report')}</a>
   {/snippet}
 </ConfirmModal>

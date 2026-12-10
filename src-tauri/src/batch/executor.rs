@@ -12,14 +12,16 @@ use super::revalidate::{self, Revalidation, RevalidationContext};
 use super::{BatchItem, BatchStatus, BatchView, ConfirmedBatch, ItemAction, ItemOutcome, ItemStatus, ItemStep};
 use crate::elevated::{ElevatedOutcome, ElevatedRequest, ElevatedRunner};
 use crate::history::{self, AuditEvent};
+use crate::i18n;
 use crate::quarantine::index::{QuarantineRecord, RecordState};
 use crate::quarantine::transfer::{self, FileCopier, MoveFailure, MoveStep, MovedItem};
 use crate::quarantine::{self, QuarantinePlan};
 use crate::scan::protect::Protector;
 
-pub const CANCELLED: &str = "cancelado";
-pub const UAC_REFUSED: &str = "permissão recusada";
-pub const NOT_STARTED: &str = "o app fechou antes deste item; ele só roda num novo lote confirmado";
+// Chaves dos motivos nos arquivos de idioma; o texto gravado no item sai no idioma em uso.
+pub const CANCELLED: &str = "batch_exec.reason.cancelled";
+pub const UAC_REFUSED: &str = "batch_exec.reason.uac_refused";
+pub const NOT_STARTED: &str = "batch_exec.reason.not_started";
 
 /// Conferência extra de cada item na hora de agir: `Some(motivo)` pula o item.
 pub type ItemGuard<'g> = &'g dyn Fn(&BatchItem) -> Option<String>;
@@ -57,7 +59,7 @@ fn freed(before: Option<u64>, after: Option<u64>) -> Option<u64> {
 }
 
 fn journal_failure(err: std::io::Error) -> String {
-    format!("o diário do lote não pôde ser gravado ({err})")
+    i18n::t_with("batch_exec.error.journal_write", &[("err", &err)])
 }
 
 fn move_step(step: MoveStep) -> ItemStep {
@@ -74,7 +76,7 @@ fn save_record(env: &ExecEnv<'_>, batch_id: &str, index: usize, item: &BatchItem
     let record = QuarantineRecord::new(batch_id, index, item, plan, moved, (env.clock)(), state);
     quarantine::index::add(env.data_dir, record)
         .err()
-        .map(|err| format!("o índice da quarentena não pôde ser gravado ({err})"))
+        .map(|err| i18n::t_with("batch_exec.error.quarantine_index_write", &[("err", &err)]))
 }
 
 struct Run<'r> {
@@ -201,7 +203,7 @@ impl Run<'_> {
 
     fn run_command(&mut self, index: usize, item: &BatchItem) -> Result<ItemOutcome, String> {
         let Some(command) = actions::tool_command(&item.rule, &item.path, item.via.as_deref()) else {
-            return Ok(ItemOutcome::failed("a regra não tem comando oficial", None));
+            return Ok(ItemOutcome::failed(i18n::t("batch_exec.error.no_command"), None));
         };
         self.begin_step(index, ItemStep::Command)?;
         let before = self.free();
@@ -247,7 +249,7 @@ impl Run<'_> {
                 _ => (u128::from(t) * u128::from(item.estimated_bytes) / u128::from(estimated)) as u64,
             });
             let result = match &outcome {
-                ElevatedOutcome::Refused => ItemOutcome::failed(UAC_REFUSED, None),
+                ElevatedOutcome::Refused => ItemOutcome::failed(i18n::t(UAC_REFUSED), None),
                 ElevatedOutcome::Failed(reason) => ItemOutcome::failed(reason.clone(), share),
                 ElevatedOutcome::Done(results) => {
                     let failures: Vec<_> = results
@@ -257,7 +259,7 @@ impl Run<'_> {
                     match failures.first() {
                         None => ItemOutcome::done(note, share),
                         Some(first) => {
-                            let more = if failures.len() > 1 { format!(" (e mais {})", failures.len() - 1) } else { String::new() };
+                            let more = if failures.len() > 1 { i18n::t_with("batch_exec.error.and_more", &[("more", &(failures.len() - 1))]) } else { String::new() };
                             let why = first.error.clone().unwrap_or_default();
                             ItemOutcome::failed(format!("{why}: {}{more}", first.path.display()), share)
                         }
@@ -320,7 +322,7 @@ pub fn run_guarded(batch: ConfirmedBatch, env: &ExecEnv<'_>, guard: ItemGuard<'_
     while index < items.len() {
         if env.cancel.load(Ordering::SeqCst) {
             run.view.cancel_requested = true;
-            run.skip_rest(items, index, CANCELLED);
+            run.skip_rest(items, index, &i18n::t(CANCELLED));
             status = BatchStatus::Cancelled;
             break;
         }
@@ -358,7 +360,7 @@ fn resume_delete(item: &BatchItem, env: &ExecEnv<'_>) -> ItemOutcome {
     let remaining: Vec<PathBuf> = item.entries.iter().filter(|e| e.symlink_metadata().is_ok()).cloned().collect();
     for entry in &remaining {
         if let Some(reason) = revalidate::find_protection(entry, env.protector, env.user_paths) {
-            return ItemOutcome::failed(format!("{} ({reason}); o resto do item ficou no lugar", revalidate::SKIP_PROTECTED), None);
+            return ItemOutcome::failed(i18n::t_with("batch_exec.recover.protected_rest", &[("reason", &reason)]), None);
         }
     }
     let before = (env.free_space)();
@@ -366,7 +368,7 @@ fn resume_delete(item: &BatchItem, env: &ExecEnv<'_>) -> ItemOutcome {
     let freed = freed(before, (env.free_space)());
     match removal.reason() {
         Some(reason) => ItemOutcome::failed(reason, freed),
-        None => ItemOutcome::done(Some("terminado ao reabrir o app".to_string()), freed),
+        None => ItemOutcome::done(Some(i18n::t("batch_exec.recover.finished_on_reopen")), freed),
     }
 }
 
@@ -376,21 +378,21 @@ fn resume_delete(item: &BatchItem, env: &ExecEnv<'_>) -> ItemOutcome {
 fn resume_quarantine(state: &JournalState, index: usize, step: ItemStep, env: &ExecEnv<'_>) -> ItemOutcome {
     let item = &state.items[index];
     let Some(plan) = &state.quarantine else {
-        return ItemOutcome::failed("o app fechou durante a quarentena e o diário não tem o destino", None);
+        return ItemOutcome::failed(i18n::t("batch_exec.recover.quarantine_no_target"), None);
     };
     let item_dir = quarantine::item_dir(&plan.dir, &state.id, index);
     if step != ItemStep::DeletingSource {
-        let reason = "o app fechou durante a cópia para a quarentena; a origem ficou intacta";
+        let reason = i18n::t("batch_exec.recover.copy_interrupted");
         return match transfer::discard_copy(&item_dir) {
             None => ItemOutcome::not_processed(reason),
-            Some(left) => ItemOutcome::not_processed(format!("{reason}; a cópia parcial não pôde ser removida ({left})")),
+            Some(left) => ItemOutcome::not_processed(i18n::t_with("quarantine_op.partial_copy_left", &[("reason", &reason), ("left", &left)])),
         };
     }
     let targets = quarantine::stored_entries(&item_dir, &item.entries, &item.entries);
     match transfer::roll_back(&targets, &item_dir, env.copier) {
-        Ok(()) => ItemOutcome::not_processed("o app fechou enquanto apagava a origem; o que já tinha saído voltou para o lugar"),
+        Ok(()) => ItemOutcome::not_processed(i18n::t("batch_exec.recover.source_rolled_back")),
         Err(left) => {
-            let reason = format!("o app fechou enquanto apagava a origem; {left} e a cópia ficou na quarentena, sem expirar");
+            let reason = i18n::t_with("batch_exec.recover.source_held", &[("left", &left)]);
             let held = MovedItem { size_bytes: transfer::stored_size(&targets), entries: targets, note: Some(reason.clone()) };
             let saved = save_record(env, &state.id, index, item, plan, held, RecordState::Held);
             ItemOutcome::failed(quarantine::join_notes([Some(reason), saved]).unwrap_or_default(), None)
@@ -398,27 +400,23 @@ fn resume_quarantine(state: &JournalState, index: usize, step: ItemStep, env: &E
     }
 }
 
+fn reason_or_unknown(outcome: &ItemOutcome) -> String {
+    outcome.reason.clone().unwrap_or_else(|| i18n::t("batch_exec.recovery.unknown_reason"))
+}
+
 fn recovery_note(item: &BatchItem, step: ItemStep, outcome: &ItemOutcome) -> String {
     let path = &item.path;
     match (step, outcome.status) {
-        (ItemStep::Deleting, ItemStatus::Done) => format!("O app fechou enquanto apagava {path}. O restante dele foi apagado agora."),
-        (ItemStep::Deleting, _) => format!(
-            "O app fechou enquanto apagava {path}. Não deu para terminar: {}.",
-            outcome.reason.as_deref().unwrap_or("motivo desconhecido")
-        ),
-        (ItemStep::Revalidating, _) => format!("O app fechou enquanto conferia {path}. Nada dele tinha sido apagado."),
-        (ItemStep::Command, _) => format!("O app fechou enquanto rodava o comando de {path}. Rode de novo num novo lote."),
-        (ItemStep::Elevating, _) => "O app fechou durante a limpeza com permissão de administrador.".to_string(),
-        (ItemStep::Copying | ItemStep::Verifying, _) => {
-            format!("O app fechou enquanto copiava {path} para a quarentena. A origem ficou intacta e a cópia parcial foi removida.")
+        (ItemStep::Deleting, ItemStatus::Done) => i18n::t_with("batch_exec.recovery.deleting_done", &[("path", path)]),
+        (ItemStep::Deleting, _) => i18n::t_with("batch_exec.recovery.deleting_failed", &[("path", path), ("reason", &reason_or_unknown(outcome))]),
+        (ItemStep::Revalidating, _) => i18n::t_with("batch_exec.recovery.revalidating", &[("path", path)]),
+        (ItemStep::Command, _) => i18n::t_with("batch_exec.recovery.command", &[("path", path)]),
+        (ItemStep::Elevating, _) => i18n::t("batch_exec.recovery.elevating"),
+        (ItemStep::Copying | ItemStep::Verifying, _) => i18n::t_with("batch_exec.recovery.copying", &[("path", path)]),
+        (ItemStep::DeletingSource, ItemStatus::Failed) => {
+            i18n::t_with("batch_exec.recovery.source_failed", &[("path", path), ("reason", &reason_or_unknown(outcome))])
         }
-        (ItemStep::DeletingSource, ItemStatus::Failed) => format!(
-            "O app fechou enquanto apagava a origem de {path}. Nem tudo voltou: {}.",
-            outcome.reason.as_deref().unwrap_or("motivo desconhecido")
-        ),
-        (ItemStep::DeletingSource, _) => {
-            format!("O app fechou enquanto apagava a origem de {path}. O que já tinha saído voltou para o lugar a partir da cópia.")
-        }
+        (ItemStep::DeletingSource, _) => i18n::t_with("batch_exec.recovery.source_rolled_back", &[("path", path)]),
     }
 }
 
@@ -451,10 +449,10 @@ pub fn recover(state: JournalState, env: &ExecEnv<'_>, observer: &mut dyn BatchO
     if let Some((index, step)) = state.in_progress {
         let item = &state.items[index];
         let outcome = match step {
-            ItemStep::Revalidating => ItemOutcome::not_processed("o app fechou antes de este item ser conferido"),
+            ItemStep::Revalidating => ItemOutcome::not_processed(i18n::t("batch_exec.recover.before_revalidation")),
             ItemStep::Deleting => resume_delete(item, env),
-            ItemStep::Command => ItemOutcome::failed("o app fechou durante o comando", None),
-            ItemStep::Elevating => ItemOutcome::failed("o app fechou durante a limpeza com permissão de administrador", None),
+            ItemStep::Command => ItemOutcome::failed(i18n::t("batch_exec.recover.during_command"), None),
+            ItemStep::Elevating => ItemOutcome::failed(i18n::t("batch_exec.recover.during_elevation"), None),
             ItemStep::Copying | ItemStep::Verifying | ItemStep::DeletingSource => resume_quarantine(&state, index, step, env),
         };
         view.recovery = Some(recovery_note(item, step, &outcome));
@@ -465,7 +463,7 @@ pub fn recover(state: JournalState, env: &ExecEnv<'_>, observer: &mut dyn BatchO
         let _ = std::fs::remove_dir(quarantine::batch_dir(&plan.dir, &state.id));
     }
     for item in view.items.iter_mut().filter(|i| matches!(i.status, ItemStatus::Waiting | ItemStatus::Running)) {
-        item.apply(&ItemOutcome::not_processed(NOT_STARTED));
+        item.apply(&ItemOutcome::not_processed(i18n::t(NOT_STARTED)));
     }
     view.finish(BatchStatus::Interrupted, (env.free_space)(), (env.clock)());
     // O app ficou fechado por um tempo: a diferença do C: misturaria outras mudanças; vale o medido por item.

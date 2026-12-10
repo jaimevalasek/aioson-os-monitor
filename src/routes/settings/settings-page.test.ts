@@ -1,7 +1,8 @@
 // AC-44, AC-45, AC-46, AC-56: a tela Configurações preenchida com valores válidos e inválidos,
 // "Salvar configurações", "Voltar aos padrões" e adicionar e remover caminho protegido pelo modal.
+// AC-app-i18n-03, AC-app-i18n-04: o controle "Idioma", a troca ao vivo e a falha ao gravar.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/settings') } }));
@@ -12,6 +13,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { get } from 'svelte/store';
 import type { Settings, SettingsDraft, SettingsView } from '$lib/api';
 import { toasts } from '$lib/toasts';
+import { applyLanguage } from '$lib/i18n.svelte';
 import { pressureView } from '$lib/pressure';
 import { view as pressureFixture } from '$lib/pressure.fixtures';
 import SettingsPage from './+page.svelte';
@@ -50,11 +52,16 @@ function view(settings: Partial<Settings> = {}): SettingsView {
       { path: '**\\.git', why: 'repositórios' },
       { path: '**\\release-artifacts', why: 'artefatos de release' },
     ],
+    language: settings.language ?? 'pt-BR',
+    languages: [
+      { tag: 'pt-BR', name: 'Português (Brasil)' },
+      { tag: 'en', name: 'English' },
+    ],
   };
 }
 
 /** Backend simulado: guarda as configurações e responde como os comandos reais. */
-function serve(initial: SettingsView) {
+function serve(initial: SettingsView, options: { languageFails?: string } = {}) {
   let current = initial;
   const calls: Array<[string, unknown]> = [];
   const mocked = vi.mocked(invoke);
@@ -70,6 +77,10 @@ function serve(initial: SettingsView) {
         current = view({ ...current.settings, ...draft });
         return current;
       }
+      case 'set_language':
+        if (options.languageFails) throw options.languageFails;
+        current = view({ ...current.settings, language: String(payload?.language) });
+        return current;
       case 'check_quarantine_dir':
         return 840.9 * 1024 ** 3;
       case 'get_ai_calls':
@@ -265,5 +276,61 @@ describe('Configurações auto-clean safety text', () => {
       expect(safety()).toBe('Tudo aqui é seu. As regras de segurança (nada sai sem confirmação, a IA nunca apaga) não têm chave para desligar.'),
     );
     pressureView.set(null);
+  });
+});
+
+describe('Configurações language', () => {
+  beforeEach(() => {
+    toasts.set([]);
+  });
+  afterEach(() => applyLanguage('pt-BR'));
+
+  function languageButton(name: string): HTMLElement {
+    const group = screen.getByRole('group', { name: 'Idioma' });
+    return within(group).getByRole('button', { name });
+  }
+
+  it('AC-app-i18n-03 "Idioma" lists one item per language file by its own name and marks the one in use', async () => {
+    serve(view());
+    await renderPage();
+    const group = screen.getByRole('group', { name: 'Idioma' });
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Português (Brasil)', 'English']);
+    expect(languageButton('Português (Brasil)').getAttribute('aria-pressed')).toBe('true');
+    expect(languageButton('English').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('AC-app-i18n-04 choosing English saves it and switches the screen right away, without touching the form', async () => {
+    const calls = serve(view());
+    await renderPage();
+    await type('Aviso', '45');
+    await fireEvent.click(languageButton('English'));
+    await screen.findByRole('heading', { name: 'Limits and reading' });
+    expect(calls).toContainEqual(['set_language', { language: 'en' }]);
+    const group = screen.getByRole('group', { name: 'Language' });
+    expect(within(group).getByRole('button', { name: 'English' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Save settings' })).toBeTruthy();
+    expect(document.documentElement.lang).toBe('en');
+    // O que estava sendo digitado continua no campo (a troca não reinicia nada).
+    expect(field('Warning').value).toBe('45');
+
+    // "Restore defaults" e "Save settings" não mudam o idioma (RULE-app-i18n-06).
+    await fireEvent.click(screen.getByRole('button', { name: 'Restore defaults' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    await waitFor(() => expect(get(toasts).map((t) => t.message)).toContain('Settings saved.'));
+    const draft = calls.find(([command]) => command === 'save_settings')?.[1] as { draft: Record<string, unknown> };
+    expect(draft.draft).not.toHaveProperty('language');
+    expect(calls.filter(([command]) => command === 'set_language')).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: 'Limits and reading' })).toBeTruthy();
+  });
+
+  it('AC-app-i18n-04 a failed save keeps the previous language and shows the error', async () => {
+    serve(view(), { languageFails: 'Não foi possível gravar as configurações (acesso negado).' });
+    await renderPage();
+    await fireEvent.click(languageButton('English'));
+    await waitFor(() =>
+      expect(get(toasts).map((t) => t.message)).toContain('Não foi possível gravar as configurações (acesso negado).'),
+    );
+    expect(languageButton('Português (Brasil)').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('heading', { name: 'Limites e leitura' })).toBeTruthy();
   });
 });

@@ -120,8 +120,8 @@ fn quote(arg: &str) -> String {
 pub fn display_call(provider: AiProvider) -> String {
     let (program, args) = match provider {
         AiProvider::Claude => ("claude", claude_args("<schema>")),
-        AiProvider::Codex => ("codex", codex_args(Path::new("schema.json"), Path::new("<pasta vazia>"))),
-        AiProvider::None => return "(nenhuma chamada)".to_string(),
+        AiProvider::Codex => ("codex", codex_args(Path::new("schema.json"), Path::new(&crate::i18n::t("ai.call.empty_folder")))),
+        AiProvider::None => return crate::i18n::t("ai.call.none"),
     };
     let shown: Vec<String> = args.iter().map(|arg| if arg.starts_with('<') { arg.clone() } else { quote(arg) }).collect();
     format!("{program} {} < prompt", shown.join(" "))

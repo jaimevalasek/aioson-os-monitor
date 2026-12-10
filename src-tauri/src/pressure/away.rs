@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::recorder::{LastStop, StopKind};
+use crate::i18n::{t, t_with};
 
 pub const AWAY_FILE: &str = "away.json";
 pub const AWAY_VERSION: u32 = 1;
@@ -203,7 +204,7 @@ impl AwayMode {
     pub fn turn_on(&mut self, duration: AwayDuration, now_ms: u64) -> Result<AwayChange, String> {
         let until_ms = duration.length_ms().map(|length| now_ms + length);
         let session = AwaySession { started_at_ms: now_ms, duration, until_ms, ended_at_ms: None, ended_by: None, episodes: 0, stops: Vec::new() };
-        self.store(session).map_err(|err| format!("Não deu para gravar o modo ausente ({err}); ele continua desligado."))?;
+        self.store(session).map_err(|err| t_with("away_be.error.save_on", &[("err", &err)]))?;
         self.detector.reset();
         self.returned_at_ms = None;
         Ok(AwayChange::TurnedOn { duration, until_ms })
@@ -211,9 +212,9 @@ impl AwayMode {
 
     /// "Desligar".
     pub fn turn_off(&mut self, now_ms: u64) -> Result<AwayChange, String> {
-        let session = self.session.clone().filter(|session| session.is_on_at(now_ms)).ok_or_else(|| "O modo ausente já está desligado.".to_string())?;
+        let session = self.session.clone().filter(|session| session.is_on_at(now_ms)).ok_or_else(|| t("away_be.error.already_off"))?;
         self.end(session, now_ms, AwayEnd::Owner)
-            .map_err(|err| format!("Não deu para gravar o fim do modo ausente ({err}); ele continua ligado."))
+            .map_err(|err| t_with("away_be.error.save_off", &[("err", &err)]))
     }
 
     fn end(&mut self, mut session: AwaySession, at_ms: u64, by: AwayEnd) -> io::Result<AwayChange> {

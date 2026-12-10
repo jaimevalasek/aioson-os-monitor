@@ -1,6 +1,7 @@
 // AC-44, AC-46, RULE-12: máscaras, faixas e mensagens do formulário de Configurações.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { Settings } from './api';
+import { applyLanguage } from './i18n.svelte';
 import {
   draftFromForm,
   formFromSettings,
@@ -8,6 +9,7 @@ import {
   maskField,
   maskGb,
   maskPath,
+  relocalizeForm,
   validateField,
   validateForm,
   validateProtectedInput,
@@ -122,5 +124,38 @@ describe('AC-46 roots and protected paths', () => {
     for (const bad of ['backups', '**', '*\\x', 'C:\\a?b']) {
       expect(validateProtectedInput(bad), bad).toBe('Use um caminho absoluto ou padrão, ex.: C:\\dev\\*\\backups.');
     }
+  });
+});
+
+describe('AC-app-i18n-08 GB fields follow the language decimal', () => {
+  afterEach(() => applyLanguage('pt-BR'));
+
+  it("English shows and accepts '12.5'; a typed comma becomes a point", () => {
+    applyLanguage('en');
+    expect(gbToField(12.5)).toBe('12.5');
+    expect(gbToField(15)).toBe('15');
+    expect(maskGb('12,5')).toBe('12.5');
+    expect(maskGb('12.55')).toBe('12.5');
+    expect(formFromSettings({ ...DEFAULTS, warningGb: 12.5, criticalGb: 4.5 })).toMatchObject({ warningGb: '12.5', criticalGb: '4.5' });
+    expect(draftFromForm(form({ warningGb: '12.5', criticalGb: '4.5' }))).toMatchObject({ warningGb: 12.5, criticalGb: 4.5 });
+    expect(validateField('warningGb', form({ warningGb: '12.5' }))).toBeNull();
+  });
+
+  it('English validation examples use a decimal point', () => {
+    applyLanguage('en');
+    expect(validateField('warningGb', form({ warningGb: '' }))).toBe('Use a number in GB, e.g. 15 or 12.5.');
+    expect(validateField('criticalGb', form({ criticalGb: '' }))).toBe('Use a number in GB, e.g. 5 or 4.5.');
+    expect(validateField('criticalGb', form({ criticalGb: '0.4' }))).toBe('Critical must be at least 0.5 GB.');
+    expect(validateField('criticalGb', form({ warningGb: '12.5', criticalGb: '12.5' }))).toBe(
+      'Critical (12.5 GB) must be lower than the warning (12.5 GB).',
+    );
+  });
+
+  it('switching the language rewrites the GB fields with the new decimal', () => {
+    const typed = form({ warningGb: '12,5', criticalGb: '4,5' });
+    applyLanguage('en');
+    expect(relocalizeForm(typed)).toMatchObject({ warningGb: '12.5', criticalGb: '4.5', readIntervalSecs: '60' });
+    applyLanguage('pt-BR');
+    expect(relocalizeForm({ ...typed, warningGb: '12.5' })).toMatchObject({ warningGb: '12,5', criticalGb: '4,5' });
   });
 });

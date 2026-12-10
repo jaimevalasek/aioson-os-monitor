@@ -43,10 +43,10 @@
     toggleSelected,
   } from '$lib/app-state';
   import { autoCleanOn, reviewContext, reviewSafetyNote } from '$lib/auto-clean';
-  import { plural } from '$lib/batch';
   import { bytesToGb, displayPath, formatBytes, formatClock, formatDuration, formatReadingAgo } from '$lib/format';
+  import { t } from '$lib/i18n.svelte';
   import {
-    FILTER_LABELS,
+    filterLabels,
     PROVIDER_NAME,
     aiMetaText,
     categoryCounts,
@@ -102,11 +102,11 @@
   let isConfirming = $state(false);
   const confirmBlocker = $derived(
     $isBatchActive
-      ? 'Uma limpeza está em andamento.'
+      ? t('review.blocker.batch')
       : isScanning
-        ? 'Uma análise está em andamento.'
+        ? t('review.blocker.scan')
         : totals.count === 0
-          ? 'Marque ao menos um item.'
+          ? t('review.blocker.none_selected')
           : null,
   );
 
@@ -169,7 +169,7 @@
     ignoredIds.update((ids) => new Set(ids).add(id));
     selectedIds.update((ids) => removeId(ids, id));
     isDetailOpen = false;
-    showToast('Ignorado nesta varredura.', {
+    showToast(t('review.toast.ignored'), {
       undo: () => {
         ignoredIds.update((ids) => removeId(ids, id));
         if (wasSelected) selectedIds.update((ids) => new Set(ids).add(id));
@@ -190,7 +190,7 @@
       showToast(String(error), { tone: 'alert' });
       return;
     }
-    showToast('Protegido. Não aparece mais como selecionável.', {
+    showToast(t('review.toast.protected'), {
       undo: async () => {
         try {
           applyScanSnapshot(await unprotectCandidate(id));
@@ -206,15 +206,15 @@
 
 <div class="page-head">
   <div>
-    <h1>O que pode sair do C:</h1>
+    <h1>{t('review.heading')}</h1>
     <p class="page-ctx" data-aioson-id="review-context">{reviewContext($autoCleanOn)}</p>
   </div>
   {#if showProgress}
-    <div class="scan-meta"><span>varredura em andamento</span></div>
+    <div class="scan-meta"><span>{t('review.meta.scanning')}</span></div>
   {:else if report}
     <div class="scan-meta" data-aioson-id="scan-meta">
-      <span>varredura hoje, {formatClock(report.startedAtMs)} · em {formatDuration(report.durationMs)}</span>
-      <span>{visible.length - protectedCount} candidatos · {protectedCount} protegidos</span>
+      <span>{t('review.meta.scan', { time: formatClock(report.startedAtMs), duration: formatDuration(report.durationMs) })}</span>
+      <span>{t('review.meta.counts', { candidates: visible.length - protectedCount, protected: protectedCount })}</span>
       <span data-aioson-id="ai-meta">{aiMetaText(report.ai)}</span>
     </div>
   {/if}
@@ -242,11 +242,11 @@
     <div class="banner warn" data-state="error" data-aioson-id="scan-unread">
       <svg class="i lg" aria-hidden="true"><use href="#i-alert" /></svg>
       <div class="b-body">
-        <b>{report.unread.length === 1 ? '1 local não lido' : `${report.unread.length} locais não lidos`}</b>
+        <b>{t('review.unread.title', { count: report.unread.length })}</b>
         {#each report.unread.slice(0, 5) as item (item.path)}
           <p class="mono">{displayPath(item.path)} · {item.reason}</p>
         {/each}
-        {#if report.unread.length > 5}<p>e mais {report.unread.length - 5}.</p>{/if}
+        {#if report.unread.length > 5}<p>{t('review.unread.more', { more: report.unread.length - 5 })}</p>{/if}
       </div>
     </div>
   {/if}
@@ -256,7 +256,7 @@
   {@render ruler(false)}
   <section class="panel scan-panel" style="margin-top: 16px" data-state="loading" aria-busy="true" data-aioson-id="scan-progress">
     <div class="panel-head" style="margin: 0">
-      <h2>Varrendo o C:</h2>
+      <h2>{t('review.progress.heading')}</h2>
       <span class="mono">{snapshot?.progress?.percent ?? 0}%</span>
     </div>
     <div
@@ -265,7 +265,7 @@
       aria-valuemin="0"
       aria-valuemax="100"
       aria-valuenow={snapshot?.progress?.percent ?? 0}
-      aria-label="Progresso da varredura"
+      aria-label={t('review.progress.aria')}
     >
       <span style:width="{snapshot?.progress?.percent ?? 0}%"></span>
     </div>
@@ -274,13 +274,13 @@
         <span class:cur={index === (snapshot?.progress?.log.length ?? 0) - 1}>{displayPath(line)}</span>
       {/each}
     </div>
-    <p class="muted" style="margin: 0">A lista por regras aparece assim que a varredura terminar.</p>
+    <p class="muted" style="margin: 0">{t('review.progress.note')}</p>
   </section>
 {:else if !report}
   <section class="panel empty-state" data-state="empty" data-aioson-id="review-empty">
-    <h2 class="voice-human">Nenhuma análise ainda.</h2>
+    <h2 class="voice-human">{t('review.empty.heading')}</h2>
     <p>
-      A análise procura o que o seu fluxo de dev deixa para trás e lista aqui cada item com a regra, o tamanho e o destino.
+      {t('review.empty.intro')}
       {reviewSafetyNote($autoCleanOn)}
     </p>
     {#if snapshot?.error}<p class="mono">{snapshot.error}</p>{/if}
@@ -289,15 +289,15 @@
 {:else if report.candidates.length === 0}
   {@render ruler(true)}
   <section class="panel empty-state" style="margin-top: 16px" data-state="empty" data-aioson-id="review-empty">
-    <h2 class="voice-human">Nada a limpar agora.</h2>
+    <h2 class="voice-human">{t('review.clean.heading')}</h2>
     <p>
-      Nenhuma regra encontrou lixo em {report.roots.map(displayPath).join(', ') || 'nenhuma raiz'} nem nos locais do catálogo.
-      {#if $diskStatus}O C: está com {formatBytes($diskStatus.freeBytes)} livres.{/if}
+      {t('review.clean.no_junk', { roots: report.roots.map(displayPath).join(', ') || t('review.clean.no_root') })}
+      {#if $diskStatus}{t('review.clean.free', { size: formatBytes($diskStatus.freeBytes) })}{/if}
     </p>
     {@render unreadBanner()}
     <div style="display: flex; gap: 8px; flex-wrap: wrap">
-      <ScanNowButton label="Analisar de novo" />
-      <a class="btn ghost" href="/settings">Ver o escopo da varredura</a>
+      <ScanNowButton label={t('review.clean.scan_again')} />
+      <a class="btn ghost" href="/settings">{t('review.clean.open_scope')}</a>
     </div>
   </section>
 {:else}
@@ -305,8 +305,8 @@
     <div class="review-main">
       {@render ruler(true)}
       <div class="toolbar">
-        <div class="seg" role="group" aria-label="Filtrar por categoria">
-          {#each FILTER_LABELS as [category, label] (category)}
+        <div class="seg" role="group" aria-label={t('review.filter.aria')}>
+          {#each filterLabels() as [category, label] (category)}
             <button
               type="button"
               aria-pressed={$reviewFilter.category === category && !$reviewFilter.source}
@@ -319,37 +319,37 @@
           <svg class="i" aria-hidden="true"><use href="#i-search" /></svg>
           <input
             type="search"
-            aria-label="Buscar por caminho ou regra"
+            aria-label={t('review.search.aria')}
             inputmode="search"
             autocomplete="off"
-            placeholder="Buscar caminho ou regra"
+            placeholder={t('review.search.placeholder')}
             maxlength="120"
             bind:value={$reviewFilter.query}
           />
         </label>
         <span class="hide-sm-row" style="display: inline-flex; gap: 8px">
-          <button class="btn ghost sm" type="button" onclick={() => selectRecommended(visible)}>Selecionar recomendados</button>
-          <button class="btn ghost sm" type="button" onclick={clearSelection}>Desmarcar tudo</button>
+          <button class="btn ghost sm" type="button" onclick={() => selectRecommended(visible)}>{t('review.select_recommended')}</button>
+          <button class="btn ghost sm" type="button" onclick={clearSelection}>{t('review.clear_selection')}</button>
         </span>
       </div>
 
-      <section class="list" aria-label="Candidatos de limpeza" data-aioson-primary data-aioson-id="review-list" data-aioson-tour="review-list">
+      <section class="list" aria-label={t('review.list_aria')} data-aioson-primary data-aioson-id="review-list" data-aioson-tour="review-list">
         {#if report.unread.length > 0 || sourceLabel || $pendingSnapshot || isScanning || ai?.status === 'pending' || ai?.status === 'unavailable' || (ai?.notSentCount ?? 0) > 0}
           <div class="list-banners">
             {#if $pendingSnapshot}
               <div class="banner ok" data-aioson-id="new-list-ready">
                 <svg class="i lg" aria-hidden="true"><use href="#i-info" /></svg>
                 <div class="b-body">
-                  <b>Nova lista pronta</b>
-                  <p>A análise terminou. Esta lista e a sua seleção ficam na tela até você trocar.</p>
+                  <b>{t('review.new_list.title')}</b>
+                  <p>{t('review.new_list.text')}</p>
                 </div>
-                <button class="btn zinco sm" type="button" disabled={$isConfirmOpen} onclick={acceptPendingList}>Ver a nova lista</button>
+                <button class="btn zinco sm" type="button" disabled={$isConfirmOpen} onclick={acceptPendingList}>{t('review.new_list.open')}</button>
               </div>
             {:else if isScanning}
               <div class="banner" data-state="loading" aria-busy="true" data-aioson-id="scan-in-background">
                 <div class="b-body">
-                  <b>Analisando de novo · {snapshot?.progress?.percent ?? 0}%</b>
-                  <p>Esta lista e a sua seleção ficam na tela; a nova aparece aqui quando terminar.</p>
+                  <b>{t('review.rescan.title', { pct: snapshot?.progress?.percent ?? 0 })}</b>
+                  <p>{t('review.rescan.text')}</p>
                 </div>
               </div>
             {/if}
@@ -357,12 +357,12 @@
               <div class="banner err" role="alert" data-state="error" data-aioson-id="ai-unavailable">
                 <svg class="i lg" aria-hidden="true"><use href="#i-alert" /></svg>
                 <div class="b-body">
-                  <b>Revisão por IA indisponível</b>
-                  <p>{ai.reason ?? ''} A lista abaixo usa as explicações fixas de cada regra. Nada muda nas regras de segurança.</p>
+                  <b>{t('review.ai_unavailable.title')}</b>
+                  <p>{ai.reason ?? ''} {t('review.ai_unavailable.text')}</p>
                 </div>
                 <div class="b-actions">
                   <button class="btn sm" type="button" disabled={isRetryingAi} aria-busy={isRetryingAi} data-aioson-id="action-retry-ai" onclick={retryAi}
-                    >Tentar de novo</button
+                    >{t('review.ai_unavailable.retry')}</button
                   >
                 </div>
               </div>
@@ -370,11 +370,8 @@
               <div class="banner" aria-busy="true" data-state="loading" data-aioson-id="ai-pending">
                 <svg class="i lg" aria-hidden="true"><use href="#i-note" /></svg>
                 <div class="b-body">
-                  <b>A IA está lendo os metadados</b>
-                  <p>
-                    O {aiProvider} recebeu caminho, tamanho e idade de cada item, sem conteúdo de arquivo. Você já pode marcar itens pela
-                    regra.
-                  </p>
+                  <b>{t('review.ai_pending.title')}</b>
+                  <p>{t('review.ai_pending.text', { provider: aiProvider })}</p>
                 </div>
               </div>
             {/if}
@@ -382,16 +379,16 @@
               <div class="banner" data-aioson-id="ai-not-sent">
                 <svg class="i lg" aria-hidden="true"><use href="#i-info" /></svg>
                 <div class="b-body">
-                  <b>{plural(ai.notSentCount, 'item não foi revisado', 'itens não foram revisados')} pela IA</b>
-                  <p>Não couberam no limite de uma chamada e ficam com o texto fixo da regra.</p>
+                  <b>{t('review.ai_not_sent.title', { count: ai.notSentCount })}</b>
+                  <p>{t('review.ai_not_sent.text')}</p>
                 </div>
               </div>
             {/if}
             {@render unreadBanner()}
             {#if sourceLabel}
               <div class="banner" data-aioson-id="source-filter">
-                <div class="b-body"><b>Filtrado por fonte: {sourceLabel}</b></div>
-                <button class="btn sm" type="button" onclick={() => setCategory('all')}>Ver tudo</button>
+                <div class="b-body"><b>{t('review.source_filter.title', { source: sourceLabel })}</b></div>
+                <button class="btn sm" type="button" onclick={() => setCategory('all')}>{t('review.source_filter.all')}</button>
               </div>
             {/if}
           </div>
@@ -408,16 +405,16 @@
           />
         {:else}
           <div class="empty-state" data-state="empty" style="padding: 32px">
-            <h2 style="font-size: 20px">Nenhum item com esse filtro.</h2>
+            <h2 style="font-size: 20px">{t('review.no_match.heading')}</h2>
             <button class="btn ghost" type="button" onclick={() => reviewFilter.set({ category: 'all', query: '', source: null })}
-              >Limpar filtro</button
+              >{t('review.no_match.clear')}</button
             >
           </div>
         {/if}
       </section>
       <div class="only-sm">
-        <button class="btn ghost sm" type="button" onclick={() => selectRecommended(visible)}>Selecionar recomendados</button>
-        <button class="btn ghost sm" type="button" onclick={clearSelection}>Desmarcar tudo</button>
+        <button class="btn ghost sm" type="button" onclick={() => selectRecommended(visible)}>{t('review.select_recommended')}</button>
+        <button class="btn ghost sm" type="button" onclick={clearSelection}>{t('review.clear_selection')}</button>
       </div>
 
       {#if report.dockerDisk && !$reviewFilter.source && $reviewFilter.category === 'all'}
@@ -425,25 +422,26 @@
           <svg class="i lg" aria-hidden="true"><use href="#i-box" /></svg>
           <div style="flex: 1; min-width: 200px">
             <b>docker_data.vhdx · {formatBytes(report.dockerDisk.sizeBytes)}</b>
-            <div class="soft" style="font-size: 13px">
-              O Docker tem fluxo próprio: limpar por dentro, parar, compactar. Não entra neste lote.
-            </div>
+            <div class="soft" style="font-size: 13px">{t('review.docker_strip.text')}</div>
           </div>
-          <a class="btn zinco sm" href="/docker">Abrir fluxo do Docker</a>
+          <a class="btn zinco sm" href="/docker">{t('review.docker_strip.open')}</a>
         </div>
       {/if}
 
       <div class="gate" data-aioson-id="confirm-gate" data-aioson-tour="gate">
         <div class="totals">
-          <span class="eyebrow">marcados</span>
-          <b data-aioson-id="selection-total">{totals.count} {totals.count === 1 ? 'item' : 'itens'} · {formatBytes(totals.bytes)}</b>
+          <span class="eyebrow">{t('review.gate.selected')}</span>
+          <b data-aioson-id="selection-total">{t('common.items', { count: totals.count })} · {formatBytes(totals.bytes)}</b>
           <span class="split" data-aioson-id="selection-split"
-            >{totals.deleteCount} apagar de vez ({formatBytes(totals.deleteBytes)}) · {totals.quarantineCount} quarentena ({formatBytes(
-              totals.quarantineBytes,
-            )})</span
+            >{t('review.gate.split', {
+              delete_count: totals.deleteCount,
+              delete_size: formatBytes(totals.deleteBytes),
+              quarantine_count: totals.quarantineCount,
+              quarantine_size: formatBytes(totals.quarantineBytes),
+            })}</span
           >
         </div>
-        <span class="intent voice-human">Você decide o que sai.</span>
+        <span class="intent voice-human">{t('review.gate.intent')}</span>
         <button
           class="btn gate"
           type="button"
@@ -451,7 +449,7 @@
           aria-busy={isPreparing}
           title={confirmBlocker ?? undefined}
           data-aioson-id="action-review-confirm"
-          onclick={openConfirm}>Revisar e confirmar</button
+          onclick={openConfirm}>{t('review.gate.confirm')}</button
         >
         {#if confirmBlocker && totals.count > 0}<span class="mono muted scan-reason">{confirmBlocker}</span>{/if}
       </div>
@@ -476,10 +474,10 @@
 
 {#if proposal}
   <ConfirmModal
-    title="Limpar {plural(proposal.items.length, 'item', 'itens')} ({formatBytes(proposal.totalBytes)}) do C:?"
-    consequence="Cada item é conferido de novo antes de sair. Se algo mudou desde a varredura, ele é pulado."
-    confirmLabel="Limpar {formatBytes(proposal.totalBytes)}"
-    intent="Esta é a sua decisão."
+    title={t('review.modal.title', { items: t('common.items', { count: proposal.items.length }), size: formatBytes(proposal.totalBytes) })}
+    consequence={t('review.modal.consequence')}
+    confirmLabel={t('review.modal.confirm', { size: formatBytes(proposal.totalBytes) })}
+    intent={t('review.modal.intent')}
     isBusy={isConfirming}
     onConfirm={runConfirmed}
     onCancel={closeConfirm}

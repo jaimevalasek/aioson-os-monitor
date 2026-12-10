@@ -1,4 +1,6 @@
 <script lang="ts" module>
+  import { t } from '$lib/i18n.svelte';
+
   /** Passos do tour de primeira abertura (AC-47): régua, fontes, IA, confirmação e Docker. */
   export interface TourStep {
     route: string;
@@ -7,37 +9,26 @@
     text: string;
   }
 
+  /** Passo com título e texto lidos do idioma em uso (getters: acompanham a troca). */
+  function tourStep(route: string, anchor: string, key: string): TourStep {
+    return {
+      route,
+      anchor,
+      get title() {
+        return t(`tour.${key}.title`);
+      },
+      get text() {
+        return t(`tour.${key}.text`);
+      },
+    };
+  }
+
   export const TOUR_STEPS: TourStep[] = [
-    {
-      route: '/',
-      anchor: 'ruler',
-      title: 'A régua do C:',
-      text: 'O Aioson OS Monitor lê o espaço livre do C: em intervalo fixo (1 min por padrão). Abaixo do aviso (15 GB) ele avisa e já prepara uma lista. Abaixo do crítico (5 GB), manda notificação do Windows.',
-    },
-    {
-      route: '/',
-      anchor: 'sources',
-      title: 'De onde vem o lixo',
-      text: 'Ele procura o que o seu fluxo de dev deixa para trás: target do Cargo, node_modules, caches do pnpm, do Playwright e dos gerenciadores de pacotes, temp, Docker e sessões antigas das CLIs de IA.',
-    },
-    {
-      route: '/review',
-      anchor: 'review-list',
-      title: 'A IA explica cada item',
-      text: 'O Claude Code (ou o Codex) lê só os metadados e diz o risco, se o item volta sozinho e quanto custa regenerar. Projetos ativos nunca vêm marcados.',
-    },
-    {
-      route: '/review',
-      anchor: 'gate',
-      title: 'Nada sai sem você',
-      text: 'Você marca, confere o total na régua e confirma. O regenerável sai de vez. O incerto vai para a quarentena no D: (7 dias por padrão) e depois sai de vez.',
-    },
-    {
-      route: '/docker',
-      anchor: 'docker-flow',
-      title: 'O maior ocupante: Docker',
-      text: 'O disco virtual do Docker cresce e não encolhe sozinho. Aqui você limpa por dentro, compacta e segue o guia para mover para o D:.',
-    },
+    tourStep('/', 'ruler', 'ruler'),
+    tourStep('/', 'sources', 'sources'),
+    tourStep('/review', 'review-list', 'ai'),
+    tourStep('/review', 'gate', 'gate'),
+    tourStep('/docker', 'docker-flow', 'docker'),
   ];
 </script>
 
@@ -175,11 +166,11 @@
     <h3 id="tour-title">{current.title}</h3>
     <p id="tour-text">{current.text}</p>
     <div class="t-actions">
-      <span class="count">{step + 1} de {TOUR_STEPS.length}</span>
-      <button class="btn ghost sm" type="button" onclick={finish} data-aioson-id="tour-skip">Pular</button>
-      {#if step > 0}<button class="btn sm" type="button" onclick={back} data-aioson-id="tour-prev">Voltar</button>{/if}
+      <span class="count">{t('tour.count', { step: step + 1, total: TOUR_STEPS.length })}</span>
+      <button class="btn ghost sm" type="button" onclick={finish} data-aioson-id="tour-skip">{t('tour.skip')}</button>
+      {#if step > 0}<button class="btn sm" type="button" onclick={back} data-aioson-id="tour-prev">{t('tour.back')}</button>{/if}
       <button class="btn solid-zinco sm" type="button" onclick={next} bind:this={nextButton} data-aioson-id="tour-next"
-        >{isLast ? 'Começar' : 'Próximo'}</button
+        >{t(isLast ? 'tour.start' : 'tour.next')}</button
       >
     </div>
   </div>

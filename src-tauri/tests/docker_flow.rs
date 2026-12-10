@@ -12,11 +12,12 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use aioson_os_monitor_lib::batch::journal::{self, CompactionRecord};
-use aioson_os_monitor_lib::docker::engine::{self, CommandOutput, CommandRunner, CommandSpec, PruneOption, Program};
+use aioson_os_monitor_lib::docker::engine::{self, CommandOutput, CommandRunner, CommandSpec, PruneOption, Program, RunError};
 use aioson_os_monitor_lib::docker::registry::{DesktopInstall, RegistryDistro};
 use aioson_os_monitor_lib::docker::service::{self, CompactionStatus, EngineState, HostInfo};
 use aioson_os_monitor_lib::docker::vhdx::{self, CompactionMethod, DiscoveryInput, VhdxFiles, VhdxLocation, VhdxSource};
 use aioson_os_monitor_lib::docker::wsl;
+use aioson_os_monitor_lib::i18n;
 use aioson_os_monitor_lib::elevated::{self, ElevatedRequest, ElevatedResponse, ElevatedResult, ElevatedSender};
 use common::Fixture;
 
@@ -48,15 +49,15 @@ const VERSION_DOWN: &str = r#"{"Client":{"Version":"29.7.2","Context":"desktop-l
 const CONTEXT_LOCAL: &str = r#"[{"Name":"desktop-linux","Metadata":{"Description":"Docker Desktop"},"Endpoints":{"docker":{"Host":"npipe:////./pipe/dockerDesktopLinuxEngine","SkipTLSVerify":false}}}]"#;
 const CONTEXT_REMOTE: &str = r#"[{"Name":"build-server","Metadata":{},"Endpoints":{"docker":{"Host":"tcp://10.0.0.5:2376","SkipTLSVerify":false}}}]"#;
 
-fn ok(stdout: &str) -> Result<CommandOutput, String> {
+fn ok(stdout: &str) -> Result<CommandOutput, RunError> {
     Ok(CommandOutput { code: Some(0), stdout: stdout.to_string(), stderr: String::new() })
 }
 
-fn failed(code: i32, stderr: &str) -> Result<CommandOutput, String> {
+fn failed(code: i32, stderr: &str) -> Result<CommandOutput, RunError> {
     Ok(CommandOutput { code: Some(code), stdout: String::new(), stderr: stderr.to_string() })
 }
 
-type Respond = Box<dyn Fn(&CommandSpec) -> Result<CommandOutput, String> + Send + Sync>;
+type Respond = Box<dyn Fn(&CommandSpec) -> Result<CommandOutput, RunError> + Send + Sync>;
 
 /// CLI simulada: responde por linha de comando e guarda cada chamada, na ordem.
 struct FakeRunner {
@@ -65,7 +66,7 @@ struct FakeRunner {
 }
 
 impl FakeRunner {
-    fn new(respond: impl Fn(&CommandSpec) -> Result<CommandOutput, String> + Send + Sync + 'static) -> Self {
+    fn new(respond: impl Fn(&CommandSpec) -> Result<CommandOutput, RunError> + Send + Sync + 'static) -> Self {
         Self { respond: Box::new(respond), calls: Mutex::new(Vec::new()) }
     }
 
@@ -75,7 +76,7 @@ impl FakeRunner {
 }
 
 impl CommandRunner for FakeRunner {
-    fn run(&self, spec: &CommandSpec) -> Result<CommandOutput, String> {
+    fn run(&self, spec: &CommandSpec) -> Result<CommandOutput, RunError> {
         self.calls.lock().unwrap().push(spec.clone());
         (self.respond)(spec)
     }
@@ -97,7 +98,7 @@ fn local_docker(running_distros: &'static str) -> FakeRunner {
                 ok("Total reclaimed space: 1GB")
             }
             "wsl --list --running --quiet" => ok(running_distros),
-            other => Err(format!("comando inesperado: {other}")),
+            other => Err(RunError::Failed(format!("comando inesperado: {other}"))),
         }
     })
 }
@@ -279,7 +280,7 @@ fn ac38_br18_a_remote_context_blocks_the_prune_with_the_explanation() {
         "docker context inspect" => ok(CONTEXT_REMOTE),
         "docker --context desktop-linux ps --format {{.Names}}" => ok("db\n"),
         "wsl --list --running --quiet" => ok(""),
-        other => Err(format!("comando inesperado: {other}")),
+        other => Err(RunError::Failed(format!("comando inesperado: {other}"))),
     });
     let reading = service::read_status(&runner, &host(Some("4.88.1")), &FakeFiles::with(Path::new(DISK), 10 * GB));
     let blocked = reading.prune_blocked.expect("prune blocked");
@@ -308,7 +309,7 @@ fn ac38_br13_docker_stopped_or_missing_explains_the_state_and_blocks_the_prune()
         "docker context inspect" => ok(CONTEXT_LOCAL),
         "docker desktop status --format json" => ok(r#"{"SessionID":"x","Status":"stopped"}"#),
         "wsl --list --running --quiet" => ok(""),
-        other => Err(format!("comando inesperado: {other}")),
+        other => Err(RunError::Failed(format!("comando inesperado: {other}"))),
     });
     let files = FakeFiles::with(Path::new(DISK), 10 * GB);
     let reading = service::read_status(&stopped, &host(Some("4.88.1")), &files);
@@ -327,14 +328,14 @@ fn ac38_br13_docker_stopped_or_missing_explains_the_state_and_blocks_the_prune()
         "docker context inspect" => ok(CONTEXT_LOCAL),
         "docker desktop status --format json" => failed(1, "Could not retrieve status. Is Docker Desktop running?\nYou can start Docker Desktop by running 'docker desktop start'."),
         "wsl --list --running --quiet" => ok(""),
-        other => Err(format!("comando inesperado: {other}")),
+        other => Err(RunError::Failed(format!("comando inesperado: {other}"))),
     });
     let reading = service::read_status(&closed, &host(Some("4.88.1")), &files);
     assert_eq!(reading.engine, EngineState::Stopped, "Docker Desktop closed is stopped, not an engine that does not answer");
     assert_eq!(reading.compact_blocked, None);
 
     let missing = FakeRunner::new(|spec| match spec.program {
-        Program::Docker => Err(engine::CLI_MISSING.into()),
+        Program::Docker => Err(RunError::CliMissing),
         _ => ok(""),
     });
     let mut no_docker = host(None);
@@ -350,12 +351,12 @@ fn ac38_br13_docker_stopped_or_missing_explains_the_state_and_blocks_the_prune()
 #[test]
 fn ac38_br13_docker_desktop_open_with_an_engine_that_does_not_answer_says_so() {
     let hung = FakeRunner::new(|spec| match spec.display().as_str() {
-        "docker version --format \"{{json .}}\"" => Err("docker version passou de 20 s e foi encerrado".into()),
+        "docker version --format \"{{json .}}\"" => Err(RunError::TimedOut { command: "docker version".into(), secs: 20 }),
         "docker context inspect" => ok(CONTEXT_LOCAL),
         "docker desktop status --format json" => ok(r#"{"Status":"running"}"#),
         "wsl --list --running --quiet" => ok("docker-desktop
 "),
-        other => Err(format!("comando inesperado: {other}")),
+        other => Err(RunError::Failed(format!("comando inesperado: {other}"))),
     });
     let reading = service::read_status(&hung, &host(Some("4.88.1")), &FakeFiles::with(Path::new(DISK), 10 * GB));
     assert_eq!(reading.engine, EngineState::Unreachable);
@@ -403,7 +404,7 @@ fn ac39_prune_commands_and_order_follow_each_option() {
 /// AC-39: marcar containers e volumes juntos avisa da perda de dados de bancos.
 #[test]
 fn ac39_checking_containers_and_volumes_together_warns_about_database_data() {
-    let warning = engine::PAIR_WARNING;
+    let warning = i18n::t(engine::PAIR_WARNING);
     assert!(warning.contains("dados de bancos") && warning.contains("sem volume nomeado") && warning.contains("se perdem"));
     assert!(warning.contains("volumes antes dos containers"));
     let reading = service::read_status(&local_docker(""), &host(Some("4.88.1")), &FakeFiles::with(Path::new(DISK), 10 * GB));
@@ -432,7 +433,7 @@ fn ac39_prune_runs_only_the_confirmed_options_and_measures_the_space_freed_insid
 fn ac40_stop_runs_docker_desktop_stop_then_wsl_shutdown_and_checks_nothing_runs() {
     let runner = FakeRunner::new(|spec| match spec.display().as_str() {
         "docker desktop stop --timeout 220" | "wsl --shutdown" | "wsl --list --running --quiet" => ok(""),
-        other => Err(format!("comando inesperado: {other}")),
+        other => Err(RunError::Failed(format!("comando inesperado: {other}"))),
     });
     service::run_stop(&runner, &machine_distros(), Duration::ZERO).unwrap();
     assert_eq!(runner.lines(), vec!["docker desktop stop --timeout 220", "wsl --shutdown", "wsl --list --running --quiet"]);
@@ -459,7 +460,7 @@ fn ac40_stop_runs_docker_desktop_stop_then_wsl_shutdown_and_checks_nothing_runs(
 fn ac42_restart_runs_docker_desktop_start() {
     let runner = FakeRunner::new(|spec| match spec.display().as_str() {
         "docker desktop start --timeout 340" => ok(""),
-        other => Err(format!("comando inesperado: {other}")),
+        other => Err(RunError::Failed(format!("comando inesperado: {other}"))),
     });
     service::run_start(&runner).unwrap();
     assert_eq!(runner.lines(), vec!["docker desktop start --timeout 340"]);
@@ -475,7 +476,10 @@ fn ac41_compaction_only_runs_with_docker_stopped_no_distro_running_and_the_file_
     assert!(service::compact_refusal(EngineState::Running, &[], Some(disk), free).unwrap().contains("passo 2"));
     let distros = vec!["Ubuntu".to_string()];
     assert!(service::compact_refusal(EngineState::Stopped, &distros, Some(disk), free).unwrap().contains("Ubuntu"));
-    assert_eq!(service::compact_refusal(EngineState::Stopped, &[], Some(disk), |_| false).as_deref(), Some(vhdx::IN_USE));
+    assert_eq!(
+        service::compact_refusal(EngineState::Stopped, &[], Some(disk), |_| false).as_deref(),
+        Some("O disco virtual está em uso. Pare o Docker e o WSL no passo 2 e tente de novo.")
+    );
     assert_eq!(service::compact_refusal(EngineState::Stopped, &[], Some(disk), free), None);
     assert!(service::compact_refusal(EngineState::Stopped, &[], None, free).is_some());
 }
@@ -548,7 +552,7 @@ fn ac41_optimize_vhd_failure_still_detaches_the_disk_and_reports_the_error() {
             shared.attached.store(false, Ordering::SeqCst);
             return ok("");
         }
-        Err(format!("comando inesperado: {}", spec.display()))
+        Err(RunError::Failed(format!("comando inesperado: {}", spec.display())))
     });
     let report = vhdx::compact(&disk, Path::new(r"C:\data"), &runner, files.as_ref());
     assert!(report.is_detached);
@@ -570,7 +574,7 @@ fn ac41_without_hyper_v_the_diskpart_path_compacts_and_detaches() {
             shared.set_size(Path::new(DISK), 80 * GB);
             ok("")
         }
-        _ => Err(format!("comando inesperado: {}", spec.display())),
+        _ => Err(RunError::Failed(format!("comando inesperado: {}", spec.display()))),
     });
     let report = vhdx::compact(&disk, Path::new(r"C:\data"), &runner, files.as_ref());
     assert_eq!(report.error, None);
@@ -590,7 +594,7 @@ fn ac41_a_disk_held_by_wsl_is_never_touched() {
     files.held_by_other.store(true, Ordering::SeqCst);
     let runner = FakeRunner::new(|_| ok(""));
     let report = vhdx::compact(&disk, Path::new(r"C:\data"), &runner, &files);
-    assert_eq!(report.error.as_deref(), Some(vhdx::IN_USE));
+    assert_eq!(report.error.as_deref(), Some("O disco virtual está em uso. Pare o Docker e o WSL no passo 2 e tente de novo."));
     assert!(runner.lines().is_empty());
 }
 
@@ -739,4 +743,141 @@ fn real_machine_docker_status_probe() {
     let reading = service::read_status(&service::system_runner(&host.install), &host, &vhdx::SystemFiles);
     println!("read in {:?}", started.elapsed());
     println!("{}", serde_json::to_string_pretty(&reading).unwrap());
+}
+
+// ---------- app-i18n: o tempo esgotado é uma variante de erro (AC-app-i18n-17, RULE-app-i18n-07) ----------
+
+/// Docker Desktop aberto; o `docker version` falha com o erro dado.
+fn version_fails_with(error: RunError) -> FakeRunner {
+    FakeRunner::new(move |spec| match spec.display().as_str() {
+        "docker version --format \"{{json .}}\"" => Err(error.clone()),
+        "docker context inspect" => ok(CONTEXT_LOCAL),
+        "docker desktop status --format json" => ok(r#"{"Status":"running"}"#),
+        "wsl --list --running --quiet" => ok("docker-desktop\n"),
+        other => Err(RunError::Failed(format!("comando inesperado: {other}"))),
+    })
+}
+
+#[test]
+fn ac_app_i18n_17_in_english_the_docker_timeout_note_comes_from_the_error_variant() {
+    let timed_out = version_fails_with(RunError::TimedOut { command: "docker version".into(), secs: 20 });
+    let reading = i18n::with_language("en", || service::read_status(&timed_out, &host(Some("4.88.1")), &FakeFiles::with(Path::new(DISK), 10 * GB)));
+    assert_eq!(reading.engine, EngineState::Unreachable);
+    let note = reading.engine_note.unwrap();
+    assert!(note.contains("20 s") && !note.contains("docker version"), "the timeout's own note, not the raw error: {note}");
+}
+
+#[test]
+fn ac_app_i18n_17_an_ordinary_failure_mentioning_passou_de_is_not_taken_for_a_timeout() {
+    let failed = version_fails_with(RunError::Failed("docker version passou de um pipe fechado".into()));
+    let reading = service::read_status(&failed, &host(Some("4.88.1")), &FakeFiles::with(Path::new(DISK), 10 * GB));
+    let note = reading.engine_note.unwrap();
+    assert!(note.contains("passou de um pipe fechado"), "the failure keeps its own text: {note}");
+    assert!(!note.contains("sem resposta"), "{note}");
+}
+
+#[test]
+fn ac_app_i18n_17_a_missing_docker_cli_is_recognized_by_its_variant_in_english() {
+    let missing = FakeRunner::new(|spec| match spec.program {
+        Program::Docker => Err(RunError::CliMissing),
+        _ => ok(""),
+    });
+    let mut no_docker = host(None);
+    no_docker.disk = None;
+    let reading = i18n::with_language("en", || service::read_status(&missing, &no_docker, &FakeFiles::default()));
+    assert_eq!(reading.engine, EngineState::NotInstalled);
+}
+
+// ---------- app-i18n: textos do Docker no idioma em uso (AC-app-i18n-06) ----------
+
+#[test]
+fn ac_app_i18n_06_in_english_the_local_reading_shows_english_prune_options_and_refusals() {
+    let reading = i18n::with_language("en", || {
+        service::read_status(&local_docker("Ubuntu\n"), &host(Some("4.88.1")), &FakeFiles::with(Path::new(DISK), 10 * GB))
+    });
+    let labels: Vec<&str> = reading.prune_options.iter().map(|o| o.label.as_str()).collect();
+    assert_eq!(
+        labels,
+        ["Unused build cache", "Dangling images", "All unused images", "Stopped containers", "Unused anonymous volumes"]
+    );
+    let hints: Vec<&str> = reading.prune_options.iter().map(|o| o.hint.as_str()).collect();
+    assert_eq!(hints[3], "2 of 3 stopped");
+    assert_eq!(hints[4], "1 volume; named volumes are left out", "one anonymous volume reads in the singular");
+    assert_eq!(hints[0], "2 unused entries; the next build is slower");
+    assert_eq!(reading.prune_options[2].warning.as_deref(), Some("The next use pulls or builds the image again."));
+    assert!(reading.pair_warning.starts_with("Stopped containers and anonymous volumes together"), "{}", reading.pair_warning);
+    assert_eq!(reading.compact_blocked.as_deref(), Some("Stop Docker in step 2 before compacting."));
+}
+
+#[test]
+fn ac_app_i18n_06_in_english_engine_notes_and_context_refusals_are_english() {
+    let ctx = engine::parse_context(CONTEXT_LOCAL).unwrap();
+    let windows = engine::EngineVersion { platform: Some("Docker Desktop 4.88.1 (237512)".into()), server_os: Some("windows".into()) };
+    let refusal = i18n::with_language("en", || engine::context_refusal(&ctx, &windows)).unwrap();
+    assert_eq!(refusal, "Docker Desktop is in Windows containers mode, which does not use docker_data.vhdx. Prune is blocked.");
+
+    let missing = FakeRunner::new(|spec| match spec.program {
+        Program::Docker => Err(RunError::CliMissing),
+        _ => ok(""),
+    });
+    let mut no_docker = host(None);
+    no_docker.disk = None;
+    let reading = i18n::with_language("en", || service::read_status(&missing, &no_docker, &FakeFiles::default()));
+    assert_eq!(
+        reading.engine_note.as_deref(),
+        Some("Docker Desktop is not installed on this PC: there is no Docker disk to clean.")
+    );
+    assert_eq!(reading.compact_blocked.as_deref(), Some("The Docker disk was not found."));
+
+    let timed_out = version_fails_with(RunError::TimedOut { command: "docker version".into(), secs: 20 });
+    let reading = i18n::with_language("en", || service::read_status(&timed_out, &host(Some("4.88.1")), &FakeFiles::with(Path::new(DISK), 10 * GB)));
+    assert_eq!(
+        reading.engine_note.as_deref(),
+        Some("Docker Desktop is open, but the engine did not answer (no answer in 20 s). Read again shortly; if it persists, stop Docker in step 2.")
+    );
+    let timeout = i18n::with_language("en", || RunError::TimedOut { command: "docker desktop stop".into(), secs: 240 }.to_string());
+    assert_eq!(timeout, "docker desktop stop took longer than 240 s and was stopped");
+    assert_eq!(i18n::with_language("en", || RunError::CliMissing.to_string()), "the Docker CLI was not found");
+}
+
+#[test]
+fn ac_app_i18n_06_in_english_compaction_errors_and_refusals_are_english() {
+    let fx = Fixture::new("docker-i18n-en");
+    let data_dir = fx.dir("data");
+    let elevator = FakeElevator { data_dir: data_dir.clone(), response: ElevatedResponse::Refused, saw_journal: AtomicBool::new(false) };
+    let files = FakeFiles::with(Path::new(DISK), 118 * GB);
+    let reading = stopped_reading();
+    let (unplugged, view) = i18n::with_language("en", || {
+        (
+            service::run_compaction(&reading, false, &data_dir, &elevator, &files).unwrap_err(),
+            service::run_compaction(&reading, true, &data_dir, &elevator, &files).unwrap(),
+        )
+    });
+    assert_eq!(unplugged, "Confirm the PC is plugged in before compacting.");
+    assert_eq!(view.error.as_deref(), Some("Administrator permission refused"));
+
+    let disk = PathBuf::from(DISK);
+    let held = FakeFiles::with(&disk, 118 * GB);
+    held.held_by_other.store(true, Ordering::SeqCst);
+    let report = i18n::with_language("en", || vhdx::compact(&disk, Path::new(r"C:\data"), &FakeRunner::new(|_| ok("")), &held));
+    assert_eq!(report.error.as_deref(), Some("The virtual disk is in use. Stop Docker and WSL in step 2 and try again."));
+
+    let target = fx.file(r"WSL\DockerDesktopData\disk\docker_data.vhdx", 100);
+    let other = fx.file(r"WSL\Other\disk\docker_data.vhdx", 100);
+    let refused = i18n::with_language("en", || vhdx::validate_target(&other, Some(&target)).unwrap_err());
+    assert!(refused.starts_with("request refused: ") && refused.contains("does not match the Docker disk"), "{refused}");
+    assert_eq!(
+        i18n::with_language("en", || service::run_prune(&FakeRunner::new(|_| ok("")), &[], None, &FakeFiles::default()).unwrap_err()),
+        "No option checked."
+    );
+}
+
+#[test]
+fn ac_app_i18n_06_in_english_the_wsl_move_hint_keeps_the_command_and_reads_english() {
+    let views = i18n::with_language("en", || wsl::list(&machine_distros(), &[], |_| None));
+    let debian = views.iter().find(|d| d.name == "Debian").unwrap();
+    assert_eq!(
+        debian.move_hint.as_deref(),
+        Some(r"wsl --shutdown, then wsl --manage Debian --move D:\WSL\Debian (WSL 2.5 or newer)")
+    );
 }

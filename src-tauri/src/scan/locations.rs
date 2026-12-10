@@ -11,6 +11,7 @@ use super::project::DAY_MS;
 use super::walker::{self, DirEntry, Measure, is_real_dir};
 use super::{Candidate, Work};
 use crate::docker::{registry, vhdx, wsl};
+use crate::i18n;
 
 const USER_TEMP_DAYS: u32 = 7;
 const AI_HISTORY_DAYS: u32 = 30;
@@ -66,7 +67,7 @@ impl Locations {
     /// (`CARGO_HOME`, `RUSTUP_HOME`, `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `PLAYWRIGHT_BROWSERS_PATH`).
     pub fn from_env() -> Result<Self, String> {
         let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
-        let required = |name: &str| var(name).ok_or_else(|| format!("variável {name} ausente"));
+        let required = |name: &str| var(name).ok_or_else(|| i18n::t_with("scan.env_missing", &[("name", &name)]));
         let windows_dir = var("SystemRoot").or_else(|| var("windir")).unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
         let program_files = ["ProgramFiles", "ProgramFiles(x86)"].iter().filter_map(|n| var(n)).collect();
         let mut locations = Self::new(
@@ -154,7 +155,7 @@ pub fn playwright_browsers(work: &mut Work<'_>, locations: &Locations) -> Option
     for path in &paths {
         total.add(&work.measure(path, false));
     }
-    Some(Candidate::new(catalog::PLAYWRIGHT_BROWSERS, dir, paths, &total).with_label(format!("versões antigas: {}", old.join(", "))))
+    Some(Candidate::new(catalog::PLAYWRIGHT_BROWSERS, dir, paths, &total).with_label(i18n::t_with("scan.label.playwright_old", &[("versions", &old.join(", "))])))
 }
 
 pub fn cargo_registry(work: &mut Work<'_>, locations: &Locations) -> Vec<Candidate> {
@@ -193,7 +194,7 @@ pub fn user_temp(work: &mut Work<'_>, locations: &Locations) -> Option<Candidate
     if paths.is_empty() {
         return None;
     }
-    let mut candidate = Candidate::new(catalog::USER_TEMP, dir, paths, &total).with_label("itens com mais de 7 dias".to_string());
+    let mut candidate = Candidate::new(catalog::USER_TEMP, dir, paths, &total).with_label(i18n::t("scan.label.user_temp"));
     candidate.older_than_days = Some(USER_TEMP_DAYS);
     Some(candidate)
 }
@@ -219,7 +220,7 @@ pub fn windows_temp(work: &mut Work<'_>, locations: &Locations) -> Vec<Candidate
             }
         }
         if total.bytes > 0 {
-            candidates.push(Candidate::new(catalog::WINDOWS_TEMP, dir, paths, &total).with_label("conteúdo".to_string()));
+            candidates.push(Candidate::new(catalog::WINDOWS_TEMP, dir, paths, &total).with_label(i18n::t("scan.label.windows_temp")));
         }
     }
     candidates
@@ -324,7 +325,7 @@ pub fn codex_sessions(work: &mut Work<'_>, locations: &Locations) -> Option<Cand
         return None;
     }
     let mut candidate =
-        Candidate::new(catalog::CODEX_SESSIONS, &dir, old.entries, &old.measure).with_label("mais de 30 dias".to_string());
+        Candidate::new(catalog::CODEX_SESSIONS, &dir, old.entries, &old.measure).with_label(i18n::t("scan.label.codex_sessions"));
     candidate.older_than_days = Some(AI_HISTORY_DAYS);
     Some(candidate)
 }
@@ -359,14 +360,14 @@ pub fn claude_transcripts(work: &mut Work<'_>, locations: &Locations) -> Vec<Can
     let mut candidates = Vec::new();
     if !transcripts.entries.is_empty() {
         let mut candidate = Candidate::new(catalog::CLAUDE_TRANSCRIPTS, &projects, transcripts.entries, &transcripts.measure)
-            .with_label("transcrições com mais de 30 dias, sem memory\\".to_string());
+            .with_label(i18n::t("scan.label.claude_transcripts"));
         candidate.older_than_days = Some(AI_HISTORY_DAYS);
         candidates.push(candidate);
     }
     if !memories.is_empty() {
         let display = projects.join("*").join("memory");
         let mut candidate = Candidate::new(PROTECTED_PATH, &display, memories, &memory_total);
-        candidate.scan_protection = Some("Memória persistente do Claude Code: nunca sai.".to_string());
+        candidate.scan_protection = Some(i18n::t("scan.protection.claude_memory"));
         candidates.push(candidate);
     }
     candidates

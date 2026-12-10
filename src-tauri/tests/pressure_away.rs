@@ -13,6 +13,7 @@ use aioson_os_monitor_lib::pressure::away::{
 };
 use aioson_os_monitor_lib::pressure::away_report::{self, UncertainItems};
 use aioson_os_monitor_lib::pressure::notice::{NoticeAction, NoticeState, NoticeView};
+use aioson_os_monitor_lib::pressure::trees::StaleKind;
 use aioson_os_monitor_lib::pressure::recorder::{LastStop, RecorderSample, StopKind, save_last_stop};
 
 const T0: u64 = 1_700_000_000_000;
@@ -195,6 +196,7 @@ fn audit_line(dir: &std::path::Path, at_ms: u64, action: PressureAuditKind, tree
         cpu_after_pct: Some(40.0),
         reason: Some(reason.to_string()),
         freed_bytes: freed,
+        stale_kind: None,
     };
     history::audit(dir, at_ms as i64, &AuditEvent::PressureAction(&record));
 }
@@ -279,4 +281,61 @@ fn ac_pg_39_an_absence_without_actions_has_an_empty_timeline_and_no_ever_away_ha
     assert!(report.rows.is_empty(), "'Nada aconteceu enquanto você estava fora.'");
     assert_eq!((report.memory_freed_bytes, report.crashes, report.pending_count), (0, 0, 0));
     assert!(report.last_stop.is_none());
+}
+
+// ---------- app-i18n: o rótulo do encerramento sai do código (AC-app-i18n-17, RULE-app-i18n-07) ----------
+
+fn kill_line(dir: &std::path::Path, at_ms: u64, reason: &str, stale_kind: Option<StaleKind>) {
+    let record = PressureAudit {
+        action: PressureAuditKind::Kill,
+        tree: "vite".to_string(),
+        project: "site".to_string(),
+        tree_id: format!("vite-{at_ms}"),
+        metric: None,
+        threshold_pct: None,
+        mode: "away".to_string(),
+        decided_by: "rule".to_string(),
+        memory_before_pct: Some(93.0),
+        cpu_before_pct: None,
+        memory_after_pct: None,
+        cpu_after_pct: None,
+        reason: Some(reason.to_string()),
+        freed_bytes: Some(GB / 4),
+        stale_kind,
+    };
+    history::audit(dir, at_ms as i64, &AuditEvent::PressureAction(&record));
+}
+
+#[test]
+fn ac_app_i18n_17_the_report_reads_the_stale_kind_of_english_lines_and_old_portuguese_lines() {
+    let dir = temp_dir("stale-kind");
+    let mut mode = AwayMode::load(&dir);
+    mode.turn_on(AwayDuration::Hours8, T0).unwrap();
+    kill_line(&dir, T0 + HOUR, "orphan: the parent process died 2 h ago", Some(StaleKind::Orphan));
+    kill_line(&dir, T0 + HOUR + 1, "forgotten: port 5173 open, no Play terminal for 46 min", Some(StaleKind::Forgotten));
+    kill_line(&dir, T0 + HOUR + 2, "duplicate: the same command runs 2 times in this folder", Some(StaleKind::Duplicate));
+    kill_line(&dir, T0 + HOUR + 3, "killed by you", None);
+    // Linhas gravadas antes do código: só o motivo em português.
+    kill_line(&dir, T0 + HOUR + 4, "órfão: o processo pai morreu há 2 h", None);
+    kill_line(&dir, T0 + HOUR + 5, "esquecido: porta 5173 aberta, sem terminal do Play há 46 min", None);
+    kill_line(&dir, T0 + HOUR + 6, "duplicado: o mesmo comando roda 2 vezes nesta pasta", None);
+    kill_line(&dir, T0 + HOUR + 7, "encerrado por você", None);
+
+    let report = away_report::build(&dir, mode.session(), T0 + 2 * HOUR, 95.0, Vec::new(), None);
+    let kinds: Vec<_> = report.rows.iter().map(|r| r.audit.stale_kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            Some(StaleKind::Orphan),
+            Some(StaleKind::Forgotten),
+            Some(StaleKind::Duplicate),
+            None,
+            Some(StaleKind::Orphan),
+            Some(StaleKind::Forgotten),
+            Some(StaleKind::Duplicate),
+            None,
+        ]
+    );
+    let row = serde_json::to_value(&report.rows[4]).unwrap();
+    assert_eq!(row["staleKind"], "orphan", "the screen gets the code even for an old line");
 }

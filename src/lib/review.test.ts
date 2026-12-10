@@ -1,13 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { AiReview, AiReviewState, Candidate, RuleInfo, ScanReport } from './api';
+import { applyLanguage } from './i18n.svelte';
 import {
+  CATEGORY_VIEW,
   EMPTY_FILTER,
+  PROVIDER_NAME,
+  RISK_VIEW,
   aiDecisionNote,
   aiMetaText,
   aiSummaryText,
   candidateTitle,
   categoryCounts,
   filterCandidates,
+  filterLabels,
   groupByCategory,
   pruneSelection,
   recommendationText,
@@ -240,5 +245,39 @@ describe('AI review texts', () => {
     expect(aiMetaText(state({ status: 'off' }))).toBe('IA desligada · só regras');
     expect(aiSummaryText(state({ status: 'pending', provider: 'claude' }))).toBe('Claude Code analisando os metadados…');
     expect(aiSummaryText(state({ status: 'done', provider: 'claude', durationMs: 34_000 }))).toBe('Claude Code · 34 s');
+  });
+
+  describe('in English', () => {
+    afterEach(() => applyLanguage('pt-BR'));
+
+    it('AC-app-i18n-06 recommendation, decision note and status line follow English', () => {
+      applyLanguage('en');
+      const sessions = candidate('s', { category: 'uncertain', ruleCategory: 'uncertain', review: review('delete', 'quarantine') });
+      expect(recommendationText(sessions)).toBe('quarantine, reversible');
+      expect(aiDecisionNote(sessions)).toBe('The AI suggested deleting for good; the rule keeps the quarantine. The AI can only downgrade an item.');
+      const active = candidate('a', { isActive: true, review: review('keep', 'keep') });
+      expect(recommendationText(active)).toBe('keep, active project');
+      expect(recommendationText({ ...active, isActive: false })).toBe('keep for now');
+      expect(aiMetaText(state({ status: 'pending', provider: 'claude' }))).toBe('AI analyzing');
+      expect(aiMetaText(state({ status: 'unavailable' }))).toBe('AI unavailable · rules only');
+      expect(aiMetaText(state({ status: 'off' }))).toBe('AI off · rules only');
+      expect(aiSummaryText(state({ status: 'unavailable' }))).toBe('unavailable · rules only');
+      expect(CATEGORY_VIEW.uncertain).toMatchObject({ title: 'Uncertain', destination: 'quarantine on D:' });
+      expect(filterLabels().map(([, label]) => label)).toEqual(['All', 'Regenerable', 'Uncertain', 'Protected']);
+      expect(RISK_VIEW.medium.label).toBe('medium');
+      expect(PROVIDER_NAME.none).toBe('No AI');
+    });
+
+    it('AC-app-i18n-15 tool names and durations stay the same in English', () => {
+      applyLanguage('en');
+      expect(aiMetaText(state({ status: 'done', provider: 'codex', durationMs: 41_400 }))).toBe('AI: Codex in 41 s');
+      expect(aiSummaryText(state({ status: 'pending', provider: 'claude' }))).toBe('Claude Code analyzing the metadata…');
+      expect(aiSummaryText(state({ status: 'done', provider: 'claude', durationMs: 34_000 }))).toBe('Claude Code · 34 s');
+      expect(PROVIDER_NAME.claude).toBe('Claude Code');
+      // A fonte do Docker é rótulo do app; os rótulos das regras chegam do backend como vieram.
+      const sources = topSources(report);
+      expect(sources[0]).toMatchObject({ label: 'Docker disk', href: '/docker' });
+      expect(sources.find((s) => s.key === 'node-modules')?.label).toBe('node_modules');
+    });
   });
 });

@@ -9,7 +9,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 pub use super::environment::{Environment, FsEnvironment, ProjectRef};
 use super::process_kind::{
@@ -20,6 +20,7 @@ use super::control::ProcessKey as MemberKey;
 use super::journal::BrakeLevel;
 use super::processes::{ProcessInfo, ProcessTable};
 use super::redact;
+use crate::i18n::{t, t_with};
 
 pub const PLAY_EXE: &str = "aioson-play.exe";
 /// Ociosidade fixa no MVP: 30 min.
@@ -43,12 +44,27 @@ pub enum TreeKind {
     Play,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+/// O tipo da marca é o código que as decisões leem; o motivo é só texto e segue o idioma
+/// (RULE-app-i18n-07).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum StaleKind {
     Orphan,
     Forgotten,
     Duplicate,
+}
+
+/// De onde veio a árvore, como código: o aviso à sessão (modal, alerta e notificação) decide por
+/// isto, nunca pelo texto de `origin`, que segue o idioma (RULE-app-i18n-07).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OriginKind {
+    /// Sessão de uma CLI de agente: recebe o aviso.
+    Agent,
+    Terminal,
+    ClosedTerminal,
+    /// Iniciado direto pela interface do Play.
+    Play,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -84,6 +100,7 @@ pub struct WorkTree {
     pub ports: Vec<u16>,
     /// Sessão de origem: "claude · sessão do aioson-play" ou "terminal do Play".
     pub origin: Option<String>,
+    pub origin_kind: Option<OriginKind>,
     /// Proteção por padrão: "o próprio Play", "CLI de agente" ou "banco".
     pub guard: Option<String>,
     pub stale: Option<StaleMark>,
@@ -215,7 +232,7 @@ enum Walk {
 struct Builder {
     kind: TreeKind,
     root: u32,
-    origin: Option<String>,
+    origin: Option<(OriginKind, String)>,
     /// PID da CLI de agente mais próxima e o nome da CLI, para o aviso à sessão.
     origin_agent: Option<(u32, String)>,
     guard: Option<String>,
@@ -262,7 +279,7 @@ impl<'a> Forest<'a> {
         self.children.get(&pid).cloned().unwrap_or_default()
     }
 
-    fn start(&mut self, kind: TreeKind, root: u32, origin: Option<String>, guard: Option<&str>, lost: bool) -> usize {
+    fn start(&mut self, kind: TreeKind, root: u32, origin: Option<(OriginKind, String)>, guard: Option<&str>, lost: bool) -> usize {
         self.builders.push(Builder {
             kind,
             root,
@@ -331,22 +348,22 @@ impl<'a> Forest<'a> {
                 let dir = agent_dir(p).or_else(|| dir_of(p));
                 let project = dir.map(|dir| env.project_of(&dir).name).unwrap_or_else(|| "?".to_string());
                 let cli = agent_tool(p);
-                let session = format!("{cli} · sessão do {project}");
-                let tree = self.start(TreeKind::Agent, pid, None, Some("CLI de agente"), false);
+                let session = t_with("trees_be.origin.agent_session", &[("cli", &cli), ("project", &project)]);
+                let tree = self.start(TreeKind::Agent, pid, None, Some(&t("trees_be.guard.agent_cli")), false);
                 self.add(tree, pid);
                 for child in self.kids(pid) {
                     self.visit(child, Walk::Agent { tree, session: session.clone(), agent: pid, cli: cli.clone() }, env);
                 }
             }
             (_, Role::Database) => {
-                let tree = self.start(TreeKind::Database, pid, None, Some("banco"), false);
+                let tree = self.start(TreeKind::Database, pid, None, Some(&t("trees_be.guard.database")), false);
                 self.add_subtree(tree, pid);
             }
             _ => {
                 let origin = match &walk {
-                    Walk::Agent { session, .. } => session.clone(),
-                    Walk::Terminal => "terminal do Play".to_string(),
-                    Walk::Play => "AIOSON Play".to_string(),
+                    Walk::Agent { session, .. } => (OriginKind::Agent, session.clone()),
+                    Walk::Terminal => (OriginKind::Terminal, t("trees_be.origin.terminal")),
+                    Walk::Play => (OriginKind::Play, "AIOSON Play".to_string()),
                 };
                 let tree = self.start(TreeKind::Work, pid, Some(origin), None, false);
                 if let Walk::Agent { agent, cli, .. } = &walk {
@@ -423,7 +440,7 @@ pub fn build(table: &ProcessTable, ctx: &TreeContext<'_>, env: &mut dyn Environm
     let roots = play_roots(table, ctx.play_root_pid, &with_parent, &forest.by_pid);
     for &root in &roots {
         forest.play_dir = forest.by_pid[&root].exe.as_ref().and_then(|exe| exe.parent().map(Path::to_path_buf));
-        let play = forest.start(TreeKind::Play, root, None, Some("o próprio Play"), false);
+        let play = forest.start(TreeKind::Play, root, None, Some(&t("trees_be.guard.play_itself")), false);
         forest.add(play, root);
         for child in forest.kids(root) {
             forest.visit(child, Walk::Play, env);
@@ -447,11 +464,12 @@ pub fn build(table: &ProcessTable, ctx: &TreeContext<'_>, env: &mut dyn Environm
         let p = forest.by_pid[&pid];
         memory.parent_lost_at.entry(key(p)).or_insert(now);
         let (kind, guard) = match role_of(p, None) {
-            Role::Agent => (TreeKind::Agent, Some("CLI de agente")),
-            Role::Database => (TreeKind::Database, Some("banco")),
+            Role::Agent => (TreeKind::Agent, Some(t("trees_be.guard.agent_cli"))),
+            Role::Database => (TreeKind::Database, Some(t("trees_be.guard.database"))),
             _ => (TreeKind::Work, None),
         };
-        let tree = forest.start(kind, pid, Some("terminal do Play já fechado".to_string()), guard, true);
+        let origin = (OriginKind::ClosedTerminal, t("trees_be.origin.closed_terminal"));
+        let tree = forest.start(kind, pid, Some(origin), guard.as_deref(), true);
         forest.add_subtree(tree, pid);
     }
 
@@ -504,12 +522,12 @@ fn tree_project(kind: TreeKind, root: &ProcessInfo, dir: Option<&PathBuf>, env: 
     match kind {
         TreeKind::Play => ProjectRef {
             root: root_dir,
-            name: "interface do Play".to_string(),
+            name: t("trees_be.project.play_interface"),
         },
         // Um banco se reconhece pelo serviço: `...\aioson-postgresql\bin\postgres.exe`.
         TreeKind::Database => ProjectRef {
             root: root_dir,
-            name: database_service(root).unwrap_or_else(|| "banco".to_string()),
+            name: database_service(root).unwrap_or_else(|| t("trees_be.guard.database")),
         },
         _ => dir.map(|dir| env.project_of(dir)).unwrap_or(ProjectRef {
             root: PathBuf::new(),
@@ -546,7 +564,10 @@ fn lost_tree_mark(facts: &LostFacts<'_>, dev_roots: &[PathBuf]) -> Option<StaleM
     if let Some(port) = facts.ports.first().filter(|_| facts.lost_ms >= IDLE_MS) {
         return Some(StaleMark {
             kind: StaleKind::Forgotten,
-            reason: format!("esquecido: porta {port} aberta, sem terminal do Play há {}", format_duration(facts.lost_ms)),
+            reason: t_with(
+                "trees_be.stale.forgotten",
+                &[("port", &port), ("duration", &format_duration(facts.lost_ms))],
+            ),
         });
     }
     let mentions_dev_root = facts.dir.is_some_and(|d| path_under(&d.to_string_lossy(), dev_roots))
@@ -554,7 +575,7 @@ fn lost_tree_mark(facts: &LostFacts<'_>, dev_roots: &[PathBuf]) -> Option<StaleM
     let is_orphan = DEV_TOOLS.contains(&facts.root.name.as_str()) && mentions_dev_root && facts.idle_ms >= IDLE_MS;
     is_orphan.then(|| StaleMark {
         kind: StaleKind::Orphan,
-        reason: format!("órfão: o processo pai morreu há {}", format_duration(facts.lost_ms)),
+        reason: t_with("trees_be.stale.orphan", &[("duration", &format_duration(facts.lost_ms))]),
     })
 }
 
@@ -562,6 +583,14 @@ fn lost_tree_mark(facts: &LostFacts<'_>, dev_roots: &[PathBuf]) -> Option<StaleM
 fn origin_agent_key(builder: &Builder, forest: &Forest<'_>) -> Option<MemberKey> {
     let (pid, _) = builder.origin_agent.as_ref()?;
     forest.by_pid.get(pid).map(|agent| MemberKey { pid: agent.pid, started_at_s: agent.started_at_s })
+}
+
+/// As portas abertas pelos processos da árvore, sem repetição.
+fn tree_ports(members: &[&ProcessInfo], table: &ProcessTable) -> Vec<u16> {
+    let mut ports: Vec<u16> = members.iter().filter_map(|p| table.ports.get(&p.pid)).flatten().copied().collect();
+    ports.sort_unstable();
+    ports.dedup();
+    ports
 }
 
 fn finish_tree(
@@ -577,9 +606,7 @@ fn finish_tree(
     let members: Vec<&ProcessInfo> = builder.members.iter().map(|pid| forest.by_pid[pid]).collect();
     let id = format!("{}-{}", root.pid, root.started_at_s);
     let memory_bytes: u64 = members.iter().map(|p| p.memory_bytes).sum();
-    let mut ports: Vec<u16> = members.iter().filter_map(|p| table.ports.get(&p.pid)).flatten().copied().collect();
-    ports.sort_unstable();
-    ports.dedup();
+    let ports = tree_ports(&members, table);
     let names: Vec<&str> = members.iter().map(|p| p.name.as_str()).collect();
     let is_build_or_test = is_build_or_test(&members);
     let dir = dir_of(root);
@@ -616,7 +643,8 @@ fn finish_tree(
         age_secs: (now / 1000).saturating_sub(root.started_at_s),
         growth_mb_per_min: growth,
         ports,
-        origin: builder.origin.clone(),
+        origin: builder.origin.as_ref().map(|(_, text)| text.clone()),
+        origin_kind: builder.origin.as_ref().map(|(kind, _)| *kind),
         guard: builder.guard.clone(),
         stale,
         is_build_or_test,
@@ -666,7 +694,7 @@ fn mark_duplicates(trees: &mut [WorkTree], forest: &Forest<'_>, memory: &TreeMem
             let count = copies.len();
             trees[index].stale = Some(StaleMark {
                 kind: StaleKind::Duplicate,
-                reason: format!("duplicado: o mesmo comando roda {count} vezes nesta pasta"),
+                reason: t_with("trees_be.stale.duplicate", &[("count", &count)]),
             });
         }
     }

@@ -16,6 +16,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
+use crate::i18n;
 use crate::quarantine::{self, QuarantinePlan, QuarantineTarget};
 use crate::scan::catalog::{self, Category};
 use crate::scan::service::now_ms;
@@ -160,14 +161,14 @@ impl BatchProposal {
                 .candidates
                 .iter()
                 .find(|c| &c.id == id)
-                .ok_or_else(|| "Um item marcado não está mais na análise. Analise de novo.".to_string())?;
+                .ok_or_else(|| i18n::t("batch_exec.error.item_gone"))?;
             if !matches!(candidate.category, Category::Regenerable | Category::Uncertain) {
-                return Err(format!("{} está protegido e não entra no lote.", candidate.path));
+                return Err(i18n::t_with("batch_exec.error.item_protected", &[("path", &candidate.path)]));
             }
             items.push(BatchItem::from_candidate(candidate));
         }
         if items.is_empty() {
-            return Err("Nenhum item marcado.".to_string());
+            return Err(i18n::t("batch_exec.error.nothing_selected"));
         }
         order_items(&mut items);
         Ok(Self {
@@ -213,7 +214,7 @@ impl BatchProposal {
     /// expiração da quarentena ficam fixos aqui (RULE-16).
     pub fn confirm(self, shown_id: &str, confirmed_at_ms: i64) -> Result<ConfirmedBatch, String> {
         if shown_id != self.id {
-            return Err("Este lote não é o que foi mostrado na confirmação. Revise de novo.".to_string());
+            return Err(i18n::t("batch_exec.error.proposal_mismatch"));
         }
         Ok(ConfirmedBatch {
             quarantine: self.quarantine.plan(confirmed_at_ms),
@@ -227,8 +228,6 @@ impl BatchProposal {
         })
     }
 }
-
-pub const AUTO_REFUSED: &str = "não entra na limpeza automática";
 
 /// Lote confirmado no modal ou criado pela limpeza automática. Sem construtor público além de
 /// [`BatchProposal::confirm`] e [`ConfirmedBatch::automatic`].
@@ -257,18 +256,18 @@ impl ConfirmedBatch {
                 .candidates
                 .iter()
                 .find(|c| &c.id == id)
-                .ok_or_else(|| "Um item da limpeza automática não está mais na análise.".to_string())?;
+                .ok_or_else(|| i18n::t("batch_exec.error.auto_item_gone"))?;
             let item = BatchItem::from_candidate(candidate);
             let is_allowed = candidate.category == Category::Regenerable
                 && candidate.protection.is_none()
                 && matches!(item.action, ItemAction::Delete | ItemAction::Command);
             if !is_allowed {
-                return Err(format!("{} {AUTO_REFUSED}.", candidate.path));
+                return Err(i18n::t_with("batch_exec.error.auto_refused", &[("path", &candidate.path)]));
             }
             items.push(item);
         }
         if items.is_empty() {
-            return Err("Nenhum item para a limpeza automática.".to_string());
+            return Err(i18n::t("batch_exec.error.auto_empty"));
         }
         order_items(&mut items);
         Ok(Self {

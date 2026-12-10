@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/quarantine') } }));
@@ -10,8 +10,12 @@ import { invoke } from '@tauri-apps/api/core';
 import { get } from 'svelte/store';
 import type { QuarantineItem, QuarantineView, RestoreResult } from '$lib/api';
 import { batchView, quarantine } from '$lib/app-state';
+import { applyLanguage } from '$lib/i18n.svelte';
 import { toasts } from '$lib/toasts';
 import QuarantinePage from './+page.svelte';
+
+/** Palavras da interface em português que não podem sobrar na tela em inglês. */
+const PORTUGUESE_UI = /[ãõçáéíóúâêà]|\b(não|itens|limpeza|lote|quarentena|restaurar|apagar|regra|tamanho|movido|expira|dias)\b/i;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MB = 1024 ** 2;
@@ -159,5 +163,66 @@ describe('Quarentena screen', () => {
     render(QuarantinePage);
     expect(((await screen.findByRole('button', { name: 'Restaurar' })) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('status').textContent).toContain('Uma limpeza está em andamento.');
+  });
+});
+
+describe('Quarantine screen in English', () => {
+  afterEach(() => applyLanguage('pt-BR'));
+
+  it('AC-app-i18n-06 AC-app-i18n-15 the table, chips and modals read in English with paths, sizes and rules unchanged', async () => {
+    applyLanguage('en');
+    const entry = item();
+    const mockedInvoke = serve(view([entry]));
+    render(QuarantinePage);
+
+    const table = await screen.findByRole('table', { name: 'Items in quarantine' });
+    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
+      'Original path',
+      'Rule',
+      'Moved on',
+      'Expires',
+      'Size',
+      'Actions',
+    ]);
+    const row = within(table).getAllByRole('row')[1];
+    expect(row.textContent).toContain(ORIGINAL);
+    expect(row.textContent).toContain('410 MB');
+    expect(row.textContent).toContain('stray-path-dirs');
+    expect(row.textContent).toContain('in 6 days');
+    expect(row.textContent).toContain(new Date(entry.expiresAtMs).toLocaleDateString('en', { day: '2-digit', month: '2-digit', year: 'numeric' }));
+    expect(document.body.textContent).toContain('that exit was authorized when you confirmed the batch');
+    expect(document.querySelector('[data-aioson-id="quarantine-total"]')?.textContent).toBe('1 item · 410 MB');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Delete now' }));
+    const purge = screen.getByRole('dialog', { name: 'Delete Program Files for good?' });
+    expect(purge.textContent).toContain('It leaves D: now, without waiting for the 6 days left. This cannot be undone.');
+    expect(within(purge).getByRole('button', { name: 'Delete 410 MB' })).toBeTruthy();
+    await fireEvent.click(within(purge).getByRole('button', { name: 'Cancel' }));
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+    const restore = screen.getByRole('dialog', { name: 'Restore Program Files to C:?' });
+    expect(document.body.textContent).not.toMatch(PORTUGUESE_UI);
+    await fireEvent.click(within(restore).getByRole('button', { name: 'Restore 410 MB' }));
+    await vi.waitFor(() => expect(mockedInvoke).toHaveBeenCalledWith('restore_quarantine_item', { id: 'b1-0' }));
+    expect(get(toasts).map((t) => t.message)).toContain('Restored to the original path.');
+    expect(await screen.findByText('The quarantine is empty.')).toBeTruthy();
+  });
+
+  it('AC-app-i18n-14 a held item keeps the note stored in Portuguese while the screen speaks English', async () => {
+    applyLanguage('en');
+    const note = 'a limpeza falhou no meio: o original continua no C:';
+    serve(view([item({ state: 'held', note, conflicts: [String.raw`C:\dev\online\Program Files\b.txt`] })], { unavailableDrive: 'D:' }));
+    render(QuarantinePage);
+
+    expect(await screen.findByText(note)).toBeTruthy();
+    expect(screen.getByText('never expires')).toBeTruthy();
+    expect(screen.getByText(/already exists at the original path, not overwritten/).textContent).toContain(
+      String.raw`C:\dev\online\Program Files\b.txt`,
+    );
+    const banner = screen.getByRole('alert');
+    expect(banner.textContent).toContain('D: is not reachable');
+    expect(banner.textContent).toContain('Restore and expiry are paused until D: comes back.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(document.body.textContent?.replace(note, '')).not.toMatch(PORTUGUESE_UI);
   });
 });

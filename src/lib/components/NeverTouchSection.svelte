@@ -2,12 +2,15 @@
   // "Nunca tocar" (AC-PG-52, RULE-01): os embutidos com cadeado e sem "Remover"; os itens do dono
   // (executável, pasta ou "{executável} em {pasta}") só se adicionam ou removem. "Adicionar" usa a
   // máscara de caminho de Configurações; "Remover" confirma no modal (RULE-15).
+  import { t } from '$lib/i18n.svelte';
   import {
     addNeverTouch,
     maskNeverTouch,
+    neverTouchKey,
     neverTouchLabel,
     removeNeverTouch,
     validateNeverTouch,
+    type NeverTouchItem,
     type PressureSettingsView,
   } from '$lib/pressure-settings';
   import { showToast } from '$lib/toasts';
@@ -23,7 +26,7 @@
   let draft = $state('');
   let error = $state<string | null>(null);
   let isBusy = $state(false);
-  let removing = $state<string | null>(null);
+  let removing = $state<NeverTouchItem | null>(null);
   let isRemoving = $state(false);
 
   async function add() {
@@ -38,7 +41,7 @@
       onChange(await addNeverTouch(value));
       draft = '';
       error = null;
-      showToast(`"${value}" entrou em "nunca tocar".`);
+      showToast(t('never_touch.toast.added', { value }));
     } catch (reason) {
       error = String(reason);
     } finally {
@@ -49,10 +52,10 @@
   async function confirmRemove() {
     if (!removing) return;
     isRemoving = true;
-    const label = removing;
+    const item = removing;
     try {
-      onChange(await removeNeverTouch(label));
-      showToast(`"${label}" saiu da lista.`);
+      onChange(await removeNeverTouch(neverTouchKey(item)));
+      showToast(t('never_touch.toast.removed', { label: neverTouchLabel(item) }));
     } catch (reason) {
       showToast(String(reason), { tone: 'alert' });
     } finally {
@@ -63,22 +66,22 @@
 </script>
 
 <section class="cfg-sec" id="sec-nunca-tocar">
-  <h2>Nunca tocar</h2>
-  <p>Nunca são pausados nem encerrados, nem na emergência. O freio continua permitido.</p>
-  <ul class="path-list" aria-label="Nunca tocar" data-aioson-id="never-touch-list">
+  <h2>{t('never_touch.title')}</h2>
+  <p>{t('never_touch.body')}</p>
+  <ul class="path-list" aria-label={t('never_touch.title')} data-aioson-id="never-touch-list">
     {#each view.builtins as builtin (builtin.label)}
       <li data-builtin="true">
         <span>{builtin.label}</span>
         <span class="lock-note"><svg class="i" aria-hidden="true"><use href="#i-lock" /></svg>{builtin.why}</span>
       </li>
     {/each}
-    {#each view.config.neverTouch as item (neverTouchLabel(item).toLowerCase())}
+    {#each view.config.neverTouch as item (neverTouchKey(item).toLowerCase())}
       {@const label = neverTouchLabel(item)}
       <li data-never-touch={label}>
         <span>{label}</span>
-        <span class="why">adicionado por você</span>
-        <button type="button" class="btn ghost sm" aria-label="Remover {label}" onclick={() => (removing = label)}>
-          <svg class="i" aria-hidden="true"><use href="#i-x" /></svg>Remover
+        <span class="why">{t('never_touch.added_by_you')}</span>
+        <button type="button" class="btn ghost sm" aria-label={t('never_touch.remove_aria', { label })} onclick={() => (removing = item)}>
+          <svg class="i" aria-hidden="true"><use href="#i-x" /></svg>{t('never_touch.remove')}
         </button>
       </li>
     {/each}
@@ -86,9 +89,9 @@
   <div class="add-row">
     <SettingsField
       id="neverTouch"
-      label="Adicionar executável ou pasta"
-      help="Executável pelo nome ou pasta absoluta, ex.: redis-server.exe ou C:\dev\meu-projeto"
-      placeholder="redis-server.exe ou C:\dev\meu-projeto"
+      label={t('never_touch.add_label')}
+      help={t('never_touch.add_help')}
+      placeholder={t('never_touch.add_placeholder')}
       maxlength={160}
       value={draft}
       {error}
@@ -98,15 +101,15 @@
         return draft;
       }}
     />
-    <button type="button" class="btn zinco" style="margin-top:24px" disabled={isBusy} onclick={add}>Adicionar</button>
+    <button type="button" class="btn zinco" style="margin-top:24px" disabled={isBusy} onclick={add}>{t('never_touch.add')}</button>
   </div>
 </section>
 
 {#if removing}
   <ConfirmModal
-    title="Tirar {removing} de &quot;nunca tocar&quot;?"
-    consequence="A escada volta a poder pausar e encerrar esse item quando a memória estiver crítica. Dá para adicionar de novo."
-    confirmLabel="Remover de nunca tocar"
+    title={t('never_touch.confirm.title', { label: neverTouchLabel(removing) })}
+    consequence={t('never_touch.confirm.consequence')}
+    confirmLabel={t('never_touch.confirm.confirm')}
     tone="danger"
     dataId="confirm-never-touch-remove"
     isBusy={isRemoving}

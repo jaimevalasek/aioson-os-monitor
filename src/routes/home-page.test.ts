@@ -3,7 +3,7 @@
 // volta a "Lista pronta".
 import { render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/') } }));
@@ -13,6 +13,7 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async () => () => undefi
 import type { AiReviewState, Candidate, ScanSnapshot } from '$lib/api';
 import { diskStatus, history, scanSnapshot } from '$lib/app-state';
 import { batch, batchItem } from '$lib/batch.fixtures';
+import { applyLanguage } from '$lib/i18n.svelte';
 import { pressureView } from '$lib/pressure';
 import { view } from '$lib/pressure.fixtures';
 import HomePage from './+page.svelte';
@@ -106,6 +107,61 @@ describe('home page auto-clean widgets', () => {
     expect(document.querySelector('[data-aioson-id="attention-uncertain"]')).toBeNull();
     expect(screen.getByText(/Lista pronta:/)).toBeTruthy();
     expect(screen.getByText('Desligada: nada sai sem a sua confirmação.')).toBeTruthy();
+  });
+});
+
+/** Palavras da interface em português que não podem sobrar na tela em inglês. */
+const PORTUGUESE_UI = /[ãõçáéíóúâêà]|\b(não|itens|limpeza|lista|marcados|quarentena|varredura|revisão|revisar|livres|nenhuma|aviso|agora)\b/i;
+
+describe('home page in English', () => {
+  afterEach(() => applyLanguage('pt-BR'));
+
+  it('AC-app-i18n-06 AC-app-i18n-15 the dashboard widgets read in English with sizes, paths and tool names unchanged', () => {
+    setup(false);
+    applyLanguage('en');
+    history.set([batch({ id: 'manual-1', origin: 'manual', freedBytes: 3.2 * GB, items: [batchItem(), batchItem({ candidateId: 'c2', status: 'skipped', reason: 'x' })] })]);
+    render(HomePage);
+
+    expect(screen.getByRole('heading', { name: 'C: space' })).toBeTruthy();
+    expect(screen.getByText('Below 15 GB: the analysis runs on its own when the warning is crossed.')).toBeTruthy();
+    const attention = document.querySelector('[data-aioson-id="widget-attention"]')!;
+    expect(attention.textContent).toContain('what needs you');
+    expect(attention.textContent).toContain('List ready:');
+    expect(attention.textContent?.replace(/\s+/g, ' ')).toContain('0 items selected out of 3 candidates, plus 0 protected that never leave.');
+    expect(document.querySelector('[data-aioson-id="scan-origin"]')?.textContent?.trim()).toMatch(/^today, .+ · on crossing the warning$/);
+    expect(document.querySelector('[data-aioson-id="dashboard-ai"]')?.textContent).toBe('Claude Code · 1 s');
+    expect(screen.getByRole('link', { name: /Review the list/ }).getAttribute('href')).toBe('/review');
+
+    const ruler = document.querySelector('[data-aioson-id="disk-ruler"]')!;
+    expect(ruler.getAttribute('aria-label')).toBe('Drive C: ruler');
+    expect(ruler.textContent).toContain('12.0GB free');
+    expect(ruler.textContent).toContain('warning 15 GB · critical 5 GB');
+
+    const lastCleanup = document.querySelector('[data-aioson-id="widget-last-cleanup"]')!;
+    expect(lastCleanup.textContent).toContain('last cleanup');
+    expect(lastCleanup.textContent).toContain('3.2 GB');
+    expect(lastCleanup.textContent?.replace(/\s+/g, ' ')).toContain('2 items · 1 skipped');
+    const quarantineWidget = document.querySelector('[data-aioson-id="widget-quarantine"]')!;
+    expect(quarantineWidget.textContent).toContain('quarantine on D:');
+    expect(quarantineWidget.textContent).toContain('0 items');
+    expect(quarantineWidget.textContent).toContain('Empty.');
+    const docker = document.querySelector('[data-aioson-id="widget-docker"]')!;
+    expect(docker.textContent).toContain('No Docker reading');
+    expect(screen.getByText('Off: nothing leaves without your confirmation.')).toBeTruthy();
+    expect(screen.getByText('No automatic cleanup yet.')).toBeTruthy();
+
+    for (const id of ['widget-attention', 'disk-ruler', 'widget-last-cleanup', 'widget-quarantine', 'widget-docker', 'widget-autoclean', 'widget-sources']) {
+      expect(document.querySelector(`[data-aioson-id="${id}"]`)?.textContent, id).not.toMatch(PORTUGUESE_UI);
+    }
+  });
+
+  it("AC-app-i18n-06 with auto-clean on the attention widget counts the uncertain items in English", () => {
+    setup(true);
+    applyLanguage('en');
+    render(HomePage);
+    const attention = document.querySelector('[data-aioson-id="attention-uncertain"]');
+    expect(attention?.textContent?.replace(/\s+/g, ' ').trim()).toBe('2.1 GB uncertain waiting for review');
+    expect(screen.getByText(/Regenerable items already leave on their own\. Uncertain and protected items stay with you\. 2 uncertain items,/)).toBeTruthy();
   });
 });
 

@@ -6,9 +6,11 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aioson_os_monitor_lib::pressure::config::{
-    self, CONFIG_FILE, NEVER_TOUCH_DUPLICATE, NEVER_TOUCH_EMPTY, NEVER_TOUCH_FORMAT, NeverTouchItem, PressureConfig, PressureDraft,
-};
+use aioson_os_monitor_lib::i18n;
+use aioson_os_monitor_lib::pressure::config::{self, CONFIG_FILE, NeverTouchItem, PressureConfig, PressureDraft};
+
+const NEVER_TOUCH_FORMAT: &str = r"Use o nome do executável (ex.: redis-server.exe) ou uma pasta (ex.: C:\dev\meu-projeto).";
+const NEVER_TOUCH_DUPLICATE: &str = "Esse item já está na lista.";
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
@@ -106,8 +108,7 @@ fn out_of_range_values_in_the_file_go_back_to_defaults_with_a_warning() {
 
 #[test]
 fn ac_pg_52_add_accepts_an_exe_or_a_folder_and_refuses_empty_bad_format_and_duplicates() {
-    assert_eq!(config::parse_never_touch("   ").unwrap_err(), NEVER_TOUCH_EMPTY);
-    assert_eq!(NEVER_TOUCH_EMPTY, "Digite um executável ou uma pasta.");
+    assert_eq!(config::parse_never_touch("   ").unwrap_err(), "Digite um executável ou uma pasta.");
     for bad in ["redis-server", r"dev\meu-projeto", "c:\\dev", "C:/dev", ".exe", r"C:\dev\a?b"] {
         assert_eq!(config::parse_never_touch(bad).unwrap_err(), NEVER_TOUCH_FORMAT, "{bad}");
     }
@@ -158,4 +159,52 @@ fn ac_pg_52_exe_matches_by_name_folder_by_cwd_or_path_and_the_pair_by_both() {
     assert!(pair.matches("node.exe", None, Some(Path::new(r"C:\dev\demo"))));
     assert!(!pair.matches("node.exe", None, Some(Path::new(r"C:\dev\other"))));
     assert!(!pair.matches("cargo.exe", None, Some(Path::new(r"C:\dev\demo"))));
+}
+
+// ---------- app-i18n: as mensagens seguem o idioma em uso (AC-app-i18n-06) ----------
+
+#[test]
+fn ac_app_i18n_06_in_english_validation_and_never_touch_messages_are_english() {
+    i18n::with_language("en", || {
+        let d = PressureDraft { emergency_pct: 90, ..draft() };
+        assert_eq!(errors(&d), vec![("emergencyPct", "Emergency must stay above critical (90%).".to_string())]);
+        let d = PressureDraft { attention_pct: 92, ..draft() };
+        assert_eq!(errors(&d), vec![("attentionPct", "Attention must stay below critical (90%).".to_string())]);
+        assert_eq!(errors(&PressureDraft { cpu_saturated_pct: 101, ..draft() }), vec![("cpuSaturatedPct", "Use a number from 50 to 100.".to_string())]);
+        assert_eq!(errors(&PressureDraft { cpu_window_secs: 9, ..draft() }), vec![("cpuWindowSecs", "Use 10 to 600 seconds.".to_string())]);
+        assert_eq!(errors(&PressureDraft { pause_max_mins: 0, ..draft() }), vec![("pauseMaxMins", "Use 1 to 15 minutes.".to_string())]);
+
+        assert_eq!(config::parse_never_touch("   ").unwrap_err(), "Type an executable or a folder.");
+        let mut cfg = PressureConfig::default();
+        config::add_never_touch(&mut cfg, config::parse_never_touch("redis-server.exe").unwrap()).unwrap();
+        let dup = config::add_never_touch(&mut cfg, config::parse_never_touch("redis-server.exe").unwrap()).unwrap_err();
+        assert_eq!(dup, "That item is already on the list.");
+    });
+}
+
+#[test]
+fn ac_app_i18n_06_a_pair_label_follows_the_language_and_removes_by_a_label_shown_before_a_switch() {
+    let pair = NeverTouchItem { exe: Some("node.exe".to_string()), folder: Some(r"C:\dev\demo".to_string()) };
+    let english = i18n::with_language("en", || pair.label());
+    assert_eq!(english, r"node.exe in C:\dev\demo");
+    let mut cfg = PressureConfig::default();
+    config::add_never_touch(&mut cfg, pair.clone()).unwrap();
+    // A tela em pt-BR ainda mostrava o rótulo em inglês: o item sai do mesmo jeito (RULE-app-i18n-07).
+    assert!(config::remove_never_touch(&mut cfg, &english));
+    assert!(cfg.never_touch.is_empty());
+}
+
+#[test]
+fn ac_app_i18n_06_in_english_an_unreadable_or_out_of_range_file_warns_in_english() {
+    i18n::with_language("en", || {
+        let dir = temp_dir("i18n-unreadable");
+        fs::write(dir.join(CONFIG_FILE), "{ not json").unwrap();
+        let warning = config::load(&dir).warning.unwrap();
+        assert!(warning.starts_with("pressure.json could not be read."), "{warning}");
+
+        let dir = temp_dir("i18n-sanitize");
+        fs::write(dir.join(CONFIG_FILE), r#"{"criticalPct": 97, "emergencyPct": 96, "cpuWindowSecs": 5}"#).unwrap();
+        let warning = config::load(&dir).warning.unwrap();
+        assert!(warning.contains("memory thresholds, CPU"), "{warning}");
+    });
 }

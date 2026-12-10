@@ -6,6 +6,7 @@
   import { page } from '$app/state';
   import { openMainWindow } from '$lib/api';
   import { isBatchActive, requestScan, scanSnapshot } from '$lib/app-state';
+  import { t } from '$lib/i18n.svelte';
   import { showToast } from '$lib/toasts';
 
   interface Props {
@@ -14,13 +15,11 @@
     compactLabel?: boolean;
     label?: string;
   }
-  let { size = 'md', compactLabel = false, label = 'Analisar agora' }: Props = $props();
+  let { size = 'md', compactLabel = false, label }: Props = $props();
 
   const isScanning = $derived($scanSnapshot?.status === 'scanning');
   // RULE-15: com um lote em execução, a análise fica desabilitada com o motivo.
-  const blocker = $derived(
-    isScanning ? 'Uma análise já está em andamento.' : $isBatchActive ? 'Uma limpeza está em andamento. Analise de novo quando ela terminar.' : null,
-  );
+  const blocker = $derived(isScanning ? t('scan_now.blocker_scan') : $isBatchActive ? t('scan_now.blocker_batch') : null);
   const isTrayWindow = $derived(page.url.pathname.startsWith('/tray'));
 
   async function scan() {
@@ -45,6 +44,6 @@
   onclick={scan}
 >
   <svg class="i" aria-hidden="true"><use href="#i-scan" /></svg><span class:hide-sm={compactLabel}
-    >{isScanning ? 'Analisando…' : label}</span
+    >{isScanning ? t('scan_now.scanning') : (label ?? t('scan_now.label'))}</span
   >
 </button>

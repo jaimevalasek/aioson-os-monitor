@@ -9,6 +9,7 @@ use std::sync::{Mutex, MutexGuard};
 use crate::ai::{AiReview, AiReviewState};
 use crate::batch::{BatchProposal, BatchView};
 use crate::history::ReadingLog;
+use crate::i18n;
 use crate::monitor::DiskReading;
 use crate::scan::service::{ScanProgress, ScanSnapshot, ScanStatus};
 use crate::scan::{ScanReport, apply_protection};
@@ -22,13 +23,14 @@ pub enum Operation {
     RunningBatch,
 }
 
-pub const SCAN_BUSY: &str = "Uma análise já está em andamento.";
-pub const SCAN_BLOCKED_BY_BATCH: &str = "Uma limpeza está em andamento. Analise de novo quando ela terminar.";
-pub const BATCH_BLOCKED_BY_SCAN: &str = "Uma análise está em andamento. Confirme o lote quando ela terminar.";
-pub const BATCH_BUSY: &str = "Outra limpeza já está em andamento.";
-pub const BATCH_BLOCKED_BY_QUARANTINE: &str = "Uma ação da quarentena está em andamento. Confirme o lote quando ela terminar.";
-pub const QUARANTINE_BLOCKED_BY_BATCH: &str = "Uma limpeza está em andamento. Restaurar e apagar voltam quando ela terminar.";
-pub const QUARANTINE_BUSY: &str = "Outra ação da quarentena já está em andamento.";
+// Chaves das recusas nos arquivos de idioma; nenhuma decisão compara o texto (RULE-app-i18n-07).
+pub const SCAN_BUSY: &str = "busy.scan";
+pub const SCAN_BLOCKED_BY_BATCH: &str = "busy.scan_blocked_by_batch";
+pub const BATCH_BLOCKED_BY_SCAN: &str = "busy.batch_blocked_by_scan";
+pub const BATCH_BUSY: &str = "busy.batch";
+pub const BATCH_BLOCKED_BY_QUARANTINE: &str = "busy.batch_blocked_by_quarantine";
+pub const QUARANTINE_BLOCKED_BY_BATCH: &str = "busy.quarantine_blocked_by_batch";
+pub const QUARANTINE_BUSY: &str = "busy.quarantine";
 
 pub struct AppState {
     data_dir: PathBuf,
@@ -59,7 +61,7 @@ impl AppState {
         Self {
             data_dir,
             settings: Mutex::new(settings),
-            reading: Mutex::new(Err("Ainda sem leitura do C:.".to_string())),
+            reading: Mutex::new(Err(i18n::t("monitor.no_reading_yet"))),
             operation: Mutex::new(Operation::Idle),
             scan: Mutex::new(ScanSnapshot::default()),
             previous_report: Mutex::new(None),
@@ -89,7 +91,7 @@ impl AppState {
         let mut next = loaded.settings.clone();
         change(&mut next);
         store::save(&self.data_dir, &next, loaded.warning.is_some())
-            .map_err(|err| format!("Não foi possível gravar as configurações ({err})."))?;
+            .map_err(|err| crate::i18n::t_with("app.error.save_settings", &[("error", &err)]))?;
         *loaded = LoadedSettings { settings: next.clone(), warning: None };
         Ok(next)
     }
@@ -123,8 +125,8 @@ impl AppState {
     pub fn begin_scan(&self) -> Result<(), String> {
         let mut operation = lock(&self.operation);
         match *operation {
-            Operation::Scanning => return Err(SCAN_BUSY.to_string()),
-            Operation::RunningBatch => return Err(SCAN_BLOCKED_BY_BATCH.to_string()),
+            Operation::Scanning => return Err(i18n::t(SCAN_BUSY)),
+            Operation::RunningBatch => return Err(i18n::t(SCAN_BLOCKED_BY_BATCH)),
             Operation::Idle => {}
         }
         *operation = Operation::Scanning;
@@ -228,9 +230,9 @@ impl AppState {
 
     fn batch_refusal(&self, operation: Operation) -> Option<String> {
         match operation {
-            Operation::Scanning => Some(BATCH_BLOCKED_BY_SCAN.to_string()),
-            Operation::RunningBatch => Some(BATCH_BUSY.to_string()),
-            Operation::Idle if self.quarantine_busy.load(Ordering::SeqCst) => Some(BATCH_BLOCKED_BY_QUARANTINE.to_string()),
+            Operation::Scanning => Some(i18n::t(BATCH_BLOCKED_BY_SCAN)),
+            Operation::RunningBatch => Some(i18n::t(BATCH_BUSY)),
+            Operation::Idle if self.quarantine_busy.load(Ordering::SeqCst) => Some(i18n::t(BATCH_BLOCKED_BY_QUARANTINE)),
             Operation::Idle => None,
         }
     }
@@ -254,17 +256,17 @@ impl AppState {
 
     /// Restaurar, apagar agora e expirar ficam desabilitados com um lote em execução (RULE-15).
     pub fn quarantine_blocked_reason(&self) -> Option<String> {
-        (*lock(&self.operation) == Operation::RunningBatch).then(|| QUARANTINE_BLOCKED_BY_BATCH.to_string())
+        (*lock(&self.operation) == Operation::RunningBatch).then(|| i18n::t(QUARANTINE_BLOCKED_BY_BATCH))
     }
 
     /// Marca uma ação da quarentena; recusa durante um lote ou outra ação da quarentena.
     pub fn begin_quarantine(&self) -> Result<(), String> {
         let operation = lock(&self.operation);
         if *operation == Operation::RunningBatch {
-            return Err(QUARANTINE_BLOCKED_BY_BATCH.to_string());
+            return Err(i18n::t(QUARANTINE_BLOCKED_BY_BATCH));
         }
         if self.quarantine_busy.swap(true, Ordering::SeqCst) {
-            return Err(QUARANTINE_BUSY.to_string());
+            return Err(i18n::t(QUARANTINE_BUSY));
         }
         Ok(())
     }
@@ -306,11 +308,11 @@ impl AppState {
     /// "Cancelar" na execução: termina o item atual e para (AC-31).
     pub fn request_cancel(&self) -> Result<BatchView, String> {
         if *lock(&self.operation) != Operation::RunningBatch {
-            return Err("Nenhuma limpeza em andamento.".to_string());
+            return Err(i18n::t("busy.no_batch"));
         }
         self.cancel.store(true, Ordering::SeqCst);
         let mut batch = lock(&self.batch);
-        let view = batch.as_mut().ok_or_else(|| "Nenhuma limpeza em andamento.".to_string())?;
+        let view = batch.as_mut().ok_or_else(|| i18n::t("busy.no_batch"))?;
         view.cancel_requested = true;
         Ok(view.clone())
     }

@@ -6,6 +6,7 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::i18n;
 use crate::scan::{catalog, catalog_extended};
 use crate::scan::walker::{self, ATTR_DIRECTORY, ATTR_REPARSE_POINT};
 
@@ -28,17 +29,17 @@ impl Removal {
     pub fn reason(&self) -> Option<String> {
         let (path, why) = self.failures.first()?;
         let more = self.failures.len() - 1;
-        let suffix = if more == 0 { String::new() } else { format!(" (e mais {more})") };
+        let suffix = if more == 0 { String::new() } else { i18n::t_with("batch_exec.error.and_more", &[("more", &more)]) };
         Some(format!("{why}: {}{suffix}", path.display()))
     }
 }
 
 fn failure_reason(err: &io::Error) -> String {
     match err.raw_os_error() {
-        Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION) => "arquivo em uso".to_string(),
-        Some(ERROR_ACCESS_DENIED) => "acesso negado".to_string(),
-        _ if err.kind() == io::ErrorKind::PermissionDenied => "acesso negado".to_string(),
-        _ => format!("não foi possível apagar ({err})"),
+        Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION) => i18n::t("batch_exec.error.file_in_use"),
+        Some(ERROR_ACCESS_DENIED) => i18n::t("batch_exec.error.access_denied"),
+        _ if err.kind() == io::ErrorKind::PermissionDenied => i18n::t("batch_exec.error.access_denied"),
+        _ => i18n::t_with("batch_exec.error.delete_failed", &[("err", err)]),
     }
 }
 
@@ -219,7 +220,7 @@ fn summarize(stderr: &str) -> String {
 impl ToolRunner for SystemTools {
     fn run(&self, command: &ToolCommand) -> Result<(), String> {
         let program = resolve_program(&command.program)
-            .ok_or_else(|| format!("{} não foi encontrado no PATH", command.program))?;
+            .ok_or_else(|| i18n::t_with("batch_exec.error.tool_not_found", &[("program", &command.program)]))?;
         let mut process = Command::new(program);
         process
             .args(&command.args)
@@ -233,7 +234,7 @@ impl ToolRunner for SystemTools {
             // CREATE_NO_WINDOW: o app de bandeja não abre console.
             process.creation_flags(0x0800_0000);
         }
-        let mut child = process.spawn().map_err(|err| format!("não foi possível rodar {} ({err})", command.program))?;
+        let mut child = process.spawn().map_err(|err| i18n::t_with("batch_exec.error.tool_spawn", &[("program", &command.program), ("err", &err)]))?;
         let mut stderr = child.stderr.take();
         let reader = thread::spawn(move || {
             let mut text = String::new();
@@ -249,17 +250,17 @@ impl ToolRunner for SystemTools {
                 Ok(None) if started.elapsed() > COMMAND_TIMEOUT => {
                     let _ = child.kill();
                     let _ = child.wait();
-                    return Err(format!("{} passou de {} min e foi encerrado", command.program, COMMAND_TIMEOUT.as_secs() / 60));
+                    return Err(i18n::t_with("batch_exec.error.tool_timeout", &[("program", &command.program), ("minutes", &(COMMAND_TIMEOUT.as_secs() / 60))]));
                 }
                 Ok(None) => thread::sleep(Duration::from_millis(200)),
-                Err(err) => return Err(format!("não foi possível acompanhar {} ({err})", command.program)),
+                Err(err) => return Err(i18n::t_with("batch_exec.error.tool_wait", &[("program", &command.program), ("err", &err)])),
             }
         };
         let errors = reader.join().unwrap_or_default();
         if status.success() {
             Ok(())
         } else {
-            Err(format!("o comando terminou com erro ({})", summarize(&errors)))
+            Err(i18n::t_with("batch_exec.error.tool_failed", &[("detail", &summarize(&errors))]))
         }
     }
 }

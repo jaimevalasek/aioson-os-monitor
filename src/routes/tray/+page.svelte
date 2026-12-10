@@ -8,7 +8,9 @@
   import { diskError, diskStatus, scanSnapshot, selectedIds } from '$lib/app-state';
   import { STATE_CHIP, STATE_LABEL, bytesToGb, formatBytes, formatGbNumber, rulerScaleMax } from '$lib/format';
   import { selectionTotals } from '$lib/review';
-  import { awayUntilText, switchOffAway } from '$lib/away';
+  import { switchOffAway } from '$lib/away';
+  import { formatClock } from '$lib/format';
+  import { t } from '$lib/i18n.svelte';
 
   const status = $derived($diskStatus);
   const freeGb = $derived(status ? bytesToGb(status.freeBytes) : 0);
@@ -27,13 +29,13 @@
     isTurningOff = false;
   }
   const summary = $derived.by(() => {
-    if ($scanSnapshot?.status === 'scanning') return 'Analisando o C:…';
-    if (totals) return `Lista pronta: ${formatBytes(totals.bytes)} em ${totals.count} itens marcados.`;
-    return status?.state === 'healthy' ? 'Nada pede ação.' : 'Nenhuma análise ainda.';
+    if ($scanSnapshot?.status === 'scanning') return t('tray_popover.scanning');
+    if (totals) return t('tray_popover.list_ready', { size: formatBytes(totals.bytes), count: totals.count });
+    return t(status?.state === 'healthy' ? 'tray_popover.nothing_to_do' : 'tray_popover.no_analysis');
   });
 </script>
 
-<div class="popover tray-popover" role="dialog" aria-label="Aioson OS Monitor na bandeja" data-aioson-id="tray-popover">
+<div class="popover tray-popover" role="dialog" aria-label={t('tray_popover.aria')} data-aioson-id="tray-popover">
   <div style="display: flex; justify-content: space-between; align-items: center">
     <span class="eyebrow">Aioson OS Monitor · C:</span>
     {#if status}
@@ -41,7 +43,7 @@
     {/if}
   </div>
   {#if status}
-    <div><span class="pnum">{formatGbNumber(freeGb)}</span> <span class="mono muted">GB livres</span></div>
+    <div><span class="pnum">{formatGbNumber(freeGb)}</span> <span class="mono muted">{t('settings.unit.gb_free')}</span></div>
     <div class="mini-track" aria-hidden="true">
       <span style:width={pct(freeGb)}></span>
       <i style:left={pct(status.warningGb)} style:background="var(--cobre)"></i>
@@ -55,7 +57,7 @@
     {@const sample = pressure.sample}
     <div class="tray-row" data-aioson-id="tray-memory">
       <div class="tr-top">
-        <span class="mono muted">memória</span>
+        <span class="mono muted">{t('tray_popover.memory')}</span>
         <b class={MEMORY_STATE_INK[memoryState]}>{formatPct(sample.memoryPct)}% · {MEMORY_STATE_LABEL[memoryState]}</b>
       </div>
       <div class="mini-track" aria-hidden="true">
@@ -69,28 +71,30 @@
     <div class="tray-row" data-aioson-id="tray-cpu">
       <div class="tr-top">
         <span class="mono muted">cpu</span>
-        <b>{sample.cpuPct === null ? '—' : `${formatPct(sample.cpuPct)}%`}{pressure.cpuState === 'saturated' ? ' · saturada' : ''}</b>
+        <b>{sample.cpuPct === null ? '—' : `${formatPct(sample.cpuPct)}%`}{pressure.cpuState === 'saturated' ? ` · ${t('tray_popover.cpu_saturated')}` : ''}</b>
       </div>
     </div>
     {#if pressure.brakedCount > 0}
-      <span class="soft" style="font-size: 13px">{pressure.brakedCount === 1 ? '1 trabalho freado' : `${pressure.brakedCount} trabalhos freados`}</span>
+      <span class="soft" style="font-size: 13px">{t('tray_popover.braked', { count: pressure.brakedCount })}</span>
     {/if}
   {:else if pressure?.sampleError}
-    <span class="soft" style="font-size: 13px">Não deu para ler a memória e a CPU.</span>
+    <span class="soft" style="font-size: 13px">{t('tray_popover.sample_error')}</span>
   {/if}
   {#if away}
     <span class="chip gold" data-aioson-id="tray-away"
-      ><svg class="i" aria-hidden="true"><use href="#i-moon" /></svg>ausente {awayUntilText(away).replace('até você voltar', 'até sua volta')}</span
+      ><svg class="i" aria-hidden="true"><use href="#i-moon" /></svg>{away.untilMs === null
+        ? t('tray_popover.away_until_return')
+        : t('tray_popover.away_until_clock', { clock: formatClock(away.untilMs) })}</span
     >
   {/if}
   <div class="p-actions">
-    <button class="btn solid-zinco sm" type="button" onclick={() => openMainWindow('/')}>Abrir o painel</button>
-    <button class="btn sm" type="button" onclick={() => openMainWindow('/health')}>Abrir Saúde</button>
+    <button class="btn solid-zinco sm" type="button" onclick={() => openMainWindow('/')}>{t('tray_popover.open_dashboard')}</button>
+    <button class="btn sm" type="button" onclick={() => openMainWindow('/health')}>{t('tray_popover.open_health')}</button>
     {#if away}
-      <button class="btn sm" type="button" data-aioson-id="tray-away-off" disabled={isTurningOff} onclick={turnOff}>Desligar modo ausente</button>
+      <button class="btn sm" type="button" data-aioson-id="tray-away-off" disabled={isTurningOff} onclick={turnOff}>{t('tray_popover.away_off')}</button>
     {:else}
       <button class="btn sm" type="button" data-aioson-id="tray-away-open" onclick={() => openMainWindow('/health?away=open')}
-        ><svg class="i" aria-hidden="true"><use href="#i-moon" /></svg>Estou saindo…</button
+        ><svg class="i" aria-hidden="true"><use href="#i-moon" /></svg>{t('away.leaving')}</button
       >
     {/if}
     <ScanNowButton size="sm" />

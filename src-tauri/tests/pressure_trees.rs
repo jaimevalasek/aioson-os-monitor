@@ -435,3 +435,46 @@ fn growth_is_megabytes_per_minute_over_the_last_minute() {
     let view = read(grow(120 * MB), &[], T0 + 60_000, &mut env, &mut memory);
     assert!((find(&view, "cargo build").growth_mb_per_min - 120.0).abs() < 0.5);
 }
+
+// ---------- app-i18n: motivos, origem e proteção no idioma em uso (AC-app-i18n-06) ----------
+
+#[test]
+fn ac_app_i18n_06_in_english_origins_and_guards_read_in_english() {
+    aioson_os_monitor_lib::i18n::with_language("en", || {
+        let view = once(machine());
+        assert_eq!(find(&view, "cargo build").origin.as_deref(), Some("claude · aioson-play session"));
+        assert_eq!(find(&view, "vite").origin.as_deref(), Some("Play terminal"));
+        assert_eq!(find(&view, "claude").guard.as_deref(), Some("agent CLI"));
+        assert_eq!(find(&view, "AIOSON Play").guard.as_deref(), Some("Play itself"));
+        assert_eq!(find(&view, "AIOSON Play").project, "Play interface");
+        assert_eq!(find(&view, "postgres").guard.as_deref(), Some("database"));
+    });
+}
+
+#[test]
+fn ac_app_i18n_06_in_english_orphan_forgotten_and_duplicate_reasons_read_in_english() {
+    aioson_os_monitor_lib::i18n::with_language("en", || {
+        let (mut env, mut memory) = (FakeEnv::default(), TreeMemory::default());
+        read(with_dev_server(true, false), &[], T0, &mut env, &mut memory);
+        let view = read(with_dev_server(false, false), &[], T0 + 2_000, &mut env, &mut memory);
+        assert_eq!(find(&view, "npm run dev").origin.as_deref(), Some("Play terminal already closed"));
+        let view = read(with_dev_server(false, false), &[], T0 + 2_000 + 31 * MIN_MS, &mut env, &mut memory);
+        let stale = find(&view, "npm run dev").stale.clone().expect("orphan");
+        assert_eq!((stale.kind, stale.reason.as_str()), (StaleKind::Orphan, "orphan: the parent process died 31 min ago"));
+
+        let (mut env, mut memory) = (FakeEnv::default(), TreeMemory::default());
+        let ports = [(401, 5173)];
+        read(with_vite(true), &ports, T0, &mut env, &mut memory);
+        read(with_vite(false), &ports, T0 + 2_000, &mut env, &mut memory);
+        let view = read(with_vite(false), &ports, T0 + 2_000 + 46 * MIN_MS, &mut env, &mut memory);
+        let stale = find(&view, "vite").stale.clone().expect("forgotten");
+        assert_eq!(stale.reason, "forgotten: port 5173 open, no Play terminal for 46 min");
+
+        let (mut env, mut memory) = (FakeEnv::default(), TreeMemory::default());
+        let processes = copies("node.exe", &["node", "server.js"]);
+        read(processes.clone(), &[], T0, &mut env, &mut memory);
+        let view = read(processes, &[], T0 + 31 * MIN_MS, &mut env, &mut memory);
+        let stale = view.trees.iter().find_map(|t| t.stale.clone()).expect("duplicate");
+        assert_eq!(stale.reason, "duplicate: the same command runs 2 times in this folder");
+    });
+}

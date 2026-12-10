@@ -3,21 +3,24 @@
 use std::path::Path;
 
 use super::walker::DirEntry;
+use crate::i18n;
 
 const CLI_CONFIG_FILES: &[&str] = &["auth.json", "config.toml", "settings.json", ".credentials.json"];
 const SQLITE_EXTENSIONS: &[&str] = &["sqlite", "sqlite3"];
 
-pub const USER_PROTECTED_REASON: &str =
-    "Está nos seus caminhos protegidos (\"Ignorar sempre\" ou Configurações › Caminhos protegidos).";
-const USER_CONTAINED_WHY: &str = "caminho protegido por você";
+/// Chaves dos motivos de proteção nos arquivos de idioma (o texto sai no idioma em uso).
+const USER_PROTECTED_REASON: &str = "scan.protect.user";
+const USER_CONTAINED_WHY: &str = "scan.protect.why.user";
 
-/// Proteções embutidas, como a tela Configurações as mostra (não podem ser removidas).
+/// Proteções embutidas, como a tela Configurações as mostra (não podem ser removidas): o caminho e
+/// o sufixo da chave do motivo (`settings.protected.builtin.{id}`). Um caminho com palavras tem
+/// também a chave `settings.protected.builtin.{id}_path`.
 pub const BUILTIN_PROTECTIONS: &[(&str, &str)] = &[
-    (r"**\release-artifacts", "artefatos de release"),
-    (r"%USERPROFILE%\.claude\projects\*\memory", "memória do Claude Code"),
-    (r"**\.git", "repositórios"),
-    ("*.sqlite em uso", "bancos ativos"),
-    (r"%USERPROFILE%\.codex\auth.json, config.toml", "credenciais e config das CLIs"),
+    (r"**\release-artifacts", "release_artifacts"),
+    (r"%USERPROFILE%\.claude\projects\*\memory", "claude_memory"),
+    (r"**\.git", "git"),
+    ("*.sqlite em uso", "sqlite"),
+    (r"%USERPROFILE%\.codex\auth.json, config.toml", "cli_credentials"),
 ];
 
 /// Forma canônica para comparar caminhos do Windows: minúsculas, `\` e sem barra no fim.
@@ -95,10 +98,11 @@ fn normalize_path(path: &Path) -> String {
     normalize(&path.to_string_lossy())
 }
 
-/// Motivo mostrado na revisão para uma pasta candidata que contém um caminho protegido.
+/// Motivo mostrado na revisão para uma pasta candidata que contém um caminho protegido; `why` é a
+/// chave do motivo da entrada protegida.
 pub fn containment_reason(candidate: &Path, hit: &Path, why: &str) -> String {
     let relative = hit.strip_prefix(candidate).unwrap_or(hit);
-    format!("Contém {}: {why}.", relative.display())
+    i18n::t_with("scan.protect.contains", &[("path", &relative.display()), ("why", &i18n::t(why))])
 }
 
 /// Abrir sem compartilhamento falha com violação de compartilhamento quando outro processo usa o arquivo.
@@ -156,17 +160,17 @@ impl Protector {
         })
     }
 
-    /// Motivo embutido de uma entrada achada dentro de um candidato, ou `None`.
+    /// Chave do motivo embutido de uma entrada achada dentro de um candidato, ou `None`.
     pub fn builtin_reason(&self, path: &Path, entry: &DirEntry) -> Option<&'static str> {
         if entry.name_is(".git") {
-            return Some("repositório git");
+            return Some("scan.protect.why.git");
         }
         if entry.is_dir() {
             if entry.name_is("release-artifacts") {
-                return Some("artefatos de release");
+                return Some("scan.protect.why.release_artifacts");
             }
             if entry.name_is("memory") && self.is_claude_project_child(path) {
-                return Some("memória do Claude Code");
+                return Some("scan.protect.why.claude_memory");
             }
             return None;
         }
@@ -174,14 +178,14 @@ impl Protector {
             && let Some(parent) = path.parent()
             && self.cli_homes.contains(&normalize_path(parent))
         {
-            return Some("credenciais e configs das CLIs");
+            return Some("scan.protect.why.cli_credentials");
         }
         let is_sqlite = path
             .extension()
             .and_then(|ext| ext.to_str())
             .is_some_and(|ext| SQLITE_EXTENSIONS.iter().any(|s| ext.eq_ignore_ascii_case(s)));
         if is_sqlite && is_file_in_use(path) {
-            return Some("banco SQLite em uso");
+            return Some("scan.protect.why.sqlite");
         }
         None
     }
@@ -214,12 +218,12 @@ pub fn user_protection(candidate: &Path, user_paths: &[String]) -> Option<String
         }
         if has_wildcard(&norm) {
             if pattern_covers(&norm, &candidate_norm) {
-                return Some(USER_PROTECTED_REASON.to_string());
+                return Some(i18n::t(USER_PROTECTED_REASON));
             }
             continue;
         }
         if is_within(&candidate_norm, &norm) {
-            return Some(USER_PROTECTED_REASON.to_string());
+            return Some(i18n::t(USER_PROTECTED_REASON));
         }
         if contained.is_none() && is_within(&norm, &candidate_norm) {
             contained = Some(expanded);

@@ -1,11 +1,14 @@
 //! Catálogo de regras do briefing: categoria, texto fixo, custo de regenerar, ação e detecção.
 //!
-//! A regra define a categoria do item (RULE-02). Os textos são os mostrados quando não há IA.
+//! A regra define a categoria do item (RULE-02). Os textos, mostrados quando não há IA, ficam nos
+//! arquivos de idioma (`rule.{id}.*`).
 use std::path::Path;
 
+use serde::ser::{SerializeStruct, Serializer};
 use serde::{Deserialize, Serialize};
 
 use super::walker::DirEntry;
+use crate::i18n;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -20,19 +23,67 @@ pub enum Category {
     Special,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
+/// Uma regra do catálogo. Os textos (rótulo da fonte, explicação, custo de regenerar e ação) saem do
+/// arquivo do idioma em uso pela chave `rule.{id}.*` (CAP-app-i18n-backend-text); nenhuma decisão
+/// depende deles.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RuleInfo {
     pub id: &'static str,
     pub category: Category,
     /// Agrupamento em "Maiores fontes no C:".
     pub source_key: &'static str,
-    pub source_label: &'static str,
-    pub explanation: &'static str,
-    pub regen_cost: &'static str,
-    pub action: &'static str,
     /// Comando oficial da ferramenta, quando a limpeza usa um (RULE-10).
     pub via: Option<&'static str>,
+}
+
+/// Os campos de texto de cada regra no arquivo de idioma.
+pub const RULE_TEXT_FIELDS: [&str; 4] = ["label", "explanation", "regen_cost", "action"];
+
+impl RuleInfo {
+    pub const fn new(id: &'static str, category: Category, source_key: &'static str, via: Option<&'static str>) -> Self {
+        Self { id, category, source_key, via }
+    }
+
+    pub fn text_key(&self, field: &str) -> String {
+        format!("rule.{}.{field}", self.id)
+    }
+
+    fn text(&self, field: &str) -> String {
+        i18n::t(&self.text_key(field))
+    }
+
+    pub fn source_label(&self) -> String {
+        self.text("label")
+    }
+
+    pub fn explanation(&self) -> String {
+        self.text("explanation")
+    }
+
+    pub fn regen_cost(&self) -> String {
+        self.text("regen_cost")
+    }
+
+    pub fn action(&self) -> String {
+        self.text("action")
+    }
+}
+
+/// Mesmo formato de antes para as telas; os textos vêm no idioma em uso na hora de enviar, então a
+/// lista acompanha uma troca de idioma sem nova varredura.
+impl Serialize for RuleInfo {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut out = serializer.serialize_struct("RuleInfo", 8)?;
+        out.serialize_field("id", self.id)?;
+        out.serialize_field("category", &self.category)?;
+        out.serialize_field("sourceKey", self.source_key)?;
+        out.serialize_field("sourceLabel", &self.source_label())?;
+        out.serialize_field("explanation", &self.explanation())?;
+        out.serialize_field("regenCost", &self.regen_cost())?;
+        out.serialize_field("action", &self.action())?;
+        out.serialize_field("via", &self.via)?;
+        out.end()
+    }
 }
 
 pub const CARGO_TARGET: &str = "cargo-target";
@@ -53,170 +104,27 @@ pub const DOCKER_VHDX_COMPACT: &str = "docker-vhdx-compact";
 /// Caminho protegido embutido listado na revisão (ex.: `memory\` do Claude Code).
 pub const PROTECTED_PATH: &str = "protected-path";
 
-pub const QUARANTINE_ACTION: &str = "Vai para a quarentena e volta enquanto não expirar.";
-const HISTORY_COST: &str = "Não se regenera. Na quarentena, volta enquanto não expirar.";
+const fn own(id: &'static str, category: Category) -> RuleInfo {
+    RuleInfo::new(id, category, id, None)
+}
 
 pub const RULES: &[RuleInfo] = &[
-    RuleInfo {
-        id: CARGO_TARGET,
-        category: Category::Regenerable,
-        source_key: CARGO_TARGET,
-        source_label: "target do Cargo",
-        explanation: "Pasta target com CACHEDIR.TAG e Cargo.toml no pai: saída de build do Cargo, recriada pelo próximo cargo build.",
-        regen_cost: "O próximo cargo build recompila o projeto do zero: de segundos a vários minutos, conforme o projeto.",
-        action: "Apaga a pasta de vez.",
-        via: None,
-    },
-    RuleInfo {
-        id: NODE_MODULES,
-        category: Category::Regenerable,
-        source_key: NODE_MODULES,
-        source_label: "node_modules",
-        explanation: "node_modules com package.json no pai: dependências instaladas pelo npm, pnpm ou yarn.",
-        regen_cost: "Uma nova instalação (npm, pnpm ou yarn install) traz tudo de volta.",
-        action: "Apaga a pasta de vez. Links e junções dentro dela são removidos; os alvos ficam intactos.",
-        via: None,
-    },
-    RuleInfo {
-        id: BUILD_OUTPUTS,
-        category: Category::Regenerable,
-        source_key: BUILD_OUTPUTS,
-        source_label: "Saídas de build",
-        explanation: "Saída de build ou de testes (dist, coverage, test-results) dentro de um projeto com manifesto.",
-        regen_cost: "O próximo build ou a próxima rodada de testes gera de novo.",
-        action: "Apaga a pasta de vez.",
-        via: None,
-    },
-    RuleInfo {
-        id: PNPM_STORE,
-        category: Category::Regenerable,
-        source_key: PNPM_STORE,
-        source_label: "Store do pnpm",
-        explanation: "Store compartilhado do pnpm. O pnpm store prune remove só os pacotes que nenhum projeto usa; o tamanho mostrado é a estimativa desses pacotes.",
-        regen_cost: "Nenhum para os projetos atuais. Um pacote removido volta a ser baixado se algum projeto pedir.",
-        action: "Roda o comando oficial pnpm store prune, sem apagar a pasta.",
-        via: Some("pnpm store prune"),
-    },
-    RuleInfo {
-        id: PLAYWRIGHT_BROWSERS,
-        category: Category::Regenerable,
-        source_key: PLAYWRIGHT_BROWSERS,
-        source_label: "Navegadores do Playwright",
-        explanation: "Versões antigas dos navegadores baixados pelo Playwright. A versão mais nova de cada navegador fica.",
-        regen_cost: "npx playwright install baixa de novo se algum projeto pedir uma versão antiga: cerca de 1 min.",
-        action: "Apaga as versões antigas de vez.",
-        via: None,
-    },
-    RuleInfo {
-        id: CARGO_REGISTRY,
-        category: Category::Regenerable,
-        source_key: CARGO_REGISTRY,
-        source_label: "Registry do Cargo",
-        explanation: "Arquivos .crate baixados e fontes extraídas pelo Cargo. O índice do registry fica.",
-        regen_cost: "O próximo build Rust baixa e extrai de novo os crates que faltarem: alguns minutos, com rede.",
-        action: "Apaga a pasta de vez.",
-        via: None,
-    },
-    RuleInfo {
-        id: USER_TEMP,
-        category: Category::Regenerable,
-        source_key: USER_TEMP,
-        source_label: "Temp do usuário",
-        explanation: "Itens da pasta Temp do usuário sem nenhuma mudança há mais de 7 dias.",
-        regen_cost: "Nenhum. Um arquivo em uso faz só aquele item falhar.",
-        action: "Apaga os itens de vez.",
-        via: None,
-    },
-    RuleInfo {
-        id: WINDOWS_TEMP,
-        category: Category::Regenerable,
-        source_key: WINDOWS_TEMP,
-        source_label: "Temp do Windows",
-        explanation: "Temporários do Windows e downloads já aplicados do Windows Update.",
-        regen_cost: "Nenhum. O Windows Update baixa de novo só o que ainda precisar.",
-        action: "Apaga o conteúdo de vez, com permissão de administrador (UAC).",
-        via: None,
-    },
-    RuleInfo {
-        id: RUSTUP_OLD_TOOLCHAINS,
-        category: Category::Uncertain,
-        source_key: RUSTUP_OLD_TOOLCHAINS,
-        source_label: "Toolchains Rust antigas",
-        explanation: "Toolchain Rust que nenhum rust-toolchain dos projetos varridos nem a padrão do rustup usa.",
-        regen_cost: "rustup toolchain install baixa de novo se algum projeto pedir: cerca de 2 min.",
-        action: QUARANTINE_ACTION,
-        via: None,
-    },
-    RuleInfo {
-        id: CODEX_SESSIONS,
-        category: Category::Uncertain,
-        source_key: "ai-sessions",
-        source_label: "Sessões das CLIs de IA",
-        explanation: "Sessões do Codex sem mudança há mais de 30 dias. Não são cache: servem para retomar conversas antigas.",
-        regen_cost: HISTORY_COST,
-        action: QUARANTINE_ACTION,
-        via: None,
-    },
-    RuleInfo {
-        id: CLAUDE_TRANSCRIPTS,
-        category: Category::Uncertain,
-        source_key: "ai-sessions",
-        source_label: "Sessões das CLIs de IA",
-        explanation: "Transcrições do Claude Code sem mudança há mais de 30 dias. As pastas memory\\ ficam de fora e seguem protegidas.",
-        regen_cost: HISTORY_COST,
-        action: QUARANTINE_ACTION,
-        via: None,
-    },
-    RuleInfo {
-        id: STRAY_PATH_DIRS,
-        category: Category::Uncertain,
-        source_key: STRAY_PATH_DIRS,
-        source_label: "Pastas criadas por engano",
-        explanation: "Pasta com nome de drive (C:) ou Program Files dentro de um projeto, criada por um script que recebeu um caminho convertido.",
-        regen_cost: "Nenhum. Vale corrigir o script que a criou.",
-        action: QUARANTINE_ACTION,
-        via: None,
-    },
-    RuleInfo {
-        id: RELEASE_ARTIFACTS,
-        category: Category::Protected,
-        source_key: RELEASE_ARTIFACTS,
-        source_label: "release-artifacts",
-        explanation: "Pode ser a única cópia de um instalador ou pacote já distribuído.",
-        regen_cost: "Pode não ser possível gerar de novo a mesma versão.",
-        action: "Nunca sai.",
-        via: None,
-    },
-    RuleInfo {
-        id: DOCKER_PRUNE,
-        category: Category::Special,
-        source_key: "docker",
-        source_label: "Docker",
-        explanation: "Cache de build, imagens órfãs e, se você escolher, imagens sem uso, containers parados e volumes anônimos do Docker.",
-        regen_cost: "Imagens e cache voltam no próximo pull ou build.",
-        action: "Comandos oficiais do docker, na tela Docker. Não entra no lote da revisão.",
-        via: Some("docker"),
-    },
-    RuleInfo {
-        id: DOCKER_VHDX_COMPACT,
-        category: Category::Special,
-        source_key: "docker",
-        source_label: "Disco do Docker",
-        explanation: "Disco virtual do Docker (docker_data.vhdx). Ele não encolhe sozinho depois do prune: precisa ser compactado.",
-        regen_cost: "Nenhum para os dados. O Docker fica parado durante a compactação.",
-        action: "Compactação na tela Docker, com permissão de administrador (UAC).",
-        via: None,
-    },
-    RuleInfo {
-        id: PROTECTED_PATH,
-        category: Category::Protected,
-        source_key: PROTECTED_PATH,
-        source_label: "Caminhos protegidos",
-        explanation: "Caminho protegido embutido: nunca pode ser marcado nem removido.",
-        regen_cost: "Não se regenera.",
-        action: "Nunca sai.",
-        via: None,
-    },
+    own(CARGO_TARGET, Category::Regenerable),
+    own(NODE_MODULES, Category::Regenerable),
+    own(BUILD_OUTPUTS, Category::Regenerable),
+    RuleInfo::new(PNPM_STORE, Category::Regenerable, PNPM_STORE, Some("pnpm store prune")),
+    own(PLAYWRIGHT_BROWSERS, Category::Regenerable),
+    own(CARGO_REGISTRY, Category::Regenerable),
+    own(USER_TEMP, Category::Regenerable),
+    own(WINDOWS_TEMP, Category::Regenerable),
+    own(RUSTUP_OLD_TOOLCHAINS, Category::Uncertain),
+    RuleInfo::new(CODEX_SESSIONS, Category::Uncertain, "ai-sessions", None),
+    RuleInfo::new(CLAUDE_TRANSCRIPTS, Category::Uncertain, "ai-sessions", None),
+    own(STRAY_PATH_DIRS, Category::Uncertain),
+    own(RELEASE_ARTIFACTS, Category::Protected),
+    RuleInfo::new(DOCKER_PRUNE, Category::Special, "docker", Some("docker")),
+    RuleInfo::new(DOCKER_VHDX_COMPACT, Category::Special, "docker", None),
+    own(PROTECTED_PATH, Category::Protected),
 ];
 
 /// Regras do briefing seguidas das regras do catálogo ampliado pela pesquisa.

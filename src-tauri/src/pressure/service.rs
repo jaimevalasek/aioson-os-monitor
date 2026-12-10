@@ -39,6 +39,7 @@ use super::{PLAY_ROOT_PID_ENV, SAMPLE_INTERVAL_MS};
 use crate::ai::provider::CliRunner;
 use crate::app_state::{AppState, lock};
 use crate::history::{self, AuditEvent, PressureAudit, PressureAuditKind};
+use crate::i18n::{t, t_with};
 use crate::monitor::{now_ms, tray};
 
 pub use super::reading::{HistoryPoint, PressureMonitor, PressureSnapshot, PressureView, SampleView, recorder_sample};
@@ -175,10 +176,11 @@ fn restored_audit(key: ProcessKey, error: Option<&str>, what: &str, kind: Pressu
         memory_after_pct: None,
         cpu_after_pct: None,
         reason: Some(match error {
-            Some(error) => format!("{what}; falhou: {error}"),
-            None => what.to_string(),
+            Some(error) => t_with("pressure_be.recovered.failed", &[("what", &t(what)), ("error", &error)]),
+            None => t(what),
         }),
         freed_bytes: None,
+        stale_kind: None,
     }
 }
 
@@ -187,15 +189,15 @@ fn recovered_audits(recovered: &Recovered, kind: PressureAuditKind) -> Vec<Press
     let resumed = recovered
         .resumed
         .iter()
-        .map(|r| restored_audit(r.entry.key, r.error.as_ref().map(|e| e.reason.as_str()), "pausa retomada", kind));
+        .map(|r| restored_audit(r.entry.key, r.error.as_ref().map(|e| e.reason.as_str()), "pressure_be.recovered.resumed", kind));
     let uncapped = recovered
         .uncapped
         .iter()
-        .map(|r| restored_audit(r.entry.key, r.error.as_ref().map(|e| e.reason.as_str()), "teto de CPU tirado", kind));
+        .map(|r| restored_audit(r.entry.key, r.error.as_ref().map(|e| e.reason.as_str()), "pressure_be.recovered.uncapped", kind));
     let restored = recovered
         .restored
         .iter()
-        .map(|r| restored_audit(r.entry.key, r.error.as_ref().map(|e| e.reason.as_str()), "prioridade devolvida", kind));
+        .map(|r| restored_audit(r.entry.key, r.error.as_ref().map(|e| e.reason.as_str()), "pressure_be.recovered.restored", kind));
     resumed.chain(uncapped).chain(restored).collect()
 }
 
@@ -261,12 +263,12 @@ pub fn command(app: &AppHandle, command: LadderCommand) -> Result<CommandOutcome
     {
         let state = app.state::<PressureState>();
         let wake = lock(&state.wake);
-        let wake = wake.as_ref().ok_or_else(|| "O monitor de pressão ainda não começou.".to_string())?;
-        wake.send(Wake::Command(command, reply)).map_err(|_| "O monitor de pressão parou.".to_string())?;
+        let wake = wake.as_ref().ok_or_else(|| t("pressure_be.monitor.not_started"))?;
+        wake.send(Wake::Command(command, reply)).map_err(|_| t("pressure_be.monitor.stopped"))?;
     }
     answer
         .recv_timeout(Duration::from_secs(10))
-        .map_err(|_| "O monitor de pressão não respondeu a tempo.".to_string())?
+        .map_err(|_| t("pressure_be.monitor.timed_out"))?
 }
 
 #[cfg(windows)]
@@ -317,7 +319,7 @@ impl LoopState {
             LadderCommand::Brake(id) => self.ladder.brake(&id, now, &config)?,
             LadderCommand::Release(id) => self.ladder.release(&id, now, &config)?,
             LadderCommand::UndoAuto => {
-                let target = self.ladder.auto_target().map(|tree| tree.id.clone()).ok_or_else(|| "O freio já saiu.".to_string())?;
+                let target = self.ladder.auto_target().map(|tree| tree.id.clone()).ok_or_else(|| t("ladder_be.brake_gone"))?;
                 self.ladder.release(&target, now, &config)?
             }
             LadderCommand::Pause(id) => self.ladder.pause(&id, now)?,
@@ -364,13 +366,13 @@ impl LoopState {
 /// janelas.
 fn tick(app: &AppHandle, monitor: &mut PressureMonitor, sampler: &mut Sampler, reader: &mut Option<ProcessReader>, run: &mut LoopState) {
     let now = now_ms();
-    let sample = sampler.read(now).map_err(|err| format!("o Windows não devolveu a memória e a CPU ({err})"));
+    let sample = sampler.read(now).map_err(|err| t_with("pressure_be.sample_failed", &[("err", &err)]));
     if reader.is_none() {
         *reader = ProcessReader::new().ok();
     }
     let table = match reader.as_mut() {
         Some(reader) => reader.read(),
-        None => Err("o leitor de processos não abriu".to_string()),
+        None => Err(t("pressure_be.processes.reader_failed")),
     };
     let tools = table.as_ref().ok().map(autoclean::running_tools);
     let state = app.state::<PressureState>();
@@ -513,7 +515,7 @@ fn follow_emergency(
                 EmergencyEvent::Skipped { reason, .. } | EmergencyEvent::Refused { reason, .. } => Some(reason.clone()),
                 _ => None,
             }) {
-                Some(reason) => Err(format!("Nada foi encerrado: {reason}.")),
+                Some(reason) => Err(t_with("emergency_be.kill_now_skipped", &[("reason", &reason)])),
                 None => Ok(CommandOutcome::Done),
             },
             Err(err) => Err(err),

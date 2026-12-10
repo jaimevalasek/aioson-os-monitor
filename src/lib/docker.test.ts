@@ -1,6 +1,24 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { CompactionResult, DockerStatus, PruneOptionView } from './api';
-import { compactionGain, defaultSelection, effectiveStage, hasPairWarning, initialStage, isContainerListKnown, selectionBytes, stepClass, stopConsequence, stopLabel } from './docker';
+import {
+  compactConsequence,
+  compactionGain,
+  compactTitle,
+  defaultSelection,
+  effectiveStage,
+  hasPairWarning,
+  initialStage,
+  isContainerListKnown,
+  pruneConsequence,
+  pruneTitle,
+  selectionBytes,
+  stepClass,
+  stopConsequence,
+  stopLabel,
+  stopTitle,
+  textSlots,
+} from './docker';
+import { applyLanguage } from './i18n.svelte';
 
 const GB = 1024 ** 3;
 
@@ -129,5 +147,39 @@ describe('Docker stop modal with an engine that does not answer', () => {
     expect(isContainerListKnown('notInstalled')).toBe(true);
     expect(isContainerListKnown('unreachable')).toBe(false);
     expect(isContainerListKnown('starting')).toBe(false);
+  });
+});
+
+describe('AC-app-i18n-06 Docker modal copy in English', () => {
+  afterEach(() => applyLanguage('pt-BR'));
+
+  it('the stop, prune and compact modals read in English, with plurals', () => {
+    applyLanguage('en');
+    expect(stopConsequence(['db', 'web'], ['Ubuntu'])).toBe(
+      '2 containers will stop, and all WSL distros stop too (Ubuntu). Nothing is deleted: they come back when you restart Docker in step 4.',
+    );
+    expect(stopConsequence(['db'], [])).toContain('1 container will stop, and all WSL distros stop too.');
+    expect(stopConsequence([], ['docker-desktop'], false)).toContain('the engine did not answer to list them');
+    expect(stopLabel(['db'])).toBe('Stop 1 container');
+    expect(stopLabel([])).toBe('Stop Docker and WSL');
+    expect(stopTitle()).toBe('Stop Docker and WSL now?');
+    expect(pruneTitle(0)).toMatch(/^Clean .+ inside Docker\?$/);
+    expect(pruneConsequence()).toContain('This cannot be undone');
+    expect(compactTitle()).toBe("Compact Docker's virtual disk?");
+    expect(compactConsequence()).toContain('Windows will ask for administrator permission');
+  });
+
+  it('switching back to pt-BR brings the Portuguese copy back', () => {
+    applyLanguage('en');
+    applyLanguage('pt-BR');
+    expect(stopLabel(['db', 'web'])).toBe('Parar 2 containers');
+  });
+
+  it('textSlots splits a text around its slots so markup can fill them', () => {
+    expect(textSlots('Open {path} now.')).toEqual([
+      { text: 'Open ', slot: null },
+      { text: '{path}', slot: 'path' },
+      { text: ' now.', slot: null },
+    ]);
   });
 });

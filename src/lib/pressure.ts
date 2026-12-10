@@ -5,11 +5,17 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { get, writable } from 'svelte/store';
 import { bytesToGb, formatClock, formatGbNumber } from './format';
+import { t } from './i18n.svelte';
 
 export type MemoryState = 'normal' | 'attention' | 'critical' | 'emergency';
 export type CpuState = 'normal' | 'saturated' | 'emergency';
 export type TreeKind = 'work' | 'agent' | 'database' | 'play';
 export type StaleKind = 'orphan' | 'forgotten' | 'duplicate';
+/**
+ * De onde veio a árvore, como código: só `agent` (sessão de uma CLI de agente) recebe o aviso.
+ * As decisões leem isto, nunca o texto de `origin`, que segue o idioma (RULE-app-i18n-07).
+ */
+export type OriginKind = 'agent' | 'terminal' | 'closedTerminal' | 'play';
 /** `preventive`: abaixo do normal, sem Efficiency mode; `brake`: degrau 1 ou "Frear". */
 export type BrakeLevel = 'preventive' | 'brake';
 /** `ai`: a IA conselheira escolheu e o app validou ("sugerido pela IA"). */
@@ -60,6 +66,7 @@ export interface WorkTree {
   growthMbPerMin: number;
   ports: number[];
   origin: string | null;
+  originKind: OriginKind | null;
   guard: string | null;
   stale: StaleMark | null;
   isBuildOrTest: boolean;
@@ -161,6 +168,7 @@ export interface EmergencyTarget {
   memoryBytes: number;
   growthMbPerMin: number;
   origin: string | null;
+  originKind: OriginKind | null;
 }
 
 export interface CountdownView {
@@ -457,11 +465,25 @@ export function startPressureState(): () => void {
 
 // ---------- textos ----------
 
+/** The memory state in the active language ("normal", "atenção"/"attention", ...). */
+export function memoryStateLabel(state: MemoryState): string {
+  return t(`pressure.memory_state.${state}`);
+}
+
+/** Same labels as a map: each read goes through the catalog, so markup re-renders on a language switch. */
 export const MEMORY_STATE_LABEL: Record<MemoryState, string> = {
-  normal: 'normal',
-  attention: 'atenção',
-  critical: 'crítico',
-  emergency: 'emergência',
+  get normal() {
+    return memoryStateLabel('normal');
+  },
+  get attention() {
+    return memoryStateLabel('attention');
+  },
+  get critical() {
+    return memoryStateLabel('critical');
+  },
+  get emergency() {
+    return memoryStateLabel('emergency');
+  },
 };
 
 /** Classe do chip (`.chip.ok`, `.chip.warn`, `.chip.crit`). */
@@ -491,8 +513,8 @@ export function formatPct(pct: number): string {
  */
 export function memorySourceText(sample: Pick<SampleView, 'physicalPct' | 'commitPct'>): string {
   return sample.commitPct > sample.physicalPct
-    ? `confirmada (física ${formatPct(sample.physicalPct)}%)`
-    : `física (confirmada ${formatPct(sample.commitPct)}%)`;
+    ? t('pressure.source.commit', { physical: formatPct(sample.physicalPct) })
+    : t('pressure.source.physical', { commit: formatPct(sample.commitPct) });
 }
 
 /** `6,8 GB`. */
@@ -511,36 +533,37 @@ export function formatAge(secs: number): string {
 /** Crescimento: acima de 50 MB/min, `+210 MB/min`; abaixo, estável. */
 export function formatGrowth(mbPerMin: number): { text: string; isRising: boolean } {
   if (mbPerMin > 50) return { text: `+${Math.round(mbPerMin)} MB/min`, isRising: true };
-  return { text: 'estável', isRising: false };
+  return { text: t('pressure.growth.stable'), isRising: false };
 }
 
 /** A frase sob o número da memória na régua. */
 export function memoryNote(view: PressureView): string {
-  const t = view.thresholds;
+  const limits = view.thresholds;
   switch (view.memoryState) {
     case 'emergency':
-      return `Emergência: ${formatPct(t.emergencyPct)}% ou mais há 10 s.`;
+      return t('pressure.memory_note.emergency', { pct: formatPct(limits.emergencyPct) });
     case 'critical':
       return view.episodeStartedAtMs !== null
-        ? `Crítico desde ${formatClock(view.episodeStartedAtMs)}: acima de ${formatPct(t.criticalPct)}%.`
-        : `Crítico: acima de ${formatPct(t.criticalPct)}%.`;
+        ? t('pressure.memory_note.critical_since', { clock: formatClock(view.episodeStartedAtMs), pct: formatPct(limits.criticalPct) })
+        : t('pressure.memory_note.critical', { pct: formatPct(limits.criticalPct) });
     case 'attention':
-      return 'Atenção: o app observa e ainda não age.';
+      return t('pressure.memory_note.attention');
     default:
-      return `Abaixo de ${formatPct(t.attentionPct)}%: nada a fazer.`;
+      return t('pressure.memory_note.normal', { pct: formatPct(limits.attentionPct) });
   }
 }
 
 /** "CPU ≥ 90% há 2 min" ou "CPU dentro do normal". */
 export function cpuNote(view: PressureView, nowMs: number): string {
-  const t = view.thresholds;
-  if (view.cpuState === 'emergency') return `CPU em emergência (≥ 98% com o freio)`;
+  const limits = view.thresholds;
+  if (view.cpuState === 'emergency') return t('pressure.cpu_note.emergency');
   if (view.cpuHighSinceMs !== null) {
     const minutes = Math.floor((nowMs - view.cpuHighSinceMs) / 60_000);
     const since = minutes >= 1 ? `${minutes} min` : `${Math.max(1, Math.round((nowMs - view.cpuHighSinceMs) / 1000))} s`;
-    return `CPU ≥ ${formatPct(t.cpuSaturatedPct)}% há ${since}${view.cpuState === 'saturated' ? ' (saturada)' : ''}`;
+    const key = view.cpuState === 'saturated' ? 'pressure.cpu_note.high_saturated' : 'pressure.cpu_note.high';
+    return t(key, { pct: formatPct(limits.cpuSaturatedPct), since });
   }
-  return 'CPU dentro do normal';
+  return t('pressure.cpu_note.normal');
 }
 
 export function isPressured(view: PressureView): boolean {
@@ -550,7 +573,7 @@ export function isPressured(view: PressureView): boolean {
 /** Rótulo de um grupo de fora do Play: `chrome · 26 processos`. */
 export function outsideLabel(group: OutsideGroup): string {
   const name = group.name.replace(/\.exe$/i, '');
-  return group.count > 1 ? `${name} · ${group.count} processos` : name;
+  return group.count > 1 ? t('pressure.outside.label', { name, count: group.count }) : name;
 }
 
 /** An outside group is heavy from 1 GB: the same line as the Rust `HEAVY_BYTES` ("trabalho pesado"). */
@@ -563,11 +586,11 @@ export function heavyOutside(groups: OutsideGroup[]): OutsideGroup[] {
 
 /** Motivo de proteção e de origem no detalhe da árvore. */
 export function treeWhy(tree: WorkTree): string | null {
-  if (tree.guard) return `Protegido por padrão (${tree.guard}): nunca é pausado nem encerrado, nem na emergência. Só o freio é permitido.`;
-  if (tree.neverTouch) return 'Na sua lista "nunca tocar". Só o freio é permitido.';
+  if (tree.guard) return t('pressure.why.guard', { guard: tree.guard });
+  if (tree.neverTouch) return t('pressure.why.never_touch');
   if (tree.stale) return `${tree.stale.reason.charAt(0).toUpperCase()}${tree.stale.reason.slice(1)}.`;
-  if (tree.origin && tree.origin !== 'terminal do Play') return `Iniciado por ${tree.origin}. Se for encerrado, essa sessão recebe o aviso.`;
-  if (tree.origin) return 'Iniciado num terminal do Play.';
+  if (tree.origin && tree.originKind !== 'terminal') return t('pressure.why.agent', { origin: tree.origin });
+  if (tree.origin) return t('pressure.why.terminal');
   return null;
 }
 
@@ -581,13 +604,11 @@ export function cliLabel(cli: string): string {
 export function noticeStateText(notice: NoticeView): string {
   switch (notice.state) {
     case 'waiting':
-      return 'aguardando o próximo comando da sessão';
+      return t('pressure.notice.waiting');
     case 'delivered':
-      return `entregue a ${cliLabel(notice.cli)} às ${formatClock(notice.deliveredAtMs ?? notice.createdAtMs)}`;
+      return t('pressure.notice.delivered', { cli: cliLabel(notice.cli), clock: formatClock(notice.deliveredAtMs ?? notice.createdAtMs) });
     default:
-      return notice.reason === 'noHook'
-        ? `não entregue: o aviso não está instalado no ${cliLabel(notice.cli)}`
-        : 'não entregue: a sessão não rodou nenhum comando em 30 min';
+      return notice.reason === 'noHook' ? t('pressure.notice.no_hook', { cli: cliLabel(notice.cli) }) : t('pressure.notice.expired');
   }
 }
 

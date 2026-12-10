@@ -14,6 +14,7 @@ use std::path::{Component, Path, PathBuf, Prefix};
 
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::{self, decimal};
 use crate::monitor::crossing::BYTES_PER_GB;
 use crate::monitor::disk;
 use crate::scan::project::DAY_MS;
@@ -69,25 +70,21 @@ pub fn drive_label(dir: &Path) -> String {
     }
 }
 
-/// Tamanho para as mensagens do backend: `512 MB`, `1,2 GB`.
+/// Tamanho para as mensagens do backend: `512 MB`, `1,2 GB` (pt-BR) / `1.2 GB` (en).
 pub fn size_text(bytes: u64) -> String {
     let gb = bytes as f64 / BYTES_PER_GB;
-    if gb < 1.0 {
-        format!("{} MB", (gb * 1024.0).ceil() as u64)
-    } else {
-        format!("{gb:.1} GB").replace('.', ",")
-    }
+    if gb < 1.0 { format!("{} MB", (gb * 1024.0).ceil() as u64) } else { format!("{} GB", decimal(gb, 1)) }
 }
 
 /// Por que o destino não pode ser usado agora (o drive não existe ou o caminho não é absoluto).
 pub fn unavailable_reason(dir: &Path) -> Option<String> {
     if !dir.is_absolute() {
-        return Some(format!("a pasta da quarentena não é um caminho absoluto ({})", dir.display()));
+        return Some(i18n::t_with("quarantine_op.not_absolute", &[("path", &dir.display())]));
     }
     let root = dir.ancestors().last().unwrap_or(dir);
     match fs::metadata(root) {
         Ok(_) => None,
-        Err(_) => Some(format!("o {} não está disponível", drive_label(dir))),
+        Err(_) => Some(i18n::t_with("quarantine_op.drive_unavailable", &[("drive", &drive_label(dir))])),
     }
 }
 
@@ -103,11 +100,9 @@ pub fn destination_problem(dir: &Path, needed: u64, free_space: &dyn Fn(&Path) -
         return Some(reason);
     }
     match free_space(dir) {
-        Some(free) if free < needed => Some(format!(
-            "sem espaço no {} (precisa de {}, tem {})",
-            drive_label(dir),
-            size_text(needed),
-            size_text(free)
+        Some(free) if free < needed => Some(i18n::t_with(
+            "quarantine_op.no_space",
+            &[("drive", &drive_label(dir)), ("needed", &size_text(needed)), ("free", &size_text(free))],
         )),
         _ => None,
     }
@@ -119,7 +114,7 @@ pub fn prepare_destination(dir: &Path, needed: u64, free_space: &dyn Fn(&Path) -
         return Err(reason);
     }
     fs::create_dir_all(dir)
-        .map_err(|err| format!("não foi possível criar a pasta da quarentena no {} ({err})", drive_label(dir)))
+        .map_err(|err| i18n::t_with("quarantine_op.create_failed", &[("drive", &drive_label(dir)), ("err", &err)]))
 }
 
 pub fn batch_dir(root: &Path, batch_id: &str) -> PathBuf {

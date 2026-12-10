@@ -30,8 +30,9 @@ use super::journal::{ActionJournal, CapEntry};
 use super::ladder::{Decider, TreeRef};
 use super::process_kind::{COMPILERS, RUNNER_LABELS};
 use super::relief::{may_pause_or_kill, terminate_members};
-use super::trees::{OutsideGroup, TreeKind, TreeMember, WorkTree};
+use super::trees::{OriginKind, OutsideGroup, TreeKind, TreeMember, WorkTree};
 use crate::app_state::lock;
+use crate::i18n::{t, t_with};
 
 /// Contagem fixa no MVP: 15 s para "Cancelar".
 pub const COUNTDOWN_MS: u64 = 15_000;
@@ -73,6 +74,7 @@ pub struct EmergencyTarget {
     pub growth_mb_per_min: f64,
     /// A sessão de origem ("claude · sessão do aioson-os-monitor"), que recebe o aviso.
     pub origin: Option<String>,
+    pub origin_kind: Option<OriginKind>,
     /// Os processos a encerrar, a raiz primeiro.
     #[serde(skip)]
     pub keys: Vec<ProcessKey>,
@@ -93,6 +95,7 @@ impl EmergencyTarget {
             memory_bytes: tree.memory_bytes,
             growth_mb_per_min: tree.growth_mb_per_min,
             origin: tree.origin.clone(),
+            origin_kind: tree.origin_kind,
             keys,
         }
     }
@@ -104,6 +107,7 @@ impl EmergencyTarget {
             memory_bytes: 0,
             growth_mb_per_min: 0.0,
             origin: tree.origin.clone(),
+            origin_kind: tree.origin_kind,
             keys: vec![member.key],
         }
     }
@@ -308,13 +312,13 @@ impl Emergency {
         }
         self.fresh = input.classification.is_some() && input.trees.is_some();
         let Some(classification) = input.classification else {
-            self.disarm(now, "sem leitura de memória e CPU, a contagem foi desarmada", &mut events);
+            self.disarm(now, &t("emergency_be.disarmed.no_reading"), &mut events);
             self.kind = None;
             self.culprit = None;
             return events;
         };
         if input.trees.is_none() {
-            self.disarm(now, "sem leitura dos processos, a contagem foi desarmada", &mut events);
+            self.disarm(now, &t("emergency_be.disarmed.no_processes"), &mut events);
             self.culprit = None;
             return events;
         }
@@ -327,12 +331,12 @@ impl Emergency {
             None
         };
         let Some(kind) = self.kind else {
-            self.disarm(now, "a emergência passou antes dos 15 s", &mut events);
+            self.disarm(now, &t("emergency_be.disarmed.passed"), &mut events);
             self.culprit = None;
             return events;
         };
         if self.countdown.as_ref().is_some_and(|c| c.kind != kind) {
-            self.disarm(now, "a emergência mudou de memória para CPU (ou o contrário)", &mut events);
+            self.disarm(now, &t("emergency_be.disarmed.kind_changed"), &mut events);
         }
         self.culprit = self.pick(kind, now);
         if let Some(countdown) = &self.countdown {
@@ -449,21 +453,21 @@ impl Emergency {
     /// (PID e horário de criação), ainda fora do "nunca tocar".
     fn check(&self, countdown: &CountdownView) -> Result<(), String> {
         if !self.fresh {
-            return Err("sem leitura boa da memória e dos processos agora".to_string());
+            return Err(t("emergency_be.check.no_reading"));
         }
         if self.kind != Some(countdown.kind) {
-            return Err("a emergência passou antes de encerrar".to_string());
+            return Err(t("emergency_be.check.passed"));
         }
         let target = &countdown.target;
         let tree = self
             .trees
             .iter()
             .find(|tree| tree.id == target.tree.id)
-            .ok_or_else(|| "o alvo mudou ou já terminou".to_string())?;
+            .ok_or_else(|| t("emergency_be.check.target_changed"))?;
         may_pause_or_kill(tree, &self.config).map_err(|reason| reason.trim_end_matches('.').to_string())?;
-        let root = target.keys.first().ok_or_else(|| "o alvo já terminou".to_string())?;
+        let root = target.keys.first().ok_or_else(|| t("emergency_be.check.target_ended"))?;
         if !tree.members.iter().any(|m| m.key == *root) {
-            return Err("o alvo mudou ou já terminou".to_string());
+            return Err(t("emergency_be.check.target_changed"));
         }
         Ok(())
     }
@@ -533,7 +537,7 @@ impl Emergency {
                 }
             }
             Err(None) => {
-                let reason = if target.keys.is_empty() { "o alvo já terminou" } else { "o app está fechando" }.to_string();
+                let reason = t(if target.keys.is_empty() { "emergency_be.check.target_ended" } else { "emergency_be.skipped.app_closing" });
                 self.skipped = Some(SkippedView { at_ms: now, target: target.tree.clone(), reason: reason.clone() });
                 events.push(EmergencyEvent::Skipped { kind, target, decided_by, reason });
             }
@@ -579,7 +583,7 @@ impl Emergency {
         let entry = CapEntry { key: root, tree_id: tree.id.clone(), job_name: job_name.clone(), capped_at_ms: now };
         let result = journal
             .record_cap(entry)
-            .map_err(|err| format!("não deu para gravar o diário de ações ({err}); nada foi feito"))
+            .map_err(|err| t_with("pressure_be.journal_failed_nothing_done", &[("err", &err)]))
             .and_then(|()| self.control.cap_cpu(root, &members, CPU_CAP_PCT).map_err(|err| err.reason));
         match result {
             Ok(_) => {
@@ -611,7 +615,7 @@ impl Emergency {
 
     /// "Cancelar": desarma, registra quem cancelou e arma de novo em 2 min (AC-PG-22).
     pub fn cancel(&mut self, now: u64) -> Result<Vec<EmergencyEvent>, String> {
-        let countdown = self.countdown.take().ok_or_else(|| "A contagem já terminou.".to_string())?;
+        let countdown = self.countdown.take().ok_or_else(|| t("emergency_be.countdown_over"))?;
         let rearm_at_ms = now + REARM_AFTER_CANCEL_MS;
         self.cancelled = Some(CancelledView { at_ms: now, rearm_at_ms, target: countdown.target.tree.clone() });
         Ok(vec![EmergencyEvent::Cancelled { kind: countdown.kind, target: countdown.target, rearm_at_ms }])
@@ -620,7 +624,7 @@ impl Emergency {
     /// "Encerrar agora": a mesma conferência, sem esperar os 15 s.
     pub fn kill_now(&mut self, now: u64) -> Result<Vec<EmergencyEvent>, String> {
         if self.countdown.is_none() {
-            return Err("A contagem já terminou.".to_string());
+            return Err(t("emergency_be.countdown_over"));
         }
         let mut events = Vec::new();
         self.execute(Decider::Owner, now, &mut events);
@@ -630,7 +634,7 @@ impl Emergency {
     /// "Desfazer" do teto de CPU: o teto não volta sozinho neste episódio.
     pub fn uncap(&mut self, tree_id: &str) -> Result<Vec<EmergencyEvent>, String> {
         if self.cap.as_ref().is_none_or(|cap| cap.tree.id != tree_id) {
-            return Err("O teto de CPU já saiu.".to_string());
+            return Err(t("emergency_be.cap_gone"));
         }
         let mut events = Vec::new();
         self.cap_blocked = true;

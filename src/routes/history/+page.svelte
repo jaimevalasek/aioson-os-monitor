@@ -9,6 +9,7 @@
   import { AUTO_TRIGGER_LABEL, isAutomatic } from '$lib/auto-clean';
   import { batchCounts, batchItemTitle, itemSizeText, itemStatusText, leftCount, TRIGGER_LABEL } from '$lib/batch';
   import { displayPath, formatBytes, formatDateTime } from '$lib/format';
+  import { t } from '$lib/i18n.svelte';
   import { QUARANTINE_EVENT_LABEL, formatDate } from '$lib/quarantine';
 
   const filterId = $derived(page.url.searchParams.get('batch'));
@@ -26,37 +27,37 @@
 
 <div class="page-head">
   <div>
-    <h1>Limpezas anteriores</h1>
+    <h1>{t('history.heading')}</h1>
     {#if $history.length === 0}
-      <p class="page-ctx">histórico</p>
+      <p class="page-ctx">{t('history.context')}</p>
     {:else}
-      <p class="page-ctx">histórico · auditoria local</p>
-      <p>Somente leitura. Cada linha guarda o que saiu, quando, quanto e por qual regra. Clique numa linha para ver os itens.</p>
+      <p class="page-ctx">{t('history.context_audit')}</p>
+      <p>{t('history.intro')}</p>
     {/if}
   </div>
 </div>
 
 {#if $history.length === 0 && $quarantineLog.length === 0}
   <section class="panel empty-state" data-state="empty" data-aioson-id="history-empty">
-    <h2 class="voice-human">Nenhuma limpeza ainda.</h2>
-    <p>Cada lote que você confirmar, e cada limpeza automática do regenerável, aparece aqui, com o que saiu, o que foi pulado e por qual regra.</p>
+    <h2 class="voice-human">{t('dashboard.last_cleanup.empty')}</h2>
+    <p>{t('history.empty')}</p>
   </section>
 {:else}
   {#if filterId}
     <div class="history-filter" data-aioson-id="history-filter">
-      <span class="mono muted">{batches.length > 0 ? 'um lote' : 'esse lote não está no histórico'}</span>
-      <a class="btn ghost sm" href="/history" onclick={() => (pickedId = undefined)}>Ver todas as limpezas</a>
+      <span class="mono muted">{t(batches.length > 0 ? 'history.filter.one' : 'history.filter.missing')}</span>
+      <a class="btn ghost sm" href="/history" onclick={() => (pickedId = undefined)}>{t('history.filter.all')}</a>
     </div>
   {/if}
   <div class="tbl-wrap" data-state="ready">
-    <table class="tbl" aria-label="Lotes de limpeza" data-aioson-id="history-table">
+    <table class="tbl" aria-label={t('history.table_aria')} data-aioson-id="history-table">
       <thead>
         <tr>
-          <th>Quando</th>
-          <th>Gatilho</th>
-          <th class="hide-sm-col">Itens</th>
-          <th class="hide-sm-col">Pulados</th>
-          <th style="text-align: right">Liberado</th>
+          <th>{t('history.col.when')}</th>
+          <th>{t('history.col.trigger')}</th>
+          <th class="hide-sm-col">{t('history.col.items')}</th>
+          <th class="hide-sm-col">{t('history.col.skipped')}</th>
+          <th style="text-align: right">{t('history.col.freed')}</th>
         </tr>
       </thead>
       <tbody>
@@ -71,7 +72,7 @@
                 class="row-toggle"
                 type="button"
                 aria-expanded={isOpen}
-                title="Ver os itens deste lote"
+                title={t('history.row_toggle')}
                 onclick={(event) => {
                   event.stopPropagation();
                   toggle(batch.id);
@@ -81,21 +82,23 @@
               >
             </td>
             <td data-aioson-id="hist-trigger-{batch.id}">
-              {#if isAutomatic(batch)}<span class="chip auto-chip">automático</span>{/if}
+              {#if isAutomatic(batch)}<span class="chip auto-chip">{t('history.automatic')}</span>{/if}
               {isAutomatic(batch) ? AUTO_TRIGGER_LABEL[batch.trigger] : TRIGGER_LABEL[batch.trigger]}{batch.status === 'cancelled'
-                ? ' · cancelada'
+                ? ` · ${t('history.cancelled')}`
                 : batch.status === 'interrupted'
-                  ? ' · interrompida'
+                  ? ` · ${t('batch.outcome.interrupted')}`
                   : ''}
             </td>
-            <td class="hide-sm-col">{counts.total} ({counts.deleted} apagados, {counts.quarantined} quarentena)</td>
+            <td class="hide-sm-col"
+              >{t('history.items_cell', { total: counts.total, deleted: counts.deleted, quarantined: counts.quarantined })}</td
+            >
             <td class="hide-sm-col">{leftCount(counts)}</td>
             <td class="r">{formatBytes(batch.freedBytes)}</td>
           </tr>
           {#if isOpen}
             <tr>
               <td colspan="5" style="background: var(--tinta-2)">
-                <ul class="exec-list" aria-label="Itens do lote" data-aioson-id="hist-items-{batch.id}">
+                <ul class="exec-list" aria-label={t('batch.items_aria')} data-aioson-id="hist-items-{batch.id}">
                   {#each batch.items as item (item.candidateId)}
                     <li class="exec-item hist-item" data-status={item.status} data-path={item.path}>
                       <div class="p">{batchItemTitle(item)}</div>
@@ -112,16 +115,16 @@
     </table>
   </div>
   {#if $quarantineLog.length > 0}
-    <div class="panel-head" style="margin-top: 24px"><h2>Saídas da quarentena</h2></div>
+    <div class="panel-head" style="margin-top: 24px"><h2>{t('history.quarantine_log.heading')}</h2></div>
     <div class="tbl-wrap">
-      <table class="tbl" aria-label="Saídas da quarentena" data-aioson-id="quarantine-log">
+      <table class="tbl" aria-label={t('history.quarantine_log.heading')} data-aioson-id="quarantine-log">
         <thead>
           <tr>
-            <th>Quando</th>
-            <th>O que aconteceu</th>
-            <th>Caminho original</th>
-            <th class="hide-sm-col">Regra</th>
-            <th style="text-align: right">Tamanho</th>
+            <th>{t('history.col.when')}</th>
+            <th>{t('history.quarantine_log.col_what')}</th>
+            <th>{t('quarantine.col.path')}</th>
+            <th class="hide-sm-col">{t('quarantine.col.rule')}</th>
+            <th style="text-align: right">{t('quarantine.col.size')}</th>
           </tr>
         </thead>
         <tbody>
@@ -130,9 +133,9 @@
               <td class="mono">{formatDateTime(event.atMs)}</td>
               <td
                 >{QUARANTINE_EVENT_LABEL[event.kind]}{event.kind === 'expired'
-                  ? ` · data fixada no lote (${formatDate(event.expiresAtMs)})`
+                  ? ` · ${t('history.quarantine_log.expired_on', { date: formatDate(event.expiresAtMs) })}`
                   : event.conflicts > 0
-                    ? ` · ${event.conflicts} ${event.conflicts === 1 ? 'conflito ficou' : 'conflitos ficaram'}`
+                    ? ` · ${t('history.quarantine_log.conflicts', { count: event.conflicts })}`
                     : ''}</td
               >
               <td class="p">{displayPath(event.path)}</td>

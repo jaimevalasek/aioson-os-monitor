@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use super::registry::RegistryDistro;
+use crate::i18n::t_with;
 
 /// Distro do Docker Desktop: o disco dela anda junto com o `docker_data.vhdx`.
 pub const DOCKER_DISTRO: &str = "docker-desktop";
@@ -68,7 +69,7 @@ pub fn list(distros: &[RegistryDistro], running: &[String], size_of: impl Fn(&Pa
                 is_running: running.iter().any(|r| r.eq_ignore_ascii_case(&distro.name)),
                 is_docker,
                 move_hint: (on_c && !is_docker).then(|| {
-                    format!("wsl --shutdown e depois wsl --manage {} --move D:\\WSL\\{} (WSL 2.5 ou mais novo)", distro.name, distro.name)
+                    t_with("docker_be.wsl.move_hint", &[("name", &distro.name)])
                 }),
             }
         })

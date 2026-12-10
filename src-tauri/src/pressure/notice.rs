@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use super::alerts::pct;
 use super::control::ProcessKey;
 use super::trees::WorkTree;
+use crate::i18n::{t, t_with};
 
 pub const NOTICES_FILE: &str = "session-notices.jsonl";
 /// Sem entrega em 30 min, o aviso fica "não entregue" (BR-14).
@@ -57,7 +58,7 @@ pub struct SessionNotice {
     pub tree: String,
     pub project: String,
     pub action: NoticeAction,
-    /// O texto entregue, em pt-BR, já sem segredos (RULE-09).
+    /// O texto entregue, no idioma em uso quando o aviso foi criado, já sem segredos (RULE-09).
     pub text: String,
 }
 
@@ -264,50 +265,62 @@ pub enum NoticeCause {
 /// "Repita com --workers=2 ou depois que o cargo build em aioson-play terminar."
 pub fn suggestion(label: &str, other: Option<&WorkTree>) -> String {
     let first = label.split_whitespace().next().unwrap_or_default();
-    let base = match first {
-        "playwright" | "npx" if label.contains("playwright") => "Repita com --workers=2",
-        "vitest" | "jest" => "Repita com --maxWorkers=2",
-        "cargo" => "Repita com -j 2",
-        _ => "Repita quando a memória baixar",
-    };
+    let base = t(match first {
+        "playwright" | "npx" if label.contains("playwright") => "session_notice.suggest.playwright",
+        "vitest" | "jest" => "session_notice.suggest.vitest",
+        "cargo" => "session_notice.suggest.cargo",
+        _ => "session_notice.suggest.later",
+    });
     match other {
-        Some(other) => format!("{base} ou depois que o {} em {} terminar.", other.label, other.project),
-        None => format!("{base}."),
+        Some(other) => t_with(
+            "session_notice.suggest.after_other",
+            &[("base", &base), ("tree", &other.label), ("project", &other.project)],
+        ),
+        None => t_with("session_notice.suggest.alone", &[("base", &base)]),
     }
 }
 
-/// O texto do aviso, em pt-BR: o que aconteceu, a métrica, o limiar e a sugestão.
+/// O texto do aviso no idioma em uso na hora em que é criado: o que aconteceu, a métrica, o
+/// limiar e a sugestão (AC-app-i18n-06).
 pub fn compose(tree: &WorkTree, cause: &NoticeCause, clock: &str, other: Option<&WorkTree>) -> String {
-    let what = format!("`{}` em {}", tree.label, tree.project);
-    let memory = |value: &Option<f64>| value.map(|m| format!(" (memória da máquina em {})", pct(m))).unwrap_or_default();
+    let what = t_with("session_notice.what", &[("tree", &tree.label), ("project", &tree.project)]);
+    let memory = |value: &Option<f64>| {
+        value.map(|m| format!(" {}", t_with("session_notice.machine_memory", &[("pct", &pct(m))]))).unwrap_or_default()
+    };
     match cause {
-        NoticeCause::MemoryEmergency { memory_pct, emergency_pct } => format!(
-            "Aioson OS Monitor: encerrei {what} às {clock}. A memória da máquina ficou em {} por 10 s (emergência a partir de {}). {}",
-            pct(*memory_pct),
-            pct(*emergency_pct),
-            suggestion(&tree.label, other)
+        NoticeCause::MemoryEmergency { memory_pct, emergency_pct } => t_with(
+            "session_notice.memory_emergency",
+            &[
+                ("what", &what),
+                ("clock", &clock),
+                ("memory", &pct(*memory_pct)),
+                ("emergency", &pct(*emergency_pct)),
+                ("suggestion", &suggestion(&tree.label, other)),
+            ],
         ),
-        NoticeCause::CpuRunaway { process, cpu_pct, emergency_pct } => format!(
-            "Aioson OS Monitor: encerrei o processo `{process}` de {what} às {clock}. A CPU da máquina ficou em {} por 5 min (emergência a partir de {}), e esse processo ocupava sozinho um núcleo inteiro havia 10 min sem ler nem gravar em disco. Confira se ele entrou em laço antes de repetir.",
-            pct(*cpu_pct),
-            pct(*emergency_pct)
+        NoticeCause::CpuRunaway { process, cpu_pct, emergency_pct } => t_with(
+            "session_notice.cpu_runaway",
+            &[("process", process), ("what", &what), ("clock", &clock), ("cpu", &pct(*cpu_pct)), ("emergency", &pct(*emergency_pct))],
         ),
-        NoticeCause::Stale { reason, memory_pct } => {
-            format!("Aioson OS Monitor: encerrei {what} às {clock}{}: {reason}.", memory(memory_pct))
-        }
-        NoticeCause::Owner { memory_pct } => format!(
-            "Aioson OS Monitor: o dono do PC encerrou {what} às {clock} pela Saúde do Aioson OS Monitor{}. {}",
-            memory(memory_pct),
-            suggestion(&tree.label, other)
+        NoticeCause::Stale { reason, memory_pct } => t_with(
+            "session_notice.stale",
+            &[("what", &what), ("clock", &clock), ("memory", &memory(memory_pct)), ("reason", reason)],
+        ),
+        NoticeCause::Owner { memory_pct } => t_with(
+            "session_notice.owner",
+            &[("what", &what), ("clock", &clock), ("memory", &memory(memory_pct)), ("suggestion", &suggestion(&tree.label, other))],
         ),
         NoticeCause::Paused { memory_pct, critical_pct, max_mins } => {
             let until = match other {
-                Some(other) => format!("o {} em {} terminar", other.label, other.project),
-                None => "a memória baixar".to_string(),
+                Some(other) => t_with("session_notice.until_other", &[("tree", &other.label), ("project", &other.project)]),
+                None => t("session_notice.until_memory"),
             };
-            let now = memory_pct.map(|m| format!(", porque a memória da máquina está em {} (crítico a partir de {})", pct(m), pct(*critical_pct))).unwrap_or_default();
-            format!(
-                "Aioson OS Monitor: pausei {what} às {clock} por no máximo {max_mins} min{now}. O comando continua sozinho quando {until}; não o repita enquanto ele estiver parado."
+            let now = memory_pct
+                .map(|m| t_with("session_notice.paused_now", &[("memory", &pct(m)), ("critical", &pct(*critical_pct))]))
+                .unwrap_or_default();
+            t_with(
+                "session_notice.paused",
+                &[("what", &what), ("clock", &clock), ("max_mins", max_mins), ("now", &now), ("until", &until)],
             )
         }
     }
@@ -330,7 +343,7 @@ pub fn for_tree(tree: &WorkTree, action: NoticeAction, cause: &NoticeCause, now_
     })
 }
 
-/// "HH:MM" no horário local do Windows.
+/// A hora local do Windows no formato do idioma em uso: `14:05` (pt-BR), `2:05 PM` (en).
 #[cfg(windows)]
 pub fn local_clock() -> String {
     #[repr(C)]
@@ -352,13 +365,13 @@ pub fn local_clock() -> String {
     let mut time = SystemTime::default();
     // SAFETY: `time` é um SYSTEMTIME na pilha.
     unsafe { GetLocalTime(&mut time) };
-    format!("{:02}:{:02}", time.hour, time.minute)
+    crate::i18n::clock(time.hour, time.minute)
 }
 
 #[cfg(not(windows))]
 pub fn local_clock() -> String {
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    format!("{:02}:{:02}", (secs / 3600) % 24, (secs / 60) % 60)
+    crate::i18n::clock(((secs / 3600) % 24) as u16, ((secs / 60) % 60) as u16)
 }
 
 // ---------- o modo do hook: `aioson-os-monitor.exe --session-notice --data-dir <pasta>` ----------

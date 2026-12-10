@@ -20,6 +20,7 @@ use aioson_os_monitor_lib::ai::{AiReviewState, AiStatus, Recommendation, ReviewO
 use aioson_os_monitor_lib::app_state::AppState;
 use aioson_os_monitor_lib::batch::{BatchProposal, ItemAction};
 use aioson_os_monitor_lib::history::{self, AUDIT_FILE, AuditEvent};
+use aioson_os_monitor_lib::i18n::{self, Catalog};
 use aioson_os_monitor_lib::scan::catalog::{self, Category};
 use aioson_os_monitor_lib::scan::walker::Measure;
 use aioson_os_monitor_lib::scan::{Candidate, ScanReport, apply_protection};
@@ -605,6 +606,51 @@ fn ac17_failed_provider_falls_back_to_the_other_when_enabled() {
     assert_eq!(outcome.state.status, AiStatus::Done);
     assert_eq!(outcome.state.provider, Some(AiProvider::Codex));
     assert!(outcome.reviews.values().all(|review| review.provider == AiProvider::Codex));
+}
+
+// ---------------------------------------------------------------- app-i18n: idioma da saída da IA
+
+/// AC-app-i18n-07: a explicação e o custo de regenerar são pedidos no idioma em uso, nomeado pelo
+/// nome e pela etiqueta do arquivo; as regras enviadas vão no mesmo idioma.
+#[test]
+fn ac_app_i18n_07_the_prompt_asks_for_explanation_and_regen_cost_in_the_active_language() {
+    let fx = Fixture::new("ai-language");
+    let report = machine(&fx);
+    let now = now_ms();
+    let built = payload::build(&report.candidates, now);
+
+    let english = i18n::with_language("en", || payload::prompt(&built, now));
+    assert!(english.contains("- explanation: no idioma English (en), até 200 caracteres"), "{english}");
+    assert!(english.contains("- regenCost: no idioma English (en), até 120 caracteres"), "{english}");
+    assert!(!english.contains("português do Brasil"));
+    assert!(english.contains("target folder with CACHEDIR.TAG and Cargo.toml in the parent"), "rule texts go in English");
+
+    let portuguese = i18n::with_language("pt-BR", || payload::prompt(&built, now));
+    assert!(portuguese.contains("- explanation: no idioma Português (Brasil) (pt-BR), até 200 caracteres"));
+    assert!(portuguese.contains("- regenCost: no idioma Português (Brasil) (pt-BR), até 120 caracteres"));
+    assert!(portuguese.contains("Pasta target com CACHEDIR.TAG e Cargo.toml no pai"));
+}
+
+/// AC-app-i18n-07: um idioma acrescentado depois é nomeado pelo próprio arquivo, sem código.
+#[test]
+fn ac_app_i18n_07_a_language_added_later_is_named_by_its_file() {
+    let catalog = Catalog::from_sources(&[("es", r#"{ "_meta": { "name": "Español" } }"#)]);
+    assert_eq!(catalog.language_label("es"), "Español (es)");
+    assert_eq!(i18n::with_language("en", i18n::output_language), "English (en)");
+    assert_eq!(i18n::with_language("pt-BR", i18n::output_language), "Português (Brasil) (pt-BR)");
+}
+
+/// AC-app-i18n-06: o aviso "Revisão por IA indisponível" sai no idioma em uso; o nome do
+/// provedor fica igual (AC-app-i18n-15).
+#[test]
+fn ac_app_i18n_06_the_unavailable_reason_follows_the_language() {
+    let fx = Fixture::new("ai-unavailable-en");
+    let report = machine(&fx);
+    let runner = FakeRunner::new(&[]);
+    let outcome = i18n::with_language("en", || {
+        run_review(&request(&report, AiProvider::Claude, true, Duration::from_secs(120)), &runner, &AtomicBool::new(false))
+    });
+    assert_eq!(outcome.state.reason.as_deref(), Some("Claude Code is not installed and Codex is not installed."));
 }
 
 #[test]

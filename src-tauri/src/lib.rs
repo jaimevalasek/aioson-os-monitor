@@ -5,6 +5,7 @@ pub mod batch;
 pub mod docker;
 pub mod elevated;
 pub mod history;
+pub mod i18n;
 pub mod monitor;
 pub mod pressure;
 pub mod quarantine;
@@ -64,6 +65,12 @@ fn set_theme(app: AppHandle, theme: Theme) -> Result<SettingsView, String> {
     settings_service::set_theme(&app, theme)
 }
 
+/// "Idioma" em Configurações (AC-app-i18n-04): grava e troca todas as janelas e a bandeja na hora.
+#[tauri::command]
+fn set_language(app: AppHandle, language: String) -> Result<SettingsView, String> {
+    settings_service::set_language(&app, &language)
+}
+
 /// Raízes da varredura e caminhos protegidos só se adicionam e removem (AC-46).
 #[tauri::command]
 fn add_scan_root(app: AppHandle, path: String) -> Result<SettingsView, String> {
@@ -94,7 +101,7 @@ fn get_tour_done(state: State<'_, AppState>) -> bool {
 
 #[tauri::command]
 fn mark_tour_done(state: State<'_, AppState>) -> Result<(), String> {
-    settings::store::mark_tour_done(state.data_dir()).map_err(|err| format!("Não deu para gravar o fim do tour ({err})."))
+    settings::store::mark_tour_done(state.data_dir()).map_err(|err| i18n::t_with("app.error.tour_save", &[("err", &err)]))
 }
 
 #[tauri::command]
@@ -334,7 +341,7 @@ fn get_session_notice_status() -> Vec<HookStatus> {
 /// "Instalar", confirmado no modal: mescla a entrada do Aioson OS Monitor no arquivo da CLI.
 #[tauri::command(async)]
 fn install_session_notice(app: AppHandle, cli: AgentCli) -> Result<Vec<HookStatus>, String> {
-    let exe = std::env::current_exe().map_err(|err| format!("não deu para achar o Aioson OS Monitor ({err})"))?;
+    let exe = std::env::current_exe().map_err(|err| i18n::t_with("app.error.exe_not_found", &[("err", &err)]))?;
     let data_dir = app.state::<AppState>().data_dir().to_path_buf();
     hook_install::install(cli, &exe, &data_dir)?;
     pressure_service::refresh(&app);
@@ -400,6 +407,9 @@ fn remove_never_touch(app: AppHandle, label: String) -> Result<PressureSettingsV
 /// Estado do app, recuperação do que ficou pela metade, primeira leitura, bandeja e janelas.
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let data_dir = settings::store::resolve_data_dir(app.path().app_data_dir()?);
+    // O idioma (escolha gravada ou o do Windows) vale antes de qualquer texto: a bandeja, as
+    // notificações e o aviso do arquivo de configurações já saem nele (RULE-app-i18n-01).
+    i18n::apply(settings::store::load(&data_dir).settings.language.as_deref());
     let loaded = settings::store::load(&data_dir);
     app.manage(PressureState::new(&data_dir));
     app.manage(AwayState::new(&data_dir));
@@ -435,6 +445,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         let builder = if starts_in_tray && config.label == tray::MAIN_WINDOW { builder.visible(false) } else { builder };
         builder.build()?;
     }
+    tray::apply_window_titles(app.handle());
     // A entrada do início com o Windows segue o interruptor salvo; o padrão é ligado (AC-44, AC-49).
     let start_with_windows = app.state::<AppState>().settings().start_with_windows;
     if let Err(err) = settings::autostart::sync(app.handle(), start_with_windows) {
@@ -485,6 +496,7 @@ pub fn run() {
             save_settings,
             check_quarantine_dir,
             set_theme,
+            set_language,
             add_scan_root,
             remove_scan_root,
             add_protected_path,

@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{AiProvider, Settings};
+use crate::i18n::{t, t_with, threshold};
 use crate::scan::protect;
 
 pub const WARNING_MIN_GB: f64 = 1.0;
@@ -71,11 +72,6 @@ fn field_error(field: &'static str, message: impl Into<String>) -> FieldError {
     FieldError { field, message: message.into() }
 }
 
-/// GB com uma casa e vírgula decimal, como a máscara mostra.
-pub fn gb_label(value: f64) -> String {
-    if value.fract() == 0.0 { format!("{value:.0}") } else { format!("{value:.1}").replace('.', ",") }
-}
-
 /// No máximo uma casa decimal (a máscara aceita "12,5", não "12,55").
 fn has_one_decimal_at_most(value: f64) -> bool {
     value.is_finite() && ((value * 10.0).round() - value * 10.0).abs() < 1e-9
@@ -83,43 +79,42 @@ fn has_one_decimal_at_most(value: f64) -> bool {
 
 pub fn warning_error(warning_gb: f64) -> Option<String> {
     if !has_one_decimal_at_most(warning_gb) {
-        return Some("Use um número em GB, ex.: 15 ou 12,5.".to_string());
+        return Some(t("settings.validation.warning_format"));
     }
     (!(WARNING_MIN_GB..=WARNING_MAX_GB).contains(&warning_gb))
-        .then(|| "O aviso precisa ficar entre 1 e 200 GB.".to_string())
+        .then(|| t("settings.validation.warning_range"))
 }
 
 /// RULE-12: o crítico fica abaixo do aviso.
 pub fn critical_error(critical_gb: f64, warning_gb: f64) -> Option<String> {
     if !has_one_decimal_at_most(critical_gb) {
-        return Some("Use um número em GB, ex.: 5 ou 4,5.".to_string());
+        return Some(t("settings.validation.critical_format"));
     }
     if critical_gb < CRITICAL_MIN_GB {
-        return Some("O crítico precisa ser de pelo menos 0,5 GB.".to_string());
+        return Some(t("settings.validation.critical_min"));
     }
     (critical_gb >= warning_gb).then(|| {
-        format!(
-            "O crítico ({} GB) precisa ser menor que o aviso ({} GB).",
-            gb_label(critical_gb),
-            gb_label(warning_gb)
+        t_with(
+            "settings.validation.critical_below_warning",
+            &[("critical", &threshold(critical_gb)), ("warning", &threshold(warning_gb))],
         )
     })
 }
 
-fn range_error<T: PartialOrd>(value: T, (min, max): (T, T), message: &str) -> Option<String> {
-    (value < min || value > max).then(|| message.to_string())
+fn range_error<T: PartialOrd>(value: T, (min, max): (T, T), key: &str) -> Option<String> {
+    (value < min || value > max).then(|| t(key))
 }
 
 pub fn interval_error(secs: u64) -> Option<String> {
-    range_error(secs, INTERVAL_SECS, "Use de 10 a 3600 segundos.")
+    range_error(secs, INTERVAL_SECS, "settings.validation.interval_range")
 }
 
 pub fn ai_timeout_error(secs: u64) -> Option<String> {
-    range_error(secs, AI_TIMEOUT_SECS, "Use de 30 a 600 segundos.")
+    range_error(secs, AI_TIMEOUT_SECS, "settings.validation.ai_timeout_range")
 }
 
 pub fn days_error(days: u32) -> Option<String> {
-    range_error(days, DAYS, "Use de 1 a 90 dias.")
+    range_error(days, DAYS, "settings.validation.days_range")
 }
 
 const FORBIDDEN_PATH_CHARS: &[char] = &['<', '>', ':', '"', '|', '?', '*'];
@@ -137,22 +132,22 @@ pub fn is_absolute_path(path: &str) -> bool {
 pub fn quarantine_dir_error(path: &str, roots: &[String]) -> Option<String> {
     let path = path.trim();
     if !is_absolute_path(path) {
-        return Some(r"Use um caminho absoluto, ex.: D:\CleanDev\quarantine.".to_string());
+        return Some(t("settings.validation.quarantine_absolute"));
     }
     if path.starts_with("C:") {
-        return Some(r"A quarentena no C: não libera espaço. Escolha outro drive, ex.: D:\CleanDev\quarantine.".to_string());
+        return Some(t("settings.validation.quarantine_on_c"));
     }
     let normalized = protect::normalize(path);
     roots
         .iter()
         .map(|root| protect::normalize(root))
         .any(|root| protect::is_within(&normalized, &root) || protect::is_within(&root, &normalized))
-        .then(|| "A quarentena não pode ficar dentro de uma raiz da varredura.".to_string())
+        .then(|| t("settings.validation.quarantine_in_root"))
 }
 
 /// Formato de uma raiz extra; as regras de lugar (RULE-14) vêm da varredura.
 pub fn root_format_error(path: &str) -> Option<String> {
-    (!is_absolute_path(path.trim())).then(|| r"Use um caminho absoluto, ex.: C:\projetos.".to_string())
+    (!is_absolute_path(path.trim())).then(|| t("settings.validation.root_absolute"))
 }
 
 /// Caminho protegido: absoluto, começando por `%VAR%\` ou por `**\`; `*` só como curinga.
@@ -172,11 +167,11 @@ pub fn protected_path_error(path: &str) -> Option<String> {
     };
     let is_valid = rest.is_some_and(|rest| !rest.is_empty() && !rest.contains(['<', '>', ':', '"', '|', '?']));
     if !is_valid {
-        return Some(r"Use um caminho absoluto ou padrão, ex.: C:\dev\*\backups.".to_string());
+        return Some(t("settings.validation.protected_format"));
     }
     if protect::expand_vars(path).is_none() {
         let name = path.trim_start_matches('%').split('%').next().unwrap_or_default();
-        return Some(format!("A variável %{name}% não existe nesta máquina."));
+        return Some(t_with("settings.validation.protected_unknown_var", &[("name", &name)]));
     }
     None
 }

@@ -2,6 +2,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { DiskState } from './format';
+import type { LanguageOption } from './i18n.svelte';
 
 export interface DiskStatus {
   drive: string;
@@ -32,10 +33,12 @@ export interface Settings {
   protectedPaths: string[];
   startWithWindows: boolean;
   theme: Theme;
+  /** Idioma escolhido em Configurações; `null` segue o Windows. */
+  language?: string | null;
 }
 
-/** Campos que "Salvar configurações" grava; raízes, caminhos protegidos e tema gravam na hora. */
-export type SettingsDraft = Omit<Settings, 'version' | 'scanRoots' | 'protectedPaths' | 'theme'>;
+/** Campos que "Salvar configurações" grava; raízes, caminhos protegidos, tema e idioma gravam na hora. */
+export type SettingsDraft = Omit<Settings, 'version' | 'scanRoots' | 'protectedPaths' | 'theme' | 'language'>;
 
 export interface BuiltinProtection {
   path: string;
@@ -51,6 +54,9 @@ export interface SettingsView {
   defaults: Settings;
   defaultRoot: string;
   builtinProtections: BuiltinProtection[];
+  /** O idioma em uso (escolha gravada ou o do Windows) e os idiomas embutidos (AC-app-i18n-03). */
+  language?: string;
+  languages?: LanguageOption[];
 }
 
 /** Recusa do "Salvar configurações": a mensagem e o erro de cada campo. */
@@ -330,6 +336,11 @@ export function checkQuarantineDir(path: string): Promise<number> {
 
 export function setTheme(theme: Theme): Promise<SettingsView> {
   return invoke<SettingsView>('set_theme', { theme });
+}
+
+/** "Idioma": grava e troca todas as janelas e a bandeja na hora (AC-app-i18n-04). */
+export function setLanguage(language: string): Promise<SettingsView> {
+  return invoke<SettingsView>('set_language', { language });
 }
 
 export function addScanRoot(path: string): Promise<SettingsView> {

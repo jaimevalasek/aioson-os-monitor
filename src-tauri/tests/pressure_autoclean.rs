@@ -13,11 +13,11 @@ use aioson_os_monitor_lib::ai::{AiReview, AiStatus, Recommendation, Risk};
 use aioson_os_monitor_lib::batch::actions::{ToolCommand, ToolRunner};
 use aioson_os_monitor_lib::batch::executor::{self, ExecEnv, SilentBatchObserver};
 use aioson_os_monitor_lib::batch::journal::{self, Journal};
-use aioson_os_monitor_lib::batch::{AUTO_REFUSED, BatchOrigin, BatchProposal, ConfirmedBatch, ItemStatus};
+use aioson_os_monitor_lib::batch::{BatchOrigin, BatchProposal, ConfirmedBatch, ItemStatus};
 use aioson_os_monitor_lib::elevated::{ElevatedOutcome, ElevatedRequest, ElevatedRunner};
 use aioson_os_monitor_lib::history;
 use aioson_os_monitor_lib::pressure::autoclean::{
-    self, Gate, GateInput, HELD_NO_READING, HELD_PLAY, HELD_TURNED_OFF, ProcessUsage, ReportFacts, SharedTool, USAGE_MAX_AGE_MS,
+    self, Gate, GateInput, ProcessUsage, ReportFacts, SharedTool, USAGE_MAX_AGE_MS,
     WAIT_AI, WAIT_BATCH, WAIT_PRESSURE, WAIT_READING, WAIT_SCAN,
 };
 use aioson_os_monitor_lib::pressure::classify::{CpuState, MemoryState};
@@ -152,7 +152,7 @@ fn ac_pg_44_only_idle_regenerable_items_reviewed_by_the_ai_and_without_play_proc
     // O target do projeto com processo do Play fica na Revisão com o motivo.
     assert_eq!(selection.held.len(), 1);
     assert_eq!(selection.held[0].id, id_of(&m.report, &m.played));
-    assert_eq!(selection.held[0].reason, HELD_PLAY);
+    assert_eq!(selection.held[0].reason, "o projeto tem processo do Play rodando");
     // Nunca entram: projeto ativo, rebaixado e mantido pela IA, protegido, incerto e o que pede elevação.
     for path in [&m.active, &m.demoted, &m.kept, &m.release, &m.sessions, &m.windows_temp] {
         let candidate = at(&m.report, path).unwrap_or_else(|| panic!("{} is not a candidate", path.display()));
@@ -304,7 +304,7 @@ fn ac_pg_47_with_auto_clean_off_the_gate_never_opens() {
     for input in [calm(1_000, 2_000), GateInput { disk_critical: true, ..calm(1_000, 2_000) }] {
         assert_eq!(autoclean::gate(&GateInput { enabled: false, ..input }), Gate::Off);
     }
-    assert_eq!(autoclean::guard(catalog::NODE_MODULES, None, false, Some(&usage(&[], Vec::new(), 10)), 10).as_deref(), Some(HELD_TURNED_OFF));
+    assert_eq!(autoclean::guard(catalog::NODE_MODULES, None, false, Some(&usage(&[], Vec::new(), 10)), 10).as_deref(), Some("a limpeza automática foi desligada"));
 }
 
 struct NoTools;
@@ -383,7 +383,7 @@ fn ac_pg_45_exclusions_are_checked_again_per_item_and_the_batch_is_automatic_in_
     assert!(!first.exists(), "the free regenerable item left");
     let held = by_path(&second);
     assert_eq!(held.status, ItemStatus::Skipped);
-    assert_eq!(held.reason.as_deref(), Some(HELD_PLAY));
+    assert_eq!(held.reason.as_deref(), Some("o projeto tem processo do Play rodando"));
     assert!(second.join(r"debug\app.exe").exists(), "the item with a Play process stays");
 
     let batches = history::read_batches(&h.data_dir);
@@ -400,9 +400,9 @@ fn ac_pg_45_without_a_recent_process_reading_no_item_leaves() {
     assert_eq!(autoclean::guard(catalog::NODE_MODULES, None, true, Some(&fresh), 10_000 + USAGE_MAX_AGE_MS), None);
     assert_eq!(
         autoclean::guard(catalog::NODE_MODULES, None, true, Some(&fresh), 10_001 + USAGE_MAX_AGE_MS).as_deref(),
-        Some(HELD_NO_READING)
+        Some("não deu para conferir os processos agora")
     );
-    assert_eq!(autoclean::guard(catalog::NODE_MODULES, None, true, None, 0).as_deref(), Some(HELD_NO_READING));
+    assert_eq!(autoclean::guard(catalog::NODE_MODULES, None, true, None, 0).as_deref(), Some("não deu para conferir os processos agora"));
 }
 
 /// AC-PG-54 (RULE-06): o lote automático tem caminho próprio, só com regenerável sem elevação; o
@@ -413,7 +413,7 @@ fn ac_pg_54_the_automatic_batch_refuses_anything_but_free_regenerable_and_the_co
     for path in [&m.demoted, &m.sessions, &m.windows_temp, &m.release] {
         let id = id_of(&m.report, path);
         let refused = ConfirmedBatch::automatic(&m.report, &[id], m.fx.quarantine_target(), now_ms()).unwrap_err();
-        assert!(refused.contains(AUTO_REFUSED), "{}: {refused}", path.display());
+        assert!(refused.contains("não entra na limpeza automática"), "{}: {refused}", path.display());
     }
     let proposal = BatchProposal::from_report(&m.report, &[id_of(&m.report, &m.idle)], m.fx.quarantine_target()).unwrap();
     let shown = proposal.view().id;
@@ -442,4 +442,19 @@ fn ac_pg_45_an_interrupted_automatic_batch_keeps_its_origin_and_old_history_line
     old.remove("origin");
     let parsed: aioson_os_monitor_lib::batch::BatchView = serde_json::from_value(serde_json::Value::Object(old)).unwrap();
     assert_eq!(parsed.origin, BatchOrigin::Manual);
+}
+
+/// AC-app-i18n-06: os motivos da limpeza automática saem no idioma em uso.
+#[test]
+fn ac_app_i18n_06_auto_clean_reasons_show_in_english() {
+    use aioson_os_monitor_lib::i18n;
+    let busy = usage(&[], vec![SharedTool::Pnpm], 0);
+    let english = i18n::with_language("en", || autoclean::exclusion(catalog::PNPM_STORE, None, &busy));
+    assert_eq!(english.as_deref(), Some("pnpm is running"));
+    let off = i18n::with_language("en", || autoclean::guard(catalog::NODE_MODULES, None, false, None, 0));
+    assert_eq!(off.as_deref(), Some("automatic cleanup was turned off"));
+    let stale = i18n::with_language("en", || autoclean::guard(catalog::NODE_MODULES, None, true, None, 0));
+    assert_eq!(stale.as_deref(), Some("could not check the processes right now"));
+    assert_eq!(i18n::with_language("en", || i18n::t(WAIT_PRESSURE)), "waiting for memory and CPU pressure to pass");
+    assert_eq!(i18n::with_language("pt-BR", || i18n::t(WAIT_PRESSURE)), "esperando a pressão de memória e CPU passar");
 }

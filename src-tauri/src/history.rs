@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::ai::{AiReviewState, AiStatus, Attempt};
 use crate::batch::{BatchItem, BatchOrigin, BatchStatus, BatchView, ConfirmedBatch, ItemOutcome, ItemStatus};
 use crate::pressure::away::AwayDuration;
+use crate::pressure::trees::StaleKind;
 use crate::monitor::DiskStatus;
 use crate::monitor::crossing::DiskState;
 use crate::quarantine::index::QuarantineRecord;
@@ -243,6 +244,10 @@ pub struct PressureAudit {
     /// Memória devolvida por um encerramento (relatório da ausência, AC-PG-39).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub freed_bytes: Option<u64>,
+    /// Tipo da marca de um encerramento do degrau 3: o rótulo do relatório decide por ele. As
+    /// linhas antigas não têm o campo; o relatório reconhece o prefixo português do motivo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stale_kind: Option<StaleKind>,
 }
 
 impl<'a> AuditEvent<'a> {

@@ -18,7 +18,7 @@ use aioson_os_monitor_lib::pressure::journal::{self, ActionJournal, BrakeLevel, 
 use aioson_os_monitor_lib::pressure::ladder::{
     BrakeStepStatus, Decider, Ladder, LadderEvent, Metric, ReleaseCause, TickInput, may_pause_or_kill,
 };
-use aioson_os_monitor_lib::pressure::trees::{TreeKind, TreeMember, WorkTree};
+use aioson_os_monitor_lib::pressure::trees::{OriginKind, TreeKind, TreeMember, WorkTree};
 
 const GB: u64 = 1 << 30;
 const T0: u64 = 1_700_000_000_000;
@@ -187,6 +187,7 @@ fn tree(root: u32, label: &str, project: &str, kind: TreeKind, memory_gb: f64, c
         growth_mb_per_min: 0.0,
         ports: Vec::new(),
         origin: Some("claude · sessão do aioson-play".to_string()),
+        origin_kind: Some(OriginKind::Agent),
         guard: (kind == TreeKind::Agent).then(|| "CLI de agente".to_string()),
         stale: None,
         is_build_or_test: build,
@@ -777,6 +778,7 @@ fn two_heavy() -> Vec<WorkTree> {
 fn forgotten_vite() -> WorkTree {
     let mut vite = tree(500, "vite", "site", TreeKind::Work, 0.9, 0.0, false, &[(501, "esbuild.exe")]);
     vite.origin = Some("terminal do Play já fechado".to_string());
+    vite.origin_kind = Some(OriginKind::ClosedTerminal);
     vite.stale = Some(StaleMark { kind: StaleKind::Forgotten, reason: "esquecido: porta 5173 aberta, sem terminal do Play há 46 min".to_string() });
     vite
 }
@@ -1131,4 +1133,117 @@ fn ac_pg_41_an_ai_brake_lasts_the_episode_and_leaves_with_it() {
         |e| matches!(e, LadderEvent::Released { tree, cause: ReleaseCause::PressureGone, .. } if tree.id == playwright().id)
     ));
     assert!(!h.fake.efficiency_of(200), "o freio da IA sai no fim do episódio");
+}
+
+// ---------- app-i18n: as decisões leem códigos, não o texto (AC-app-i18n-17, RULE-app-i18n-07) ----------
+
+use aioson_os_monitor_lib::i18n;
+use aioson_os_monitor_lib::pressure::emergency::{EmergencyEvent, EmergencyKind, EmergencyTarget};
+use aioson_os_monitor_lib::pressure::ladder::TreeRef;
+
+/// O vite esquecido com o motivo e a origem em inglês: nenhuma palavra em português para casar.
+fn forgotten_vite_in_english() -> WorkTree {
+    let mut vite = forgotten_vite();
+    vite.origin = Some("Play terminal already closed".to_string());
+    vite.stale = Some(StaleMark { kind: StaleKind::Forgotten, reason: "forgotten: port 5173 open, no Play terminal for 46 min".to_string() });
+    vite
+}
+
+#[test]
+fn ac_app_i18n_17_in_english_a_stale_kill_carries_the_mark_kind_to_the_event_and_the_audit_line() {
+    i18n::with_language("en", || {
+        let mut h = Harness::new("i18n17kill");
+        h.away = true;
+        let mut trees = vec![cargo(), playwright(), forgotten_vite_in_english()];
+        let events = h.tick(T0 + 2_000, critical(T0 + 2_000), &mut trees);
+        let stale = events.iter().find_map(|e| match e {
+            LadderEvent::Killed { tree, stale, .. } if tree.label == "vite" => Some(*stale),
+            _ => None,
+        });
+        assert_eq!(stale, Some(Some(StaleKind::Forgotten)), "step 3 kills the forgotten server and names its kind as a code");
+
+        let mut trail = AuditTrail::default();
+        trail.collect(&events, Reading { memory_pct: Some(93.0), cpu_pct: Some(40.0) }, true);
+        let kill = trail.finish(Reading::default()).into_iter().find(|l| l.action == PressureAuditKind::Kill).expect("the kill is audited");
+        assert_eq!(kill.stale_kind, Some(StaleKind::Forgotten));
+        assert_eq!(serde_json::to_value(&kill).unwrap()["staleKind"], "forgotten", "the screens read the code by this name");
+    });
+}
+
+#[test]
+fn ac_app_i18n_17_an_owner_kill_of_a_tree_without_a_mark_records_no_stale_kind() {
+    let mut h = Harness::new("i18n17owner");
+    let mut trees = vec![cargo(), playwright()];
+    h.tick(T0, critical(T0), &mut trees);
+    let (_, events) = h.ladder.kill(&[cargo().id], false, T0 + 1_000).unwrap();
+    assert!(events.iter().any(|e| matches!(e, LadderEvent::Killed { stale: None, .. })), "{events:?}");
+}
+
+/// O encerramento da emergência de um alvo com a origem dada (texto e código).
+fn emergency_kill_of(origin: &str, origin_kind: OriginKind) -> EmergencyEvent {
+    EmergencyEvent::Killed {
+        kind: EmergencyKind::Memory,
+        target: EmergencyTarget {
+            tree: TreeRef::from(&playwright()),
+            process: None,
+            memory_bytes: 2 * GB,
+            growth_mb_per_min: 0.0,
+            origin: Some(origin.to_string()),
+            origin_kind: Some(origin_kind),
+            keys: Vec::new(),
+        },
+        decided_by: Decider::Rule,
+        threshold_pct: 95.0,
+        before: Reading { memory_pct: Some(96.0), cpu_pct: None },
+    }
+}
+
+#[test]
+fn ac_app_i18n_17_the_emergency_notification_warns_the_agent_session_by_its_origin_code() {
+    let reading = Reading { memory_pct: Some(96.0), cpu_pct: None };
+    let english = i18n::with_language("en", || alerts::emergency_notices(&[emergency_kill_of("claude · session of aioson-play", OriginKind::Agent)], reading));
+    assert!(english[0].body.contains("claude · session of aioson-play"), "the agent session is warned in English too: {}", english[0].body);
+
+    let portuguese = alerts::emergency_notices(&[emergency_kill_of("claude · sessão do aioson-play", OriginKind::Agent)], reading);
+    assert!(portuguese[0].body.ends_with("claude · sessão do aioson-play recebe o aviso no próximo comando."), "{}", portuguese[0].body);
+
+    let terminal = alerts::emergency_notices(&[emergency_kill_of("terminal do Play", OriginKind::Terminal)], reading);
+    assert!(!terminal[0].body.contains("terminal do Play"), "a Play terminal has no session to warn: {}", terminal[0].body);
+}
+
+// ---------- app-i18n: recusas e erros da escada no idioma em uso (AC-app-i18n-06) ----------
+
+#[test]
+fn ac_app_i18n_06_in_english_guarded_and_never_touch_refusals_read_in_english() {
+    i18n::with_language("en", || {
+        let mut config = PressureConfig::default();
+        let mut guarded_tree = agent();
+        guarded_tree.guard = Some("agent CLI".to_string());
+        assert_eq!(
+            may_pause_or_kill(&guarded_tree, &config).unwrap_err(),
+            "Protected by default (agent CLI): never paused or killed. Only the brake is allowed."
+        );
+        config.never_touch.push(NeverTouchItem { exe: Some("chrome.exe".to_string()), folder: None });
+        assert_eq!(
+            may_pause_or_kill(&playwright(), &config).unwrap_err(),
+            "\"chrome.exe\" is on your \"never touch\" list. Only the brake is allowed."
+        );
+    });
+}
+
+#[test]
+fn ac_app_i18n_06_in_english_a_brake_without_a_good_reading_says_so_in_english() {
+    i18n::with_language("en", || {
+        let mut h = Harness::new("i18n06read");
+        let mut trees = vec![cargo()];
+        let input = TickInput { now_ms: T0, classification: critical(T0), processes_ok: false, config: &h.config, away_mode: false };
+        h.ladder.tick(&input, &mut trees);
+        assert_eq!(
+            h.ladder.brake(&trees[0].id, T0, &PressureConfig::default()).unwrap_err(),
+            "No good memory and process reading right now. Try again in a moment."
+        );
+        let input = TickInput { now_ms: T0 + 2_000, classification: critical(T0), processes_ok: true, config: &h.config, away_mode: false };
+        h.ladder.tick(&input, &mut trees);
+        assert_eq!(h.ladder.release("missing", T0 + 2_000, &PressureConfig::default()).unwrap_err(), "The brake is already off.");
+    });
 }

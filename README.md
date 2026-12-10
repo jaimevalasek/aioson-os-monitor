@@ -19,7 +19,7 @@
 <p align="center">
   <img src="docs/images/dashboard.png" width="900" alt="Aioson OS Monitor dashboard: free space on C: with warning and critical bands, live memory and CPU pressure, uncertain items awaiting review and the auto-clean widget" />
 </p>
-<p align="center"><sub>The dashboard: free space on <code>C:</code> against the warning and critical bands, live memory and CPU pressure, and what still needs your review. The UI is in Brazilian Portuguese.</sub></p>
+<p align="center"><sub>The dashboard: free space on <code>C:</code> against the warning and critical bands, live memory and CPU pressure, and what still needs your review. The UI speaks Brazilian Portuguese and English.</sub></p>
 
 <p align="center">
   <img src="docs/images/dashboard-details.png" width="900" alt="Lower half of the dashboard: the Docker virtual disk as the biggest space consumer with recoverable space, the largest sources on C: ranked by size, the D: quarantine and the last cleanup" />
@@ -80,6 +80,19 @@ Aioson OS Monitor sits in the tray, watches both, and steps in. **Nothing is eve
 
 **Dashboard** · **Review** · **Batch** · **Quarantine** · **History** · **Docker** · **Health** (live pressure, work trees, relief steps) · **Away report** · **Settings** · **Pressure settings**. There are also two small windows: a **tray popup** and an always-on-top **emergency alert**.
 
+## Languages
+
+The whole app speaks **Brazilian Portuguese** and **English**: screens, tray popup and menu, window titles, Windows notifications, backend messages, session notices and AI explanations. On first run it follows the Windows display language, and falls back to English when Windows uses a language the app doesn't have. **Settings › Language** switches every window live, and the choice is kept across restarts. Numbers, dates and times follow the chosen language.
+
+All text lives in one file per language under [`locales/`](locales), shared by the UI and the Rust backend. To add a language:
+
+1. Copy `locales/pt-BR.json` to `locales/<tag>.json`, named with the language's BCP 47 tag (for example `es.json` or `fr-CA.json`).
+2. Set `_meta.name` to the language's own name (`"Español"`). The **Language** control shows that name.
+3. Translate only the values. Keep every key and every `{placeholder}`, and keep both `one` / `other` forms of plurals.
+4. Build the app (`npm run tauri build`). The build stops and names the file and key when a key is missing or extra, a placeholder differs from `pt-BR.json`, or the JSON is invalid.
+
+No code changes are needed: the new language shows up in Settings, is picked automatically when Windows uses it, and the AI is asked to answer in it.
+
 ## Getting started
 
 **Requirements:** Windows 11 (with WebView2, which is built in), Node.js 20.19+ (or 22.12+) and Rust 1.85+ (edition 2024).
@@ -104,6 +117,7 @@ The end-to-end suite drives `src-tauri/target/release/aioson-os-monitor.exe` thr
 ## Project layout
 
 ```text
+locales/             one JSON file per UI language (pt-BR, en)
 src/                 SvelteKit UI (routes, components, stores, unit tests)
 src-tauri/src/
   monitor/           free-space polling, tray, notifications
@@ -114,6 +128,7 @@ src-tauri/src/
   docker/            prune, WSL control, vhdx compaction
   pressure/          sampler, states, work trees, relief steps, emergency,
                      away mode, session notices, advisor, auto-clean
+  i18n/              language catalog, active language, number and date formats
   elevated.rs        narrowly scoped UAC operations
 src-tauri/tests/     Rust integration tests
 tests/e2e/           Playwright end-to-end tests

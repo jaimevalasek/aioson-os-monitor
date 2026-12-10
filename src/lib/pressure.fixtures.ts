@@ -21,6 +21,7 @@ export function tree(overrides: Partial<WorkTree> = {}): WorkTree {
     growthMbPerMin: 210,
     ports: [],
     origin: 'claude · sessão do aioson-play',
+    originKind: 'agent',
     guard: null,
     stale: null,
     isBuildOrTest: true,

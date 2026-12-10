@@ -13,7 +13,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::app_state::{AppState, SCAN_BLOCKED_BY_BATCH, lock};
+use crate::app_state::{AppState, Operation, lock};
+use crate::i18n;
 use crate::pressure::autoclean_service;
 use crate::quarantine::service as quarantine_service;
 use crate::scan::service as scan_service;
@@ -100,7 +101,7 @@ fn react_to_crossing(app: &AppHandle, status: &DiskStatus) {
                 autoclean_service::mark_pending(app, now);
             }
             // Um lote em andamento: a análise sai na próxima leitura. Uma análise já rodando basta.
-            Err(reason) if reason == SCAN_BLOCKED_BY_BATCH => lock(&monitor.tracker).scan_deferred(trigger),
+            Err(_) if state.operation() == Operation::RunningBatch => lock(&monitor.tracker).scan_deferred(trigger),
             Err(_) => {}
         }
     }
@@ -131,7 +132,7 @@ pub fn read_now(app: &AppHandle) -> DiskReading {
     let settings = state.settings();
     let reading = disk::read_space(MONITORED_DRIVE)
         .map(|space| build_status(space, &settings, now_ms()))
-        .map_err(|err| format!("Não foi possível ler o espaço livre do C: ({err})."));
+        .map_err(|err| i18n::t_with("monitor.read_failed", &[("err", &err)]));
     state.set_reading(reading.clone());
     if let Ok(status) = &reading {
         state.readings().record(state.data_dir(), status);

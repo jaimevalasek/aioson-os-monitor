@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::classify::Thresholds;
+use crate::i18n::{self, t, t_with};
 use crate::scan::protect;
 use crate::settings::validate::{FieldError, is_absolute_path};
 
@@ -31,12 +32,24 @@ pub struct NeverTouchItem {
 impl NeverTouchItem {
     /// Como a lista mostra: `node.exe`, `C:\dev\demo` ou `node.exe em C:\dev\demo`.
     pub fn label(&self) -> String {
+        self.label_in(&i18n::active())
+    }
+
+    fn label_in(&self, tag: &str) -> String {
         match (&self.exe, &self.folder) {
-            (Some(exe), Some(folder)) => format!("{exe} em {folder}"),
+            (Some(exe), Some(folder)) => {
+                i18n::catalog().text(tag, "pressure_be.never_touch.exe_in_folder", None, &[("exe", exe), ("folder", folder)])
+            }
             (Some(exe), None) => exe.clone(),
             (None, Some(folder)) => folder.clone(),
             (None, None) => String::new(),
         }
+    }
+
+    /// O rótulo que a tela devolveu, em qualquer idioma embutido: a tela pode ter mostrado a lista
+    /// antes de uma troca de idioma (RULE-app-i18n-07).
+    pub fn has_label(&self, label: &str) -> bool {
+        i18n::languages().iter().any(|language| self.label_in(&language.tag).eq_ignore_ascii_case(label))
     }
 
     fn same_as(&self, other: &Self) -> bool {
@@ -155,14 +168,14 @@ pub fn validate_draft(draft: &PressureDraft) -> Vec<FieldError> {
     let mut errors = Vec::new();
     let mut push = |field: &'static str, message: String| errors.push(FieldError { field, message });
     let (a, c, e) = (draft.attention_pct, draft.critical_pct, draft.emergency_pct);
-    let memory_message = format!("Use um número de {} a {}.", MEMORY_PCT.0, MEMORY_PCT.1);
+    let memory_message = t_with("pressure_be.validate.number_range", &[("min", &MEMORY_PCT.0), ("max", &MEMORY_PCT.1)]);
     let a_bad = out_of(a, MEMORY_PCT);
     let c_bad = out_of(c, MEMORY_PCT);
     let e_bad = out_of(e, MEMORY_PCT);
     if a_bad {
         push("attentionPct", memory_message.clone());
     } else if !c_bad && a >= c {
-        push("attentionPct", format!("A atenção precisa ficar abaixo do crítico ({c}%)."));
+        push("attentionPct", t_with("pressure_be.validate.attention_below_critical", &[("critical", &c)]));
     }
     if c_bad {
         push("criticalPct", memory_message.clone());
@@ -170,23 +183,24 @@ pub fn validate_draft(draft: &PressureDraft) -> Vec<FieldError> {
     if e_bad {
         push("emergencyPct", memory_message);
     } else if !c_bad && c >= e {
-        push("emergencyPct", format!("A emergência precisa ficar acima do crítico ({c}%)."));
+        push("emergencyPct", t_with("pressure_be.validate.emergency_above_critical", &[("critical", &c)]));
     }
     if out_of(draft.cpu_saturated_pct, CPU_PCT) {
-        push("cpuSaturatedPct", format!("Use um número de {} a {}.", CPU_PCT.0, CPU_PCT.1));
+        push("cpuSaturatedPct", t_with("pressure_be.validate.number_range", &[("min", &CPU_PCT.0), ("max", &CPU_PCT.1)]));
     }
     if out_of(draft.cpu_window_secs, CPU_WINDOW_SECS) {
-        push("cpuWindowSecs", format!("Use de {} a {} segundos.", CPU_WINDOW_SECS.0, CPU_WINDOW_SECS.1));
+        push("cpuWindowSecs", t_with("pressure_be.validate.seconds_range", &[("min", &CPU_WINDOW_SECS.0), ("max", &CPU_WINDOW_SECS.1)]));
     }
     if out_of(draft.pause_max_mins, PAUSE_MAX_MINS) {
-        push("pauseMaxMins", format!("Use de {} a {} minutos.", PAUSE_MAX_MINS.0, PAUSE_MAX_MINS.1));
+        push("pauseMaxMins", t_with("pressure_be.validate.minutes_range", &[("min", &PAUSE_MAX_MINS.0), ("max", &PAUSE_MAX_MINS.1)]));
     }
     errors
 }
 
-pub const NEVER_TOUCH_EMPTY: &str = "Digite um executável ou uma pasta.";
-pub const NEVER_TOUCH_FORMAT: &str = r"Use o nome do executável (ex.: redis-server.exe) ou uma pasta (ex.: C:\dev\meu-projeto).";
-pub const NEVER_TOUCH_DUPLICATE: &str = "Esse item já está na lista.";
+/// Chaves do catálogo: a mensagem é `t(CONST)`.
+pub const NEVER_TOUCH_EMPTY: &str = "pressure_be.never_touch.empty";
+pub const NEVER_TOUCH_FORMAT: &str = "pressure_be.never_touch.format";
+pub const NEVER_TOUCH_DUPLICATE: &str = "pressure_be.never_touch.duplicate";
 
 fn is_exe_name(value: &str) -> bool {
     let lower = value.to_ascii_lowercase();
@@ -198,7 +212,7 @@ fn is_exe_name(value: &str) -> bool {
 pub fn parse_never_touch(input: &str) -> Result<NeverTouchItem, String> {
     let value = input.trim();
     if value.is_empty() {
-        return Err(NEVER_TOUCH_EMPTY.to_string());
+        return Err(t(NEVER_TOUCH_EMPTY));
     }
     if is_exe_name(value) {
         return Ok(NeverTouchItem { exe: Some(value.to_string()), folder: None });
@@ -207,13 +221,13 @@ pub fn parse_never_touch(input: &str) -> Result<NeverTouchItem, String> {
         let folder = if value.len() > 3 { value.trim_end_matches('\\') } else { value };
         return Ok(NeverTouchItem { exe: None, folder: Some(folder.to_string()) });
     }
-    Err(NEVER_TOUCH_FORMAT.to_string())
+    Err(t(NEVER_TOUCH_FORMAT))
 }
 
 /// Acrescenta à lista, recusando o duplicado.
 pub fn add_never_touch(config: &mut PressureConfig, item: NeverTouchItem) -> Result<(), String> {
     if config.never_touch.iter().any(|existing| existing.same_as(&item)) {
-        return Err(NEVER_TOUCH_DUPLICATE.to_string());
+        return Err(t(NEVER_TOUCH_DUPLICATE));
     }
     config.never_touch.push(item);
     Ok(())
@@ -222,7 +236,7 @@ pub fn add_never_touch(config: &mut PressureConfig, item: NeverTouchItem) -> Res
 /// Tira da lista pelo rótulo; `false` se não estava.
 pub fn remove_never_touch(config: &mut PressureConfig, label: &str) -> bool {
     let before = config.never_touch.len();
-    config.never_touch.retain(|item| !item.label().eq_ignore_ascii_case(label));
+    config.never_touch.retain(|item| !item.has_label(label));
     config.never_touch.len() != before
 }
 
@@ -237,7 +251,7 @@ pub struct LoadedConfig {
     pub warning: Option<String>,
 }
 
-/// Devolve ao padrão os grupos fora da faixa e diz quais foram.
+/// Devolve ao padrão os grupos fora da faixa e diz quais foram (chaves do catálogo).
 pub fn sanitize(config: &mut PressureConfig) -> Vec<&'static str> {
     let defaults = PressureConfig::default();
     let errors = validate_draft(&PressureDraft::from_config(config));
@@ -246,16 +260,16 @@ pub fn sanitize(config: &mut PressureConfig) -> Vec<&'static str> {
         config.attention_pct = defaults.attention_pct;
         config.critical_pct = defaults.critical_pct;
         config.emergency_pct = defaults.emergency_pct;
-        fixed.push("limiares de memória");
+        fixed.push("pressure_be.sanitize.memory");
     }
     if errors.iter().any(|e| matches!(e.field, "cpuSaturatedPct" | "cpuWindowSecs")) {
         config.cpu_saturated_pct = defaults.cpu_saturated_pct;
         config.cpu_window_secs = defaults.cpu_window_secs;
-        fixed.push("CPU");
+        fixed.push("pressure_be.sanitize.cpu");
     }
     if errors.iter().any(|e| e.field == "pauseMaxMins") {
         config.pause_max_mins = defaults.pause_max_mins;
-        fixed.push("pausa");
+        fixed.push("pressure_be.sanitize.pause");
     }
     config.never_touch.retain(|item| item.exe.is_some() || item.folder.is_some());
     config.version = CONFIG_VERSION;
@@ -269,16 +283,14 @@ pub fn load(data_dir: &Path) -> LoadedConfig {
             Ok(mut config) => {
                 let fixed = sanitize(&mut config);
                 let warning = (!fixed.is_empty()).then(|| {
-                    format!("Valores fora da faixa em pressure.json voltaram ao padrão: {}. Salve para gravar.", fixed.join(", "))
+                    let groups: Vec<String> = fixed.iter().map(|key| t(key)).collect();
+                    t_with("pressure_be.config.reset_warning", &[("groups", &groups.join(", "))])
                 });
                 LoadedConfig { config, warning }
             }
             Err(_) => LoadedConfig {
                 config: PressureConfig::default(),
-                warning: Some(
-                    "O arquivo pressure.json não pôde ser lido. O app está usando os padrões; o arquivo original não foi alterado."
-                        .to_string(),
-                ),
+                warning: Some(t("pressure_be.config.unreadable")),
             },
         },
         Err(_) => LoadedConfig { config: PressureConfig::default(), warning: None },

@@ -7,10 +7,11 @@ use std::cmp::Ordering;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::catalog::{Category, QUARANTINE_ACTION, RuleInfo};
+use super::catalog::{Category, RuleInfo};
 use super::project::DAY_MS;
 use super::walker::{DirEntry, Measure, is_real_dir};
 use super::{Candidate, Locations, Work};
+use crate::i18n;
 
 pub const BROWSER_DISK_CACHES: &str = "browser-disk-caches";
 pub const VSCODE_FAMILY_CACHES: &str = "vscode-family-caches";
@@ -33,109 +34,31 @@ const OWN_APP_DIR: &str = "com.cleandev.app";
 /// Arquivos auxiliares do Codex mexidos há menos de um dia podem ser de uma sessão aberta.
 const CODEX_AUX_MIN_DAYS: i64 = 1;
 
-const fn regenerable(id: &'static str, label: &'static str, explanation: &'static str, regen_cost: &'static str) -> RuleInfo {
-    RuleInfo { id, category: Category::Regenerable, source_key: id, source_label: label, explanation, regen_cost, action: "Apaga de vez.", via: None }
+// Os textos de cada regra ficam nos arquivos de idioma (`rule.{id}.*`).
+const fn regenerable(id: &'static str) -> RuleInfo {
+    RuleInfo::new(id, Category::Regenerable, id, None)
 }
 
-const fn uncertain(id: &'static str, label: &'static str, explanation: &'static str, regen_cost: &'static str) -> RuleInfo {
-    RuleInfo { id, category: Category::Uncertain, source_key: id, source_label: label, explanation, regen_cost, action: QUARANTINE_ACTION, via: None }
+const fn uncertain(id: &'static str) -> RuleInfo {
+    RuleInfo::new(id, Category::Uncertain, id, None)
 }
 
 pub const EXTENDED_RULES: &[RuleInfo] = &[
-    regenerable(
-        BROWSER_DISK_CACHES,
-        "Cache dos navegadores",
-        "Cache, Code Cache e GPUCache dos perfis de Chrome, Edge, Brave e Opera, e cache2 do Firefox. Histórico, senhas, cookies e abas ficam.",
-        "As páginas carregam um pouco mais devagar na primeira visita. Com o navegador aberto, o item é pulado.",
-    ),
-    regenerable(
-        VSCODE_FAMILY_CACHES,
-        "Caches do VS Code e família",
-        "Caches de Code, Cursor, Antigravity e Windsurf (Cache, Code Cache, GPUCache, CachedData, CachedExtensionVSIXs, logs, Crashpad). Histórico local, globalStorage e Backups nunca entram.",
-        "O editor recria os caches ao abrir; a primeira abertura fica um pouco mais lenta.",
-    ),
-    regenerable(
-        ELECTRON_UPDATER_PENDING,
-        "Atualizações baixadas e não instaladas",
-        "installer.exe e pending\\ deixados pelo atualizador de apps Electron em %LOCALAPPDATA%\\*-updater.",
-        "O app baixa de novo a atualização quando precisar.",
-    ),
-    regenerable(
-        VSCODE_REMOTE_WSL_SERVER_TARBALLS,
-        "VS Code Server para WSL",
-        "Pacotes do VS Code Server baixados para o WSL, um por versão do editor. O mais recente fica.",
-        "O VS Code baixa de novo se abrir o WSL numa versão antiga do editor.",
-    ),
-    regenerable(
-        TAURI_WEBVIEW2_CACHES,
-        "Cache WebView2 de apps",
-        "Cache, Code Cache e GPUCache do WebView2 de apps (EBWebView em %LOCALAPPDATA%). Dados e logins dos apps ficam.",
-        "O app recria o cache ao abrir. Com o app aberto, o item é pulado.",
-    ),
-    regenerable(
-        SQUIRREL_TEMP,
-        "Temp do Squirrel",
-        "Sobras de instalações e atualizações feitas pelo instalador Squirrel (%LOCALAPPDATA%\\SquirrelTemp).",
-        "Nenhum.",
-    ),
-    regenerable(
-        CODEX_AUX,
-        "Temporários do Codex",
-        "Pastas .tmp, tmp, cache e log do Codex e os logs do sandbox, sem mudança há mais de um dia. Sessões, memórias, imagens geradas, bancos e credenciais nunca entram.",
-        "Nenhum. O Codex recria o que precisar.",
-    ),
-    RuleInfo {
-        id: PACKAGE_MANAGER_CACHES,
-        category: Category::Regenerable,
-        source_key: PACKAGE_MANAGER_CACHES,
-        source_label: "Caches de pacotes",
-        explanation: "Cache de downloads do gerenciador de pacotes. A limpeza usa o comando oficial dele, sem apagar a pasta à mão.",
-        regen_cost: "Os pacotes são baixados de novo na próxima instalação que pedir: alguns minutos, com rede.",
-        action: "Roda o comando oficial da ferramenta.",
-        via: Some("comando da ferramenta"),
-    },
-    regenerable(
-        DEV_DOWNLOAD_CACHES,
-        "Downloads de ferramentas de dev",
-        "Downloads guardados por ferramentas de build e teste (node-gyp, pkg, Electron, Playwright para Go, Selenium, webdriver-manager).",
-        "A ferramenta baixa de novo no próximo uso: segundos a poucos minutos, com rede.",
-    ),
-    regenerable(
-        WINDOWS_CRASH_DUMPS,
-        "Dumps de travamento",
-        "Arquivos de despejo de memória que o Windows grava quando um app trava (%LOCALAPPDATA%\\CrashDumps).",
-        "Nenhum. Só servem para investigar travamentos já ocorridos.",
-    ),
-    uncertain(
-        CLI_AGENT_OLD_VERSIONS,
-        "Versões antigas de CLIs de IA",
-        "Versões do cursor-agent e releases do Codex que não são as ativas. A ativa fica.",
-        "A CLI baixa de novo se você voltar para uma versão antiga.",
-    ),
-    uncertain(
-        JETBRAINS_SYSTEM_DIRS,
-        "Caches da JetBrains",
-        "Pastas caches, index e log de uma IDE da JetBrains. Configurações e plugins ficam.",
-        "A IDE reindexa os projetos na próxima abertura: alguns minutos.",
-    ),
-    uncertain(
-        USER_ROOT_TEMP_DIRS,
-        "Pastas temporárias na raiz do C:",
-        "Conteúdo de C:\\tmp, C:\\temp e C:\\OneDriveTemp. Costuma ser sobra de scripts, mas pode ter algo seu.",
-        "Não se regenera. Na quarentena, volta enquanto não expirar.",
-    ),
-    uncertain(
-        VSCODE_EXTENSION_OLD_VERSIONS,
-        "Extensões em versões antigas",
-        "Pastas de extensão do VS Code e família que têm uma versão mais nova instalada e que o editor não usa mais.",
-        "O editor baixa de novo se você voltar para a versão antiga.",
-    ),
-    uncertain(
-        HUGGINGFACE_CACHE,
-        "Modelos do Hugging Face",
-        "Modelos e datasets baixados pelo Hugging Face (%USERPROFILE%\\.cache\\huggingface ou HF_HOME).",
-        "O próximo uso baixa de novo o modelo: pode levar muito tempo e muitos GB de rede.",
-    ),
+    regenerable(BROWSER_DISK_CACHES),
+    regenerable(VSCODE_FAMILY_CACHES),
+    regenerable(ELECTRON_UPDATER_PENDING),
+    regenerable(VSCODE_REMOTE_WSL_SERVER_TARBALLS),
+    regenerable(TAURI_WEBVIEW2_CACHES),
+    regenerable(SQUIRREL_TEMP),
+    regenerable(CODEX_AUX),
+    RuleInfo::new(PACKAGE_MANAGER_CACHES, Category::Regenerable, PACKAGE_MANAGER_CACHES, Some("comando da ferramenta")),
+    regenerable(DEV_DOWNLOAD_CACHES),
+    regenerable(WINDOWS_CRASH_DUMPS),
+    uncertain(CLI_AGENT_OLD_VERSIONS),
+    uncertain(JETBRAINS_SYSTEM_DIRS),
+    uncertain(USER_ROOT_TEMP_DIRS),
+    uncertain(VSCODE_EXTENSION_OLD_VERSIONS),
+    uncertain(HUGGINGFACE_CACHE),
 ];
 
 /// Gerenciador de pacotes com o comando oficial de limpeza (RULE-10).
@@ -426,7 +349,7 @@ pub fn vscode_remote_wsl_server_tarballs(work: &mut Work<'_>, locations: &Locati
         for commit in commits.iter().skip(1) {
             picks.take(work, &dir, commit);
         }
-        let label = format!("{} pacotes antigos; o mais recente fica", picks.paths.len());
+        let label = i18n::t_count("scan.label.wsl_server_old", picks.paths.len() as u64, &[]);
         candidates.extend(picks.into_candidate(VSCODE_REMOTE_WSL_SERVER_TARBALLS, &dir, Some(label)));
     }
     candidates
@@ -502,7 +425,7 @@ pub fn codex_aux(work: &mut Work<'_>, locations: &Locations) -> Option<Candidate
     if is_real_dir(&sandbox) {
         take_old(work, &sandbox, &is_sandbox_log);
     }
-    picks.into_candidate(CODEX_AUX, home, Some("sem mudança há mais de um dia".to_string()))
+    picks.into_candidate(CODEX_AUX, home, Some(i18n::t("scan.label.codex_aux")))
 }
 
 /// Um item por gerenciador instalado, limpo pelo comando dele (RULE-10).

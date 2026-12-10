@@ -17,6 +17,7 @@ pub fn job_name(root: ProcessKey) -> String {
 #[cfg(windows)]
 mod ffi {
     use super::{ControlError, ControlErrorKind, ProcessKey};
+    use crate::i18n::{t, t_with};
     use crate::pressure::control::open_checked;
 
     const PROCESS_TERMINATE: u32 = 0x0001;
@@ -73,13 +74,15 @@ mod ffi {
         unsafe { GetLastError() }
     }
 
+    /// `action` é a chave do catálogo da ação ("pressure_be.action.*").
     fn failed(action: &str) -> ControlError {
+        let action = t(action);
         match last_error() {
             5 => ControlError::new(
                 ControlErrorKind::Denied,
-                format!("o Windows recusou {action} (acesso negado; seria preciso administrador, e o app não pede elevação)"),
+                t_with("pressure_be.control.denied", &[("action", &action)]),
             ),
-            code => ControlError::new(ControlErrorKind::Failed, format!("o Windows recusou {action} (erro {code})")),
+            code => ControlError::new(ControlErrorKind::Failed, t_with("pressure_be.control.failed", &[("action", &action), ("code", &code)])),
         }
     }
 
@@ -91,7 +94,7 @@ mod ffi {
         let size = std::mem::size_of::<CpuRateControl>() as u32;
         // SAFETY: o job é válido e `info` vive na pilha durante a chamada.
         if unsafe { SetInformationJobObject(job.0, CPU_RATE_CONTROL_CLASS, &info, size) } == 0 {
-            return Err(failed("limitar a CPU"));
+            return Err(failed("pressure_be.action.cap_cpu"));
         }
         Ok(())
     }
@@ -104,19 +107,19 @@ mod ffi {
         // SAFETY: atributos nulos (padrão) e nome terminado em zero.
         let raw = unsafe { CreateJobObjectW(std::ptr::null(), wide_name.as_ptr()) };
         if raw == 0 {
-            return Err(failed("criar o teto de CPU"));
+            return Err(failed("pressure_be.action.create_cap"));
         }
         let job = Job(raw);
         set_rate(&job, Some(rate_pct))?;
-        let root_handle = open_checked(root, PROCESS_SET_QUOTA | PROCESS_TERMINATE | PROCESS_DUP_HANDLE, "limitar a CPU")?;
+        let root_handle = open_checked(root, PROCESS_SET_QUOTA | PROCESS_TERMINATE | PROCESS_DUP_HANDLE, "pressure_be.action.cap_cpu")?;
         // SAFETY: os dois handles são válidos e têm os acessos pedidos.
         if unsafe { AssignProcessToJobObject(job.0, root_handle.0) } == 0 {
-            let err = failed("limitar a CPU");
+            let err = failed("pressure_be.action.cap_cpu");
             let _ = set_rate(&job, None);
             return Err(err);
         }
         for key in members.iter().filter(|key| **key != root) {
-            if let Ok(handle) = open_checked(*key, PROCESS_SET_QUOTA | PROCESS_TERMINATE, "limitar a CPU") {
+            if let Ok(handle) = open_checked(*key, PROCESS_SET_QUOTA | PROCESS_TERMINATE, "pressure_be.action.cap_cpu") {
                 // SAFETY: os dois handles são válidos; um processo que recusa fica de fora.
                 unsafe {
                     AssignProcessToJobObject(job.0, handle.0);
@@ -128,7 +131,7 @@ mod ffi {
         // SAFETY: os handles são válidos; o handle duplicado pertence à raiz e não é fechado aqui.
         let ok = unsafe { DuplicateHandle(GetCurrentProcess(), job.0, root_handle.0, &mut parked, 0, 0, DUPLICATE_SAME_ACCESS) };
         if ok == 0 {
-            let err = failed("guardar o teto de CPU no processo");
+            let err = failed("pressure_be.action.store_cap");
             let _ = set_rate(&job, None);
             return Err(err);
         }
@@ -140,7 +143,7 @@ mod ffi {
         // SAFETY: nome terminado em zero; um retorno 0 é tratado abaixo.
         let raw = unsafe { OpenJobObjectW(access, 0, wide_name.as_ptr()) };
         if raw == 0 {
-            return if last_error() == NOT_FOUND { Ok(None) } else { Err(failed("reabrir o teto de CPU")) };
+            return if last_error() == NOT_FOUND { Ok(None) } else { Err(failed("pressure_be.action.reopen_cap")) };
         }
         Ok(Some(Job(raw)))
     }
@@ -161,7 +164,7 @@ mod ffi {
         let mut returned = 0u32;
         // SAFETY: o job é válido e `info` é do tamanho pedido.
         if unsafe { QueryInformationJobObject(job.0, CPU_RATE_CONTROL_CLASS, &mut info, size, &mut returned) } == 0 {
-            return Err(failed("ler o teto de CPU"));
+            return Err(failed("pressure_be.action.read_cap"));
         }
         let on = info.control_flags & CPU_RATE_CONTROL_ENABLE != 0;
         Ok(on.then_some(info.cpu_rate / 100))

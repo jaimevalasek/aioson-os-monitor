@@ -3,6 +3,7 @@
 // `src-tauri/src/pressure/config.rs`, que valida de novo antes de gravar.
 import { invoke } from '@tauri-apps/api/core';
 import type { SaveSettingsError } from './api';
+import { t } from './i18n.svelte';
 import { ABSOLUTE_PATH, maskPath } from './settings-validation';
 
 export interface NeverTouchItem {
@@ -135,23 +136,23 @@ function outOf(value: string, [min, max]: [number, number]): boolean {
 
 /** O erro de um campo agora, olhando os vizinhos da ordem atenção < crítico < emergência. */
 export function validatePressureField(id: PressureFieldId, form: PressureForm): string | null {
-  const memoryMessage = 'Use um número de 50 a 99.';
+  const memoryMessage = () => t('pressure_settings.error.memory_range');
   const { attentionPct: a, criticalPct: c, emergencyPct: e } = form;
   switch (id) {
     case 'attentionPct':
-      if (outOf(a, MEMORY_PCT)) return memoryMessage;
-      return !outOf(c, MEMORY_PCT) && Number(a) >= Number(c) ? `A atenção precisa ficar abaixo do crítico (${c}%).` : null;
+      if (outOf(a, MEMORY_PCT)) return memoryMessage();
+      return !outOf(c, MEMORY_PCT) && Number(a) >= Number(c) ? t('pressure_settings.error.attention_below', { pct: c }) : null;
     case 'criticalPct':
-      return outOf(c, MEMORY_PCT) ? memoryMessage : null;
+      return outOf(c, MEMORY_PCT) ? memoryMessage() : null;
     case 'emergencyPct':
-      if (outOf(e, MEMORY_PCT)) return memoryMessage;
-      return !outOf(c, MEMORY_PCT) && Number(c) >= Number(e) ? `A emergência precisa ficar acima do crítico (${c}%).` : null;
+      if (outOf(e, MEMORY_PCT)) return memoryMessage();
+      return !outOf(c, MEMORY_PCT) && Number(c) >= Number(e) ? t('pressure_settings.error.emergency_above', { pct: c }) : null;
     case 'cpuSaturatedPct':
-      return outOf(form.cpuSaturatedPct, [50, 100]) ? 'Use um número de 50 a 100.' : null;
+      return outOf(form.cpuSaturatedPct, [50, 100]) ? t('pressure_settings.error.cpu_range') : null;
     case 'cpuWindowSecs':
-      return outOf(form.cpuWindowSecs, [10, 600]) ? 'Use de 10 a 600 segundos.' : null;
+      return outOf(form.cpuWindowSecs, [10, 600]) ? t('pressure_settings.error.window_range') : null;
     case 'pauseMaxMins':
-      return outOf(form.pauseMaxMins, [1, 15]) ? 'Use de 1 a 15 minutos.' : null;
+      return outOf(form.pauseMaxMins, [1, 15]) ? t('pressure_settings.error.pause_range') : null;
   }
 }
 
@@ -166,17 +167,22 @@ export function validatePressureForm(form: PressureForm): PressureFieldErrors {
 
 // ---------- nunca tocar ----------
 
-export const NEVER_TOUCH_EMPTY = 'Digite um executável ou uma pasta.';
-export const NEVER_TOUCH_FORMAT = 'Use o nome do executável (ex.: redis-server.exe) ou uma pasta (ex.: C:\\dev\\meu-projeto).';
-export const NEVER_TOUCH_DUPLICATE = 'Esse item já está na lista.';
-
 const EXE_NAME = /^[^\\/:*?"<>|]+\.exe$/i;
 
 /** A mesma máscara de caminho de Configurações (barra invertida, drive em maiúscula). */
 export const maskNeverTouch = maskPath;
 
-/** Como a lista mostra: `node.exe`, `C:\dev\demo` ou `node.exe em C:\dev\demo`. */
+/** Como a lista mostra: `node.exe`, `C:\dev\demo` ou `node.exe em C:\dev\demo` (in the active language). */
 export function neverTouchLabel(item: NeverTouchItem): string {
+  if (item.exe && item.folder) return t('never_touch.pair', { exe: item.exe, folder: item.folder });
+  return item.exe ?? item.folder ?? '';
+}
+
+/**
+ * The identity `remove_never_touch` matches (`NeverTouchItem::label` in `pressure/config.rs`).
+ * It never follows the language, so removing works in any language (RULE-app-i18n-07).
+ */
+export function neverTouchKey(item: NeverTouchItem): string {
   if (item.exe && item.folder) return `${item.exe} em ${item.folder}`;
   return item.exe ?? item.folder ?? '';
 }
@@ -188,8 +194,8 @@ function normalized(value: string): string {
 /** Validação local de "Adicionar": vazio, formato e duplicado (o backend confere de novo). */
 export function validateNeverTouch(value: string, items: NeverTouchItem[]): string | null {
   const text = value.trim();
-  if (!text) return NEVER_TOUCH_EMPTY;
-  if (!EXE_NAME.test(text) && !ABSOLUTE_PATH.test(text)) return NEVER_TOUCH_FORMAT;
+  if (!text) return t('never_touch.error.empty');
+  if (!EXE_NAME.test(text) && !ABSOLUTE_PATH.test(text)) return t('never_touch.error.format');
   const isDuplicate = items.some((item) => !(item.exe && item.folder) && normalized(item.exe ?? item.folder ?? '') === normalized(text));
-  return isDuplicate ? NEVER_TOUCH_DUPLICATE : null;
+  return isDuplicate ? t('never_touch.error.duplicate') : null;
 }

@@ -3,20 +3,18 @@
   // removem (o caminho é a identidade). O backend confere a RULE-14 e grava na hora.
   import { addScanRoot, removeScanRoot, type SettingsView } from '$lib/api';
   import { settingsView } from '$lib/app-state';
+  import { t } from '$lib/i18n.svelte';
   import { maskPath, validateRootInput } from '$lib/settings-validation';
   import { showToast } from '$lib/toasts';
   import SettingsField from './SettingsField.svelte';
 
   let { view }: { view: SettingsView } = $props();
 
-  const CATALOG = [
-    'C:\\dev\\** (target, node_modules, dist, coverage, release-artifacts protegido)',
-    '%LOCALAPPDATA%\\pnpm, ms-playwright, Temp',
-    '%USERPROFILE%\\.cargo\\registry, .rustup\\toolchains',
-    '%USERPROFILE%\\.codex\\sessions, .claude\\projects (sem memory\\)',
-    'C:\\Windows\\Temp, SoftwareDistribution\\Download (pede admin)',
-    'C:\\WSL\\DockerDesktopData (fluxo do Docker)',
-  ];
+  const CATALOG = $derived(
+    ['catalog_dev', 'catalog_localappdata', 'catalog_cargo', 'catalog_agents', 'catalog_windows', 'catalog_docker'].map((key) =>
+      t(`settings.scope.${key}`),
+    ),
+  );
 
   let newRoot = $state('');
   let error = $state<string | null>(null);
@@ -34,7 +32,7 @@
       settingsView.set(await addScanRoot(newRoot.trim()));
       newRoot = '';
       error = null;
-      showToast('Raiz adicionada ao escopo.');
+      showToast(t('settings.scope.added_toast'));
     } catch (reason) {
       error = String(reason);
     } finally {
@@ -45,7 +43,7 @@
   async function remove(root: string) {
     try {
       settingsView.set(await removeScanRoot(root));
-      showToast('Raiz removida do escopo.');
+      showToast(t('settings.scope.removed_toast'));
     } catch (reason) {
       showToast(String(reason), { tone: 'alert' });
     }
@@ -53,21 +51,21 @@
 </script>
 
 <section class="cfg-sec" id="sec-escopo">
-  <h2>Escopo da varredura</h2>
-  <p>O catálogo embutido cobre os locais abaixo. Raízes extras entram na busca por target, node_modules e saídas de build.</p>
-  <ul class="path-list" aria-label="Catálogo embutido">
+  <h2>{t('settings.scope.heading')}</h2>
+  <p>{t('settings.scope.intro')}</p>
+  <ul class="path-list" aria-label={t('settings.scope.catalog_aria')}>
     {#each CATALOG as location (location)}
-      <li><svg class="i" aria-hidden="true"><use href="#i-folder" /></svg>{location}<span class="why">embutido</span></li>
+      <li><svg class="i" aria-hidden="true"><use href="#i-folder" /></svg>{location}<span class="why">{t('settings.scope.builtin')}</span></li>
     {/each}
   </ul>
-  <ul class="path-list" aria-label="Raízes extras" data-aioson-id="scan-roots">
+  <ul class="path-list" aria-label={t('settings.scope.roots_aria')} data-aioson-id="scan-roots">
     {#each view.settings.scanRoots as root (root.toLowerCase())}
       <li data-root={root}>
         <svg class="i" aria-hidden="true"><use href="#i-folder" /></svg>{root}
         {#if isDefault(root)}
-          <span class="why">padrão</span>
+          <span class="why">{t('settings.scope.default_root')}</span>
         {:else}
-          <button type="button" class="btn ghost sm" style="margin-left:auto" onclick={() => remove(root)}>Remover</button>
+          <button type="button" class="btn ghost sm" style="margin-left:auto" onclick={() => remove(root)}>{t('settings.scope.remove')}</button>
         {/if}
       </li>
     {/each}
@@ -75,9 +73,9 @@
   <div class="add-row">
     <SettingsField
       id="newRoot"
-      label="Adicionar raiz"
-      help="Pasta existente no C:, fora de Windows, Program Files e AppData, ex.: C:\projetos"
-      placeholder="C:\projetos"
+      label={t('settings.scope.add_label')}
+      help={t('settings.scope.add_help')}
+      placeholder={t('settings.scope.add_placeholder')}
       value={newRoot}
       {error}
       onInput={(raw) => {
@@ -86,6 +84,6 @@
         return newRoot;
       }}
     />
-    <button type="button" class="btn zinco" style="margin-top:24px" disabled={isBusy} onclick={add}>Adicionar</button>
+    <button type="button" class="btn zinco" style="margin-top:24px" disabled={isBusy} onclick={add}>{t('settings.scope.add')}</button>
   </div>
 </section>

@@ -19,7 +19,7 @@ use aioson_os_monitor_lib::pressure::classify::{Classification, CpuState, Memory
 use aioson_os_monitor_lib::pressure::config::{NeverTouchItem, PressureConfig};
 use aioson_os_monitor_lib::pressure::control::ProcessKey;
 use aioson_os_monitor_lib::pressure::ladder::{Decider, LadderEvent, TreeRef};
-use aioson_os_monitor_lib::pressure::trees::{OutsideGroup, StaleKind, StaleMark, TreeKind, TreeMember, WorkTree};
+use aioson_os_monitor_lib::pressure::trees::{OriginKind, OutsideGroup, StaleKind, StaleMark, TreeKind, TreeMember, WorkTree};
 use aioson_os_monitor_lib::settings::AiProvider;
 
 const GB: u64 = 1 << 30;
@@ -146,6 +146,7 @@ fn tree(root: u32, label: &str, project: &str, memory_gb: f64, heavy: bool) -> W
         growth_mb_per_min: 40.0,
         ports: Vec::new(),
         origin: Some("claude · sessão do aioson-play".to_string()),
+        origin_kind: Some(OriginKind::Agent),
         guard: None,
         stale: None,
         is_build_or_test: heavy,
@@ -642,4 +643,56 @@ fn ac_pg_41_proposals_leave_the_list_when_the_target_ends() {
     scene.trees.retain(|t| t.id != orphan_id);
     advisor.follow(&scene.input(due() + 2_000), &mut FakeHands::default());
     assert!(advisor.view().items.is_empty());
+}
+
+// ---------- AC-app-i18n-07: a conselheira pede a saída no idioma em uso ----------
+
+#[test]
+fn ac_app_i18n_07_the_prompt_asks_the_output_in_the_active_language_by_name_and_tag() {
+    use aioson_os_monitor_lib::i18n;
+    let scene = Scene::new();
+    let snapshot = advice::snapshot(&scene.trees, &scene.outside, classification(MemoryState::Critical), Reading::default(), &scene.config, false);
+    let english = i18n::with_language("en", || advice::prompt(&snapshot));
+    assert!(english.contains("Cada \"explanation\" diz no idioma English (en), em até 200 caracteres"), "{english}");
+    assert!(english.contains("Escreva \"summary\", cada \"explanation\" e os textos de \"guides\" no idioma English (en)."), "{english}");
+    assert!(!english.contains("em português"));
+    let portuguese = i18n::with_language("pt-BR", || advice::prompt(&snapshot));
+    assert!(portuguese.contains("Cada \"explanation\" diz no idioma Português (Brasil) (pt-BR), em até 200 caracteres"));
+    assert!(portuguese.contains("no idioma Português (Brasil) (pt-BR)."));
+}
+
+#[test]
+fn ac_app_i18n_07_the_call_sent_after_switching_to_english_names_english() {
+    use aioson_os_monitor_lib::i18n;
+    let cli = FakeCli::with(&[(AiProvider::Claude, Reply::Claude(answer("", "")))]);
+    let mut advisor = Advisor::new(cli.clone());
+    let scene = Scene::new();
+    i18n::with_language("en", || settle(&mut advisor, &scene, due(), &mut FakeHands::default()));
+    let (_, prompt) = cli.calls()[0].clone();
+    assert!(prompt.contains("no idioma English (en)"), "{prompt}");
+}
+
+#[test]
+fn ac_app_i18n_06_advisor_reasons_show_in_english() {
+    use aioson_os_monitor_lib::i18n;
+    let mut scene = Scene::new();
+    scene.config.ai_advisor = false;
+    let mut advisor = Advisor::new(FakeCli::with(&[]));
+    i18n::with_language("en", || settle(&mut advisor, &scene, due(), &mut FakeHands::default()));
+    assert_eq!(advisor.view().reason.as_deref(), Some("AI advisor turned off in the pressure Settings."));
+
+    let scene = Scene::new();
+    let t1 = short_id(&scene, &cargo().id);
+    let cli = FakeCli::with(&[(AiProvider::Claude, Reply::Claude(answer(&[action("kill", &t1), action("brake", "t9")].join(","), "")))]);
+    let mut advisor = Advisor::new(cli);
+    let out = i18n::with_language("en", || settle(&mut advisor, &scene, due(), &mut FakeHands::default()));
+    let reasons: Vec<String> = advisor.view().items.iter().map(|i| i.reason.clone().unwrap_or_default()).collect();
+    assert_eq!(reasons, vec!["off the list: \"kill\"".to_string(), "target outside the snapshot".to_string()]);
+    let call = out.audits.iter().find(|a| a.action == PressureAuditKind::AiCall).unwrap();
+    assert!(call.reason.as_deref().unwrap().starts_with("Claude Code answered in "), "{:?}", call.reason);
+    assert!(call.reason.as_deref().unwrap().contains(": 2 actions, 0 guides"), "{:?}", call.reason);
+
+    let ctx = advice::JudgeContext { trees: &scene.trees, classification: classification(MemoryState::Critical), config: &scene.config, away_mode: false };
+    let verdict = i18n::with_language("en", || advice::judge(AdvisorAction::Brake, None, &ctx));
+    assert_eq!(verdict, advice::Verdict::Discard("the target changed or ended since the snapshot".to_string()));
 }

@@ -25,8 +25,9 @@ use super::control::{ControlError, ControlErrorKind, Priority, ProcessControl, P
 use super::journal::{self, ActionJournal, BrakeLevel, JournalEntry};
 pub use super::relief::may_pause_or_kill;
 use super::relief::{Hands, KillReport, PauseStepView, Relief, Request, ResumeCause, StaleStepView};
-use super::trees::{TreeKind, TreeMember, WorkTree};
+use super::trees::{StaleKind, TreeKind, TreeMember, WorkTree};
 use crate::app_state::lock;
+use crate::i18n::{t, t_with};
 
 /// Uma ação recusada ganha no máximo mais uma tentativa no episódio.
 pub const MAX_ATTEMPTS: u8 = 2;
@@ -84,8 +85,9 @@ pub enum LadderEvent {
     Paused { tree: TreeRef, decided_by: Decider, other: Option<TreeRef>, until_ms: u64 },
     /// `reason`: a retomada falhou em algum processo (o motivo vai para o log).
     Resumed { tree: TreeRef, decided_by: Decider, cause: ResumeCause, reason: Option<String> },
-    /// Degrau 3 ou "Encerrar"; `reason` é o motivo do degrau 3 ou "encerrado por você".
-    Killed { tree: TreeRef, decided_by: Decider, reason: String, freed_bytes: u64 },
+    /// Degrau 3 ou "Encerrar"; `reason` é o motivo do degrau 3 ou "encerrado por você" e `stale`,
+    /// o tipo da marca que as decisões leem (`None` no "Encerrar" de uma árvore sem marca).
+    Killed { tree: TreeRef, decided_by: Decider, reason: String, stale: Option<StaleKind>, freed_bytes: u64 },
     KillRefused { tree: TreeRef, decided_by: Decider, reason: String },
 }
 
@@ -190,7 +192,7 @@ pub struct Ladder {
 }
 
 fn not_found() -> String {
-    "Essa árvore não existe mais.".to_string()
+    t("pressure_be.tree_gone")
 }
 
 impl Ladder {
@@ -513,7 +515,7 @@ impl Ladder {
         let mut events = Vec::new();
         self.reconcile(now_ms, config, &mut events);
         if let Some(LadderEvent::BrakeRefused { reason, .. }) = events.iter().find(|e| matches!(e, LadderEvent::BrakeRefused { .. })) {
-            return Err(format!("Não deu para frear {}: {reason}.", tree_ref.label));
+            return Err(t_with("ladder_be.brake_failed", &[("label", &tree_ref.label), ("reason", &reason)]));
         }
         events.push(LadderEvent::Braked { tree: tree_ref, decided_by, metric: None, threshold_pct: None });
         Ok(events)
@@ -526,7 +528,7 @@ impl Ladder {
         let auto = self.auto.take_if(|auto| auto.tree.id == tree_id);
         let manual = self.manual.remove(tree_id);
         let Some(applied) = auto.clone().or(manual) else {
-            return Err("O freio já saiu.".to_string());
+            return Err(t("ladder_be.brake_gone"));
         };
         if auto.is_some() || self.episode.is_some() {
             self.undone = Some((applied.tree.clone(), now_ms));
@@ -581,7 +583,7 @@ impl Ladder {
         if self.trees_fresh {
             Ok(())
         } else {
-            Err("Sem leitura boa da memória e dos processos agora. Tente de novo em instantes.".to_string())
+            Err(t("ladder_be.no_reading"))
         }
     }
 
@@ -629,5 +631,5 @@ impl Ladder {
 }
 
 fn journal_error(err: std::io::Error) -> ControlError {
-    ControlError::new(ControlErrorKind::Failed, format!("não deu para gravar o diário de ações ({err}); nada foi feito"))
+    ControlError::new(ControlErrorKind::Failed, t_with("pressure_be.journal_failed_nothing_done", &[("err", &err)]))
 }

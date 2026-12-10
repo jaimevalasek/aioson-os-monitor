@@ -10,24 +10,23 @@
   import PressureStrip from '$lib/components/PressureStrip.svelte';
   import ScanNowButton from '$lib/components/ScanNowButton.svelte';
   import { diskError, diskStatus, history, ignoredIds, now, quarantine, reviewFilter, scanSnapshot, selectedIds } from '$lib/app-state';
-  import { batchCounts, leftCount, plural } from '$lib/batch';
-  import { bytesToGb, formatBytes, formatClock, formatDateTime, formatReadingAgo, formatThreshold } from '$lib/format';
+  import { batchCounts, leftCount } from '$lib/batch';
+  import { bytesToGb, formatBytes, formatClock, formatDate, formatDateTime, formatReadingAgo, formatThreshold } from '$lib/format';
   import { autoCleanOn, autoCleanWaiting, uncertainWaiting } from '$lib/auto-clean';
   import { dockerStatus, refreshDockerStatus } from '$lib/docker';
+  import { t } from '$lib/i18n.svelte';
   import { pressureView } from '$lib/pressure';
   import { quarantineSummary } from '$lib/quarantine';
   import { EMPTY_FILTER, aiSummaryText, isSelectable, selectionTotals, topSources, visibleCandidates, type SourceRow } from '$lib/review';
 
-  const today = new Date().toLocaleDateString('pt-BR');
+  const today = $derived(formatDate(Date.now()));
   const status = $derived($diskStatus);
   const stateNote = $derived.by(() => {
     if (!status) return '';
-    if (status.state === 'critical') return `Abaixo de ${formatThreshold(status.criticalGb)} GB: a notificação do Windows sai uma vez por cruzamento.`;
-    if (status.state === 'warning') return `Abaixo de ${formatThreshold(status.warningGb)} GB: a análise roda sozinha ao cruzar o aviso.`;
-    return 'Acima do aviso: nada roda sozinho agora.';
+    if (status.state === 'critical') return t('dashboard.state_note.critical', { gb: formatThreshold(status.criticalGb) });
+    if (status.state === 'warning') return t('dashboard.state_note.warning', { gb: formatThreshold(status.warningGb) });
+    return t('dashboard.state_note.healthy');
   });
-  /** Quem pediu a varredura da lista (RULE-08: o monitor pede ao cruzar os limites). */
-  const SCAN_ORIGIN = { manual: 'pedida por você', warning: 'ao cruzar o aviso', critical: 'ao entrar no crítico' } as const;
 
   const report = $derived($scanSnapshot?.report ?? null);
   const visible = $derived(report ? visibleCandidates(report.candidates, $ignoredIds) : []);
@@ -68,8 +67,8 @@
 
 <div class="page-head">
   <div>
-    <h1>Espaço do C:</h1>
-    <p class="page-ctx">drive C: · {today}</p>
+    <h1>{t('dashboard.heading')}</h1>
+    <p class="page-ctx">{t('dashboard.context', { date: today })}</p>
   </div>
   {#if stateNote}<span class="page-note">{stateNote}</span>{/if}
 </div>
@@ -92,44 +91,52 @@
 
     {#if report}
       <section class="panel span-7" data-aioson-id="widget-attention" data-state="ready">
-        <span class="eyebrow zinco">o que precisa de você</span>
+        <span class="eyebrow zinco">{t('dashboard.attention.eyebrow')}</span>
         {#if $autoCleanOn}
           <div class="attn-num" style="margin-top: 12px" data-aioson-id="attention-uncertain">
-            <span class="zinco">{formatBytes(uncertain.bytes)}</span> incertos esperando revisão
+            <span class="zinco">{formatBytes(uncertain.bytes)}</span> {t('dashboard.attention.uncertain_waiting')}
           </div>
           <p class="soft" style="margin: 8px 0 0">
-            O regenerável já sai sozinho. Os incertos e os protegidos continuam com você. {plural(uncertain.count, 'item incerto', 'itens incertos')},
-            {totals.count} marcados de {selectableCount} candidatos.
+            {t('dashboard.attention.auto_clean_note', {
+              uncertain: t('dashboard.attention.uncertain_items', { count: uncertain.count }),
+              selected: totals.count,
+              candidates: selectableCount,
+            })}
           </p>
         {:else}
-          <div class="attn-num" style="margin-top: 12px">Lista pronta: <span class="zinco">{formatBytes(totals.bytes)}</span></div>
+          <div class="attn-num" style="margin-top: 12px">{t('dashboard.attention.list_ready')} <span class="zinco">{formatBytes(totals.bytes)}</span></div>
           <p class="soft" style="margin: 8px 0 0">
-            {totals.count} itens marcados de {selectableCount} candidatos, mais {visible.length - selectableCount} protegidos que nunca
-            saem. Projetos ativos não vêm marcados.
+            {t('dashboard.attention.manual_note', {
+              selected: totals.count,
+              candidates: selectableCount,
+              protected: visible.length - selectableCount,
+            })}
           </p>
         {/if}
         <dl class="kv">
-          <dt>varredura</dt>
-          <dd data-aioson-id="scan-origin">hoje, {formatClock(report.startedAtMs)} · {SCAN_ORIGIN[report.trigger]}</dd>
-          <dt>revisão por IA</dt>
+          <dt>{t('dashboard.attention.scan')}</dt>
+          <dd data-aioson-id="scan-origin">
+            {t('dashboard.attention.scan_when', { time: formatClock(report.startedAtMs), origin: t(`dashboard.scan_origin.${report.trigger}`) })}
+          </dd>
+          <dt>{t('dashboard.attention.ai')}</dt>
           <dd data-aioson-id="dashboard-ai">{aiSummaryText(report.ai)}</dd>
-          <dt>depois</dt>
-          <dd>C: com {formatBytes(status.freeBytes + totals.bytes)} livres</dd>
+          <dt>{t('dashboard.attention.after')}</dt>
+          <dd>{t('dashboard.attention.after_value', { size: formatBytes(status.freeBytes + totals.bytes) })}</dd>
         </dl>
         <a class="btn solid-zinco" href="/review" data-aioson-id="open-review"
-          >Revisar a lista<svg class="i" aria-hidden="true"><use href="#i-arrow" /></svg></a
+          >{t('dashboard.attention.open_review')}<svg class="i" aria-hidden="true"><use href="#i-arrow" /></svg></a
         >
       </section>
     {:else}
       <section class="panel span-7" data-aioson-id="widget-attention" data-state="empty">
         {#if status.state === 'healthy'}
-          <span class="eyebrow">o que precisa de você</span>
-          <div class="attn-num" style="margin-top: 12px">Nada pede ação.</div>
-          <p class="soft">O C: está acima do aviso. A próxima análise automática roda quando cruzar {formatThreshold(status.warningGb)} GB.</p>
+          <span class="eyebrow">{t('dashboard.attention.eyebrow')}</span>
+          <div class="attn-num" style="margin-top: 12px">{t('dashboard.attention.nothing')}</div>
+          <p class="soft">{t('dashboard.attention.nothing_note', { gb: formatThreshold(status.warningGb) })}</p>
         {:else}
-          <span class="eyebrow zinco">o que precisa de você</span>
-          <div class="attn-num" style="margin-top: 12px">Nenhuma análise ainda.</div>
-          <p class="soft">Rode uma análise para ver o que pode sair do C:, com a regra e o tamanho de cada item.</p>
+          <span class="eyebrow zinco">{t('dashboard.attention.eyebrow')}</span>
+          <div class="attn-num" style="margin-top: 12px">{t('dashboard.attention.no_scan')}</div>
+          <p class="soft">{t('dashboard.attention.no_scan_note')}</p>
         {/if}
         <div class="widget-action"><ScanNowButton /></div>
       </section>
@@ -144,44 +151,53 @@
     />
 
     <a class="panel span-12 link widget-link" href="/docker" data-aioson-id="widget-docker" data-state={dockerDisk ? 'ready' : 'empty'}>
-      <span class="eyebrow">{dockerDisk && !dockerDisk.isOnC ? 'docker' : 'maior ocupante'}</span>
+      <span class="eyebrow">{dockerDisk && !dockerDisk.isOnC ? 'docker' : t('dashboard.docker.biggest')}</span>
       {#if dockerDisk}
         <div class="mini-stat" style="margin-top: 12px">
-          <b>{formatBytes(dockerDisk.sizeBytes)}</b><span class="mono muted">docker_data.vhdx {dockerDisk.isOnC ? 'no C:' : 'fora do C:'}</span>
+          <b>{formatBytes(dockerDisk.sizeBytes)}</b><span class="mono muted"
+            >docker_data.vhdx {t(dockerDisk.isOnC ? 'dashboard.docker.on_c' : 'dashboard.docker.off_c')}</span
+          >
         </div>
         <p class="soft" style="margin: 8px 0 0">
-          {dockerReclaimable !== null ? `Cerca de ${formatBytes(dockerReclaimable)} podem ser recuperados dentro do disco virtual.` : 'O disco virtual do Docker não encolhe sozinho.'}
-          Limpar e compactar devolve esse espaço ao C:; mover para o D: resolve a causa.
+          {dockerReclaimable !== null
+            ? t('dashboard.docker.reclaimable', { size: formatBytes(dockerReclaimable) })
+            : t('dashboard.docker.no_shrink')}
+          {t('dashboard.docker.fix')}
         </p>
         <dl class="kv">
           {#if dockerUsage}
-            <dt>em uso</dt>
+            <dt>{t('dashboard.docker.in_use')}</dt>
             <dd>
-              imagens {formatBytes(dockerUsage.images.sizeBytes)} · cache de build {formatBytes(dockerUsage.buildCache.sizeBytes)} · volumes {formatBytes(
-                dockerUsage.volumes.sizeBytes,
-              )}
+              {t('dashboard.docker.in_use_value', {
+                images: formatBytes(dockerUsage.images.sizeBytes),
+                cache: formatBytes(dockerUsage.buildCache.sizeBytes),
+                volumes: formatBytes(dockerUsage.volumes.sizeBytes),
+              })}
             </dd>
-            <dt>recuperável</dt>
+            <dt>{t('dashboard.docker.reclaimable_label')}</dt>
             <dd>
-              imagens {formatBytes(dockerUsage.images.reclaimableBytes)} · cache de build {formatBytes(dockerUsage.buildCache.reclaimableBytes)} · containers
-              {formatBytes(dockerUsage.containers.reclaimableBytes)}
+              {t('dashboard.docker.reclaimable_value', {
+                images: formatBytes(dockerUsage.images.reclaimableBytes),
+                cache: formatBytes(dockerUsage.buildCache.reclaimableBytes),
+                containers: formatBytes(dockerUsage.containers.reclaimableBytes),
+              })}
             </dd>
           {/if}
-          <dt>local</dt><dd class="mono">{dockerDisk.path}</dd>
+          <dt>{t('dashboard.docker.location')}</dt><dd class="mono">{dockerDisk.path}</dd>
         </dl>
       {:else}
-        <div class="mini-stat" style="margin-top: 12px"><b>Sem leitura do Docker</b></div>
-        <p class="soft" style="margin: 8px 0 0">
-          A análise mede o disco virtual do Docker e quanto dá para recuperar dentro dele.
-        </p>
+        <div class="mini-stat" style="margin-top: 12px"><b>{t('dashboard.docker.no_reading')}</b></div>
+        <p class="soft" style="margin: 8px 0 0">{t('dashboard.docker.no_reading_note')}</p>
       {/if}
-      <span class="btn zinco sm" style="margin-top: 16px">Abrir a tela do Docker<svg class="i" aria-hidden="true"><use href="#i-arrow" /></svg></span>
+      <span class="btn zinco sm" style="margin-top: 16px">{t('dashboard.docker.open')}<svg class="i" aria-hidden="true"><use href="#i-arrow" /></svg></span>
     </a>
 
     {#if report && sources.length > 0}
       <section class="panel span-8" data-aioson-id="widget-sources" data-aioson-tour="sources" data-state="ready">
-        <div class="panel-head"><h2>Maiores fontes no C:</h2><span class="mono muted">varredura de hoje, {formatClock(report.startedAtMs)}</span></div>
-        <ul class="src-list" aria-label="Tamanho por fonte, em GB">
+        <div class="panel-head">
+          <h2>{t('dashboard.sources.heading')}</h2><span class="mono muted">{t('dashboard.sources.scan_today', { time: formatClock(report.startedAtMs) })}</span>
+        </div>
+        <ul class="src-list" aria-label={t('dashboard.sources.aria')}>
           {#each sources as source (source.key)}
             <li>
               <button class="src-row" type="button" data-aioson-id="source-{source.key}" onclick={() => openSource(source)}>
@@ -197,16 +213,13 @@
             </li>
           {/each}
         </ul>
-        <p class="chart-summary">Clique numa linha para ver os itens daquela fonte.</p>
+        <p class="chart-summary">{t('dashboard.sources.summary')}</p>
       </section>
     {:else}
       <section class="panel span-8" data-aioson-id="widget-sources" data-aioson-tour="sources" data-state="empty">
-        <div class="panel-head"><h2>Maiores fontes no C:</h2><span class="mono muted">sem varredura</span></div>
+        <div class="panel-head"><h2>{t('dashboard.sources.heading')}</h2><span class="mono muted">{t('dashboard.sources.no_scan')}</span></div>
         <div class="empty-state compact-empty">
-          <p>
-            A análise mede o target do Cargo, node_modules, caches das ferramentas e sessões antigas das CLIs de IA, e mostra
-            aqui as maiores fontes.
-          </p>
+          <p>{t('dashboard.sources.empty')}</p>
           <ScanNowButton />
         </div>
       </section>
@@ -219,12 +232,12 @@
         data-aioson-id="widget-quarantine"
         data-state={quarantined.count > 0 ? 'ready' : 'empty'}
       >
-        <span class="eyebrow">quarentena no D:</span>
+        <span class="eyebrow">{t('dashboard.quarantine.eyebrow')}</span>
         <div class="mini-stat" style="margin-top: 12px">
-          <b>{plural(quarantined.count, 'item', 'itens')}</b><span class="mono muted">{formatBytes(quarantined.bytes)}</span>
+          <b>{t('common.items', { count: quarantined.count })}</b><span class="mono muted">{formatBytes(quarantined.bytes)}</span>
         </div>
         <p class="soft" style="margin: 4px 0 8px">{quarantined.nextText}</p>
-        <span class="btn ghost sm">Ver a quarentena<svg class="i" aria-hidden="true"><use href="#i-arrow" /></svg></span>
+        <span class="btn ghost sm">{t('dashboard.quarantine.open')}<svg class="i" aria-hidden="true"><use href="#i-arrow" /></svg></span>
       </a>
       <a
         class="panel link widget-link"
@@ -232,7 +245,7 @@
         data-aioson-id="widget-last-cleanup"
         data-state={lastBatch ? 'ready' : 'empty'}
       >
-        <span class="eyebrow">última limpeza</span>
+        <span class="eyebrow">{t('dashboard.last_cleanup.eyebrow')}</span>
         {#if lastBatch && lastCounts}
           <div class="mini-stat" style="margin-top: 12px">
             <b>{formatBytes(lastBatch.freedBytes)}</b><span class="mono muted"
@@ -240,21 +253,21 @@
             >
           </div>
           <p class="soft" style="margin: 4px 0 8px">
-            {plural(lastCounts.total, 'item', 'itens')} · {plural(leftCount(lastCounts), 'pulado', 'pulados')}
+            {t('common.items', { count: lastCounts.total })} · {t('dashboard.last_cleanup.skipped', { count: leftCount(lastCounts) })}
           </p>
         {:else}
-          <div class="mini-stat" style="margin-top: 12px"><b>—</b><span class="mono muted">nenhuma</span></div>
-          <p class="soft" style="margin: 4px 0 8px">Nenhuma limpeza ainda.</p>
+          <div class="mini-stat" style="margin-top: 12px"><b>—</b><span class="mono muted">{t('dashboard.last_cleanup.none')}</span></div>
+          <p class="soft" style="margin: 4px 0 8px">{t('dashboard.last_cleanup.empty')}</p>
         {/if}
-        <span class="btn ghost sm">Ver o histórico<svg class="i" aria-hidden="true"><use href="#i-arrow" /></svg></span>
+        <span class="btn ghost sm">{t('dashboard.last_cleanup.open')}<svg class="i" aria-hidden="true"><use href="#i-arrow" /></svg></span>
       </a>
     </div>
   </div>
 {:else if $diskError}
   <section class="panel empty-state" data-state="error" data-aioson-id="disk-error">
-    <h2 class="voice-human">Não deu para ler o C:.</h2>
+    <h2 class="voice-human">{t('dashboard.disk_error.heading')}</h2>
     <p>{$diskError}</p>
-    <p class="mono muted">O app tenta de novo na próxima leitura.</p>
+    <p class="mono muted">{t('dashboard.disk_error.retry')}</p>
   </section>
 {:else}
   <section class="panel empty-state" data-state="loading" aria-busy="true">

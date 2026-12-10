@@ -1,11 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   BYTES_PER_GB,
   STATE_CHIP,
   STATE_LABEL,
   bytesToGb,
+  decimalSeparator,
   displayPath,
   formatAge,
+  formatBytes,
+  formatClock,
+  formatClockSeconds,
+  formatDate,
+  formatDateTime,
+  formatDayMonth,
   formatDaysAgo,
   formatDuration,
   formatGbNumber,
@@ -14,6 +21,7 @@ import {
   formatThreshold,
   rulerScaleMax,
 } from './format';
+import { applyLanguage } from './i18n.svelte';
 
 describe('format', () => {
   it('AC-01 converts bytes to GB the way Windows reports them (1024³)', () => {
@@ -83,5 +91,42 @@ describe('format', () => {
   it('shows the Git Bash private colon of stray folders as a colon', () => {
     const stray = String.raw`C:\dev\online\C` + '\uF03A' + String.raw`\Program Files`;
     expect(displayPath(stray)).toBe(String.raw`C:\dev\online\C:\Program Files`);
+  });
+});
+
+describe('AC-app-i18n-08 numbers, dates and times follow the language', () => {
+  // 9 de dezembro de 2026, 14:05:30 e 09:05 no fuso de quem roda (as telas usam a hora local).
+  const afternoon = new Date(2026, 11, 9, 14, 5, 30).getTime();
+  const morning = new Date(2026, 11, 9, 9, 5).getTime();
+
+  afterEach(() => applyLanguage('pt-BR'));
+
+  it("pt-BR keeps '3,9 GB', '09/12/2026' and '14:05'", () => {
+    applyLanguage('pt-BR');
+    expect(decimalSeparator()).toBe(',');
+    expect(formatGbNumber(3.94)).toBe('3,9');
+    expect(formatBytes(3.9 * BYTES_PER_GB)).toBe('3,9 GB');
+    expect(formatThreshold(12.5)).toBe('12,5');
+    expect(formatDate(afternoon)).toBe('09/12/2026');
+    expect(formatDayMonth(afternoon)).toBe('09/12');
+    expect(formatClock(afternoon)).toBe('14:05');
+    expect(formatClock(morning)).toBe('09:05');
+    expect(formatClockSeconds(afternoon)).toBe('14:05:30');
+    expect(formatDateTime(afternoon)).toBe('09/12/2026 14:05');
+  });
+
+  it("English (en-US) shows '3.9 GB', '12/09/2026' and '2:05 PM'", () => {
+    applyLanguage('en');
+    expect(decimalSeparator()).toBe('.');
+    expect(formatGbNumber(3.94)).toBe('3.9');
+    expect(formatBytes(3.9 * BYTES_PER_GB)).toBe('3.9 GB');
+    expect(formatSize(0.5)).toBe('512 MB');
+    expect(formatThreshold(12.5)).toBe('12.5');
+    expect(formatDate(afternoon)).toBe('12/09/2026');
+    expect(formatDayMonth(afternoon)).toBe('12/09');
+    expect(formatClock(afternoon)).toBe('2:05 PM');
+    expect(formatClock(morning)).toBe('9:05 AM');
+    expect(formatClockSeconds(afternoon)).toBe('2:05:30 PM');
+    expect(formatDateTime(afternoon)).toBe('12/09/2026 2:05 PM');
   });
 });

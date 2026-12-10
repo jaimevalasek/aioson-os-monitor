@@ -246,3 +246,50 @@ fn ac45_a_draft_changes_only_the_form_fields() {
     assert_eq!(settings.protected_paths, vec![r"**\.git".to_string()]);
     assert_eq!(settings.theme, Theme::Light);
 }
+
+/// AC-app-i18n-12, RULE-app-i18n-08: um arquivo de antes do idioma, um idioma de tipo errado ou
+/// vazio carregam sem aviso; o idioma fica sem escolha e as outras configurações continuam iguais.
+#[test]
+fn ac_i18n_12_old_or_wrong_language_values_load_without_touching_the_rest() {
+    let dir = TempDir::new("language");
+    let path = store::settings_path(&dir.0);
+    for (file, expected) in [
+        (r#"{ "version": 1, "warningGb": 40, "theme": "light" }"#, None),
+        (r#"{ "version": 1, "warningGb": 40, "theme": "light", "language": 42 }"#, None),
+        (r#"{ "version": 1, "warningGb": 40, "theme": "light", "language": { "tag": "en" } }"#, None),
+        (r#"{ "version": 1, "warningGb": 40, "theme": "light", "language": "  " }"#, None),
+        (r#"{ "version": 1, "warningGb": 40, "theme": "light", "language": "fr" }"#, Some("fr")),
+        (r#"{ "version": 1, "warningGb": 40, "theme": "light", "language": "en" }"#, Some("en")),
+    ] {
+        fs::write(&path, file).unwrap();
+        let loaded = load(&dir.0);
+        assert_eq!(loaded.settings.language.as_deref(), expected, "{file}");
+        assert_eq!((loaded.settings.warning_gb, loaded.settings.theme), (40.0, Theme::Light), "{file}");
+        assert_eq!(loaded.warning, None, "{file}");
+    }
+}
+
+/// RULE-app-i18n-06: "Salvar configurações" e "Voltar aos padrões" (o formulário) não mudam o idioma.
+#[test]
+fn rule_i18n_06_saving_the_form_keeps_the_chosen_language() {
+    let mut settings = Settings { language: Some("en".to_string()), ..Settings::default() };
+    let defaults_draft = SettingsDraft::from_settings(&Settings::default());
+    defaults_draft.apply_to(&mut settings);
+    assert_eq!(settings.language.as_deref(), Some("en"));
+
+    let dir = TempDir::new("language-save");
+    save(&dir.0, &settings, false).unwrap();
+    assert_eq!(load(&dir.0).settings.language.as_deref(), Some("en"));
+}
+
+/// As mensagens de validação seguem o idioma em uso; em pt-BR o texto de sempre.
+#[test]
+fn ac_i18n_04_settings_validation_messages_follow_the_language() {
+    use aioson_os_monitor_lib::i18n::with_language;
+    assert_eq!(days_error(0).as_deref(), Some("Use de 1 a 90 dias."));
+    with_language("en", || {
+        assert_eq!(days_error(0).as_deref(), Some("Use 1 to 90 days."));
+        assert_eq!(warning_error(0.9).as_deref(), Some("The warning must be between 1 and 200 GB."));
+        assert_eq!(root_format_error("projetos").as_deref(), Some(r"Use an absolute path, e.g. C:\projects."));
+    });
+}

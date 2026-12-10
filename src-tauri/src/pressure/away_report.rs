@@ -9,6 +9,7 @@ use serde::Serialize;
 use super::away::{AwaySession, AwayStop};
 use super::notice::{NoticeState, NoticeView};
 use super::recorder::{self, LastStop};
+use super::trees::StaleKind;
 use crate::history::{self, PressureAuditKind, PressureAuditLine};
 
 /// Itens incertos do C: que esperam o dono (o app nunca os apaga sozinho, RULE-05).
@@ -60,6 +61,23 @@ pub fn on_timeline(kind: PressureAuditKind) -> bool {
     )
 }
 
+/// O tipo da marca de uma linha gravada antes do código existir, pelo prefixo português do
+/// motivo (RULE-app-i18n-07). As linhas novas já trazem `stale_kind`.
+pub fn legacy_stale_kind(reason: &str) -> Option<StaleKind> {
+    [("órfão", StaleKind::Orphan), ("esquecido", StaleKind::Forgotten), ("duplicado", StaleKind::Duplicate)]
+        .into_iter()
+        .find(|(prefix, _)| reason.starts_with(prefix))
+        .map(|(_, kind)| kind)
+}
+
+/// Completa o tipo da marca de um encerramento antigo, para a tela decidir só pelo código.
+fn with_stale_kind(mut line: PressureAuditLine) -> PressureAuditLine {
+    if line.audit.action == PressureAuditKind::Kill && line.audit.stale_kind.is_none() {
+        line.audit.stale_kind = line.audit.reason.as_deref().and_then(legacy_stale_kind);
+    }
+    line
+}
+
 /// Uma ação que não aconteceu e espera o dono.
 pub fn is_pending(kind: PressureAuditKind) -> bool {
     matches!(
@@ -100,6 +118,7 @@ pub fn build(
     let rows: Vec<PressureAuditLine> = history::read_pressure_audits(data_dir, from as i64, to as i64)
         .into_iter()
         .filter(|line| on_timeline(line.audit.action))
+        .map(with_stale_kind)
         .collect();
     let memory_freed_bytes = rows
         .iter()

@@ -10,14 +10,14 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aioson_os_monitor_lib::app_state::{AppState, BATCH_BLOCKED_BY_SCAN, BATCH_BUSY, SCAN_BLOCKED_BY_BATCH};
+use aioson_os_monitor_lib::app_state::AppState;
 use aioson_os_monitor_lib::batch::actions::{ToolCommand, ToolRunner};
-use aioson_os_monitor_lib::batch::executor::{self, BatchObserver, CANCELLED, ExecEnv, NOT_STARTED, SilentBatchObserver, UAC_REFUSED};
+use aioson_os_monitor_lib::batch::executor::{self, BatchObserver, ExecEnv, SilentBatchObserver};
 use aioson_os_monitor_lib::batch::journal::{self, Journal};
-use aioson_os_monitor_lib::batch::revalidate::{SKIP_ACTIVE, SKIP_CHANGED};
 use aioson_os_monitor_lib::batch::{BatchProposal, BatchStatus, BatchView, ItemAction, ItemStatus, ItemStep};
 use aioson_os_monitor_lib::elevated::{self, ElevatedOutcome, ElevatedRequest, ElevatedRunner};
 use aioson_os_monitor_lib::history;
+use aioson_os_monitor_lib::i18n;
 use aioson_os_monitor_lib::quarantine::QuarantineTarget;
 use aioson_os_monitor_lib::quarantine::transfer::SystemCopier;
 use aioson_os_monitor_lib::scan::ScanReport;
@@ -205,13 +205,13 @@ fn ac54_scan_and_batch_never_run_together_and_the_shown_list_survives_a_new_scan
     let state = AppState::new(fx.path("appdata"), LoadedSettings { settings: Settings::default(), warning: None });
 
     state.begin_batch().unwrap();
-    assert_eq!(state.begin_scan().unwrap_err(), SCAN_BLOCKED_BY_BATCH);
-    assert_eq!(state.check_can_start_batch().unwrap_err(), BATCH_BUSY);
-    assert_eq!(state.begin_batch().unwrap_err(), BATCH_BUSY);
+    assert_eq!(state.begin_scan().unwrap_err(), "Uma limpeza está em andamento. Analise de novo quando ela terminar.");
+    assert_eq!(state.check_can_start_batch().unwrap_err(), "Outra limpeza já está em andamento.");
+    assert_eq!(state.begin_batch().unwrap_err(), "Outra limpeza já está em andamento.");
     state.end_batch();
 
     state.begin_scan().unwrap();
-    assert_eq!(state.begin_batch().unwrap_err(), BATCH_BLOCKED_BY_SCAN);
+    assert_eq!(state.begin_batch().unwrap_err(), "Uma análise está em andamento. Confirme o lote quando ela terminar.");
     let first = fx.scan();
     state.finish_scan(first.clone());
 
@@ -255,7 +255,7 @@ fn ac26_project_that_became_active_after_the_scan_is_skipped() {
     let view = h.run(&report, &[id_of(&report, &node)]);
     let skipped = item(&view, &node);
     assert_eq!(skipped.status, ItemStatus::Skipped);
-    assert_eq!(skipped.reason.as_deref(), Some(SKIP_ACTIVE));
+    assert_eq!(skipped.reason.as_deref(), Some("o projeto ficou ativo"));
     assert!(node.join(r"a\index.js").exists());
 }
 
@@ -288,7 +288,7 @@ fn ac26_folder_changed_since_the_scan_is_skipped_and_the_rest_of_the_batch_runs(
 
     let view = h.run(&report, &[id_of(&report, &node), id_of(&report, &target)]);
     assert_eq!(item(&view, &target).status, ItemStatus::Skipped);
-    assert_eq!(item(&view, &target).reason.as_deref(), Some(SKIP_CHANGED));
+    assert_eq!(item(&view, &target).reason.as_deref(), Some("mudou desde a varredura"));
     assert!(target.join(r"debug\app.exe").exists() && target.join(r"debug\new.o").exists());
     assert_eq!(item(&view, &node).status, ItemStatus::Done);
     assert!(!node.exists());
@@ -386,7 +386,7 @@ fn ac31_cancel_finishes_the_current_item_and_leaves_the_rest_not_processed() {
     assert_eq!(view.items[0].status, ItemStatus::Done);
     for later in &view.items[1..] {
         assert_eq!(later.status, ItemStatus::NotProcessed);
-        assert_eq!(later.reason.as_deref(), Some(CANCELLED));
+        assert_eq!(later.reason.as_deref(), Some("cancelado"));
     }
     assert_eq!(view.items.iter().filter(|i| Path::new(&i.path).exists()).count(), 2, "nothing beyond the current item changes");
 }
@@ -419,7 +419,7 @@ fn ac32_interrupted_batch_is_resumed_from_the_journal_on_the_next_start() {
     assert!(!node.exists(), "the confirmed item in progress is finished");
     let untouched = item(&view, &target);
     assert_eq!(untouched.status, ItemStatus::NotProcessed);
-    assert_eq!(untouched.reason.as_deref(), Some(NOT_STARTED));
+    assert_eq!(untouched.reason.as_deref(), Some("o app fechou antes deste item; ele só roda num novo lote confirmado"));
     assert!(target.join(r"debug\app.exe").exists(), "items that had not started stay in place");
     assert!(!journal::journal_path(&h.data_dir).exists());
     assert_eq!(history::read_batches(&h.data_dir)[0].id, id);
@@ -494,7 +494,7 @@ fn ac55_uac_refused_fails_the_windows_temp_items_with_the_reason_and_the_batch_g
     assert_eq!(h.elevation.requests.borrow()[0].entries.len(), 3);
     for path in [&temp, &download] {
         assert_eq!(item(&view, path).status, ItemStatus::Failed);
-        assert_eq!(item(&view, path).reason.as_deref(), Some(UAC_REFUSED));
+        assert_eq!(item(&view, path).reason.as_deref(), Some("permissão recusada"));
     }
     assert!(temp.join("a.tmp").exists() && download.join(r"pkg\c.cab").exists());
     assert_eq!(item(&view, &node).status, ItemStatus::Done);
@@ -538,6 +538,31 @@ fn rule09_elevated_process_refuses_unknown_operations_and_paths_outside_the_fixe
     assert!(victim.exists());
 }
 
+/// AC-app-i18n-06: o processo elevado recebe o idioma do app por argumento e devolve as recusas
+/// nele; um caminho na recusa aparece igual (AC-app-i18n-15).
+#[test]
+fn ac_app_i18n_06_the_elevated_process_refuses_in_the_language_it_receives() {
+    let fx = Fixture::new("batch-elevated-language");
+    let victim = fx.file(r"dev\keep\important.txt", 10);
+    let request = serde_json::to_string(&ElevatedRequest::clean_windows_temp(vec![victim.clone()])).unwrap();
+    let refusal = |name: &str, language: Option<&str>| {
+        let path = fx.text(&format!(r"elevated\{name}.json"), &request);
+        let mut args = vec!["aioson-os-monitor.exe".into(), elevated::ELEVATED_FLAG.into(), path.clone().into_os_string()];
+        if let Some(tag) = language {
+            args.extend([elevated::LANGUAGE_FLAG.into(), tag.into()]);
+        }
+        assert_eq!(elevated::run_if_requested(args), Some(2), "a refused request exits with 2");
+        let result: serde_json::Value = serde_json::from_str(&fs::read_to_string(path.with_extension("result.json")).unwrap()).unwrap();
+        result["error"].as_str().unwrap().to_string()
+    };
+
+    let english = refusal("en", Some("en"));
+    assert_eq!(english, format!("request refused: {} is outside the allowed folders", victim.display()));
+    let portuguese = refusal("pt", Some("pt-BR"));
+    assert_eq!(portuguese, format!("pedido recusado: {} está fora das pastas permitidas", victim.display()));
+    assert!(victim.exists());
+}
+
 /// RULE-06: sem quarentena, um item incerto do lote é pulado e nunca apagado de vez.
 /// AC-33
 #[test]
@@ -560,7 +585,7 @@ fn ac33_each_batch_is_recorded_in_the_history_and_the_audit_log() {
     assert_eq!(recorded.items.len(), 2);
     assert_eq!(item(recorded, &node).status, ItemStatus::Done);
     assert_eq!(item(recorded, &node).rule, catalog::NODE_MODULES);
-    assert_eq!(item(recorded, &target).reason.as_deref(), Some(SKIP_CHANGED));
+    assert_eq!(item(recorded, &target).reason.as_deref(), Some("mudou desde a varredura"));
 
     let audit = fs::read_to_string(h.data_dir.join(history::AUDIT_FILE)).unwrap();
     let kinds: Vec<String> = audit
@@ -569,6 +594,30 @@ fn ac33_each_batch_is_recorded_in_the_history_and_the_audit_log() {
         .collect();
     assert_eq!(kinds, vec!["batch-confirmed", "item", "item", "batch-finished"]);
     assert!(audit.contains(&serde_json::to_string(&node.display().to_string()).unwrap()));
+}
+
+/// AC-app-i18n-14: um lote gravado em pt-BR continua abrindo depois da troca com o motivo como foi
+/// escrito; o lote feito depois da troca grava o motivo em inglês (RULE-app-i18n-05).
+#[test]
+fn ac_app_i18n_14_stored_batch_reasons_keep_their_language_and_new_ones_follow_the_switch() {
+    let fx = Fixture::new("batch-history-language");
+    let target = rust_project(&fx, "rusty");
+    let report = fx.scan();
+    fx.file(r"dev\rusty\target\debug\new.o", 10);
+    let h = Harness::new(&fx);
+    h.run(&report, &[id_of(&report, &target)]);
+
+    let english = Fixture::new("batch-history-language-en");
+    let target_en = rust_project(&english, "rusty");
+    let report_en = english.scan();
+    english.file(r"dev\rusty\target\debug\new.o", 10);
+    let h_en = Harness::new(&english);
+    i18n::with_language("en", || h_en.run(&report_en, &[id_of(&report_en, &target_en)]));
+
+    let before = i18n::with_language("en", || history::read_batches(&h.data_dir));
+    assert_eq!(item(&before[0], &target).reason.as_deref(), Some("mudou desde a varredura"));
+    let after = history::read_batches(&h_en.data_dir);
+    assert_eq!(item(&after[0], &target_en).reason.as_deref(), Some("changed since the scan"));
 }
 
 /// AC-33: as leituras de espaço entram no log sem uma linha a cada leitura.

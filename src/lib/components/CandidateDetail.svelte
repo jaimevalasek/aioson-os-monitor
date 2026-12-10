@@ -4,6 +4,7 @@
   // marcar, "Ignorar nesta varredura" e "Ignorar sempre" (AC-22).
   import type { AiStatus, Candidate, RuleInfo } from '$lib/api';
   import { formatAge, formatBytes, formatDaysAgo } from '$lib/format';
+  import { t } from '$lib/i18n.svelte';
   import { CATEGORY_VIEW, PROVIDER_NAME, RISK_VIEW, aiDecisionNote, candidateTitle, isSelectable, recommendationText } from '$lib/review';
 
   interface Props {
@@ -41,33 +42,34 @@
     const project = c.project;
     if (!project) return '';
     const activity = project.lastCommitMs
-      ? `último commit ${formatDaysAgo(project.lastCommitMs, nowMs)}`
+      ? t('candidate.project.last_commit', { ago: formatDaysAgo(project.lastCommitMs, nowMs) })
       : project.lastChangeMs
-        ? `sem commit · arquivo mudado ${formatDaysAgo(project.lastChangeMs, nowMs)}`
-        : 'sem atividade registrada';
-    return `${project.name} · ${activity}${c.isActive ? ` · ativo (menos de ${activeProjectDays} dias)` : ''}`;
+        ? t('candidate.project.last_change', { ago: formatDaysAgo(project.lastChangeMs, nowMs) })
+        : t('candidate.project.no_activity');
+    const active = c.isActive ? ` · ${t('candidate.project.active', { days: activeProjectDays })}` : '';
+    return `${project.name} · ${activity}${active}`;
   }
 
   function destinationText(c: Candidate): string {
     if (c.category === 'regenerable') {
-      return c.via ? `Limpo pelo comando ${c.via}. Libera o C: na hora.` : 'Apagado de vez. Libera o C: na hora.';
+      return c.via ? t('candidate.destination.command', { via: c.via }) : t('candidate.destination.delete');
     }
-    return `Movido para a quarentena em ${quarantineDir}. Volta por ${retentionDays} dias.`;
+    return t('candidate.destination.quarantine', { dir: quarantineDir, days: retentionDays });
   }
 </script>
 
 {#if !candidate}
-  <aside class="panel detail" class:closed={!isOpen} id="detail" aria-label="Detalhe do item">
-    <span class="eyebrow">detalhe</span>
-    <p style="margin-top: 12px">Escolha um item da lista para ver a explicação, o custo de regenerar e as ações.</p>
+  <aside class="panel detail" class:closed={!isOpen} id="detail" aria-label={t('candidate.detail.aria')}>
+    <span class="eyebrow">{t('candidate.detail.eyebrow')}</span>
+    <p style="margin-top: 12px">{t('candidate.detail.pick')}</p>
   </aside>
 {:else}
   {@const isProtected = !isSelectable(candidate)}
   {@const view = CATEGORY_VIEW[isProtected ? 'protected' : candidate.category === 'regenerable' ? 'regenerable' : 'uncertain']}
-  <aside class="panel detail" class:closed={!isOpen} id="detail" aria-label="Detalhe do item" data-aioson-id="item-detail">
+  <aside class="panel detail" class:closed={!isOpen} id="detail" aria-label={t('candidate.detail.aria')} data-aioson-id="item-detail">
     <div class="panel-head" style="margin-bottom: 0">
       <span class="eyebrow">{view.title.toLowerCase()} · {candidate.rule}</span>
-      <button class="btn ghost icon sm detail-close" type="button" aria-label="Fechar detalhe" onclick={onClose}
+      <button class="btn ghost icon sm detail-close" type="button" aria-label={t('candidate.detail.close')} onclick={onClose}
         ><svg class="i" aria-hidden="true"><use href="#i-x" /></svg></button
       >
     </div>
@@ -76,83 +78,81 @@
       <b>{formatBytes(candidate.sizeBytes)}</b>
       <span class="mono muted">
         {candidate.totalBytes !== null
-          ? `de ${formatBytes(candidate.totalBytes)} no total`
-          : `idade ${formatAge(candidate.newestMs, nowMs, candidate.olderThanDays)}`}
+          ? t('candidate.detail.of_total', { size: formatBytes(candidate.totalBytes) })
+          : t('candidate.detail.age', { age: formatAge(candidate.newestMs, nowMs, candidate.olderThanDays) })}
       </span>
     </div>
 
     {#if isProtected}
-      <h3>Por que está protegido</h3>
+      <h3>{t('candidate.detail.why_protected')}</h3>
       <p data-aioson-id="detail-protection">{candidate.protection}</p>
-      <h3>Como liberar</h3>
-      <p>
-        {candidate.isUserProtected
-          ? 'Só removendo a proteção em Configurações › Caminhos protegidos. O item então volta a aparecer na revisão.'
-          : 'É uma proteção embutida do Aioson OS Monitor: não pode ser removida.'}
-      </p>
+      <h3>{t('candidate.detail.how_release')}</h3>
+      <p>{t(candidate.isUserProtected ? 'candidate.detail.release_user' : 'candidate.detail.release_builtin')}</p>
     {:else if aiStatus === 'pending'}
-      <h3>Explicação</h3>
+      <h3>{t('candidate.detail.explanation')}</h3>
       <div style="display: grid; gap: 8px" aria-busy="true" data-aioson-id="detail-ai-pending">
         <span class="skel" style="width: 100%"></span><span class="skel" style="width: 85%"></span><span class="skel" style="width: 60%"></span>
       </div>
-      <div class="ai-src"><svg class="i" aria-hidden="true"><use href="#i-note" /></svg>IA analisando os metadados…</div>
-      <h3>Custo de regenerar</h3>
+      <div class="ai-src"><svg class="i" aria-hidden="true"><use href="#i-note" /></svg>{t('candidate.detail.ai_pending')}</div>
+      <h3>{t('candidate.detail.regen_cost')}</h3>
       <p>…</p>
-      <h3>Destino se confirmar</h3>
+      <h3>{t('candidate.detail.destination')}</h3>
       <p>{destinationText(candidate)}</p>
     {:else if candidate.review}
       {@const review = candidate.review}
       {@const note = aiDecisionNote(candidate)}
-      <h3>Explicação</h3>
+      <h3>{t('candidate.detail.explanation')}</h3>
       <p data-aioson-id="detail-explanation">{review.explanation}</p>
-      <div class="ai-src"><svg class="i" aria-hidden="true"><use href="#i-note" /></svg>{PROVIDER_NAME[review.provider]} · só metadados · sem sessão gravada</div>
-      <h3>Custo de regenerar</h3>
+      <div class="ai-src">
+        <svg class="i" aria-hidden="true"><use href="#i-note" /></svg>{t('candidate.detail.ai_source', { provider: PROVIDER_NAME[review.provider] })}
+      </div>
+      <h3>{t('candidate.detail.regen_cost')}</h3>
       <p data-aioson-id="detail-regen-cost">{review.regenCost}</p>
-      <h3>Destino se confirmar</h3>
+      <h3>{t('candidate.detail.destination')}</h3>
       <p data-aioson-id="detail-destination">{destinationText(candidate)}</p>
-      <h3>Recomendação</h3>
+      <h3>{t('candidate.detail.recommendation')}</h3>
       <p data-aioson-id="detail-recommendation">
-        <span class="risk {RISK_VIEW[review.risk].tone}">risco {RISK_VIEW[review.risk].label}</span> · IA: {recommendationText(candidate)}
+        <span class="risk {RISK_VIEW[review.risk].tone}">{t('candidate.risk', { risk: RISK_VIEW[review.risk].label })}</span> · {t(
+          'candidate.ai_recommendation',
+          { text: recommendationText(candidate) },
+        )}
       </p>
       {#if note}<p class="muted" data-aioson-id="detail-ai-note">{note}</p>{/if}
     {:else}
-      <h3>Explicação (texto fixo da regra)</h3>
+      <h3>{t('candidate.detail.explanation_rule')}</h3>
       <p data-aioson-id="detail-explanation">{rule?.explanation ?? ''}</p>
-      <h3>Custo de regenerar</h3>
+      <h3>{t('candidate.detail.regen_cost')}</h3>
       <p data-aioson-id="detail-regen-cost">{rule?.regenCost ?? ''}</p>
-      <h3>Destino se confirmar</h3>
+      <h3>{t('candidate.detail.destination')}</h3>
       <p data-aioson-id="detail-destination">{destinationText(candidate)}</p>
-      {#if aiStatus === 'done'}<p class="muted">Sem revisão da IA para este item: vale o texto da regra.</p>{/if}
+      {#if aiStatus === 'done'}<p class="muted">{t('candidate.detail.no_ai_review')}</p>{/if}
     {/if}
     {#if candidate.project}
-      <h3>Projeto</h3>
+      <h3>{t('candidate.detail.project')}</h3>
       <p class="mono">{projectLine(candidate)}</p>
     {/if}
     {#if candidate.entryCount > 1}
-      <h3>O que entra</h3>
-      <p>{candidate.entryCount} itens desta pasta, medidos nesta análise.</p>
+      <h3>{t('candidate.detail.entries_heading')}</h3>
+      <p>{t('candidate.detail.entries', { count: candidate.entryCount })}</p>
     {/if}
     {#if candidate.unreadCount > 0}
-      <p class="muted" style="margin-top: 12px">
-        {candidate.unreadCount === 1 ? '1 pasta dentro não pôde ser lida' : `${candidate.unreadCount} pastas dentro não puderam ser lidas`}; o
-        tamanho real pode ser maior.
-      </p>
+      <p class="muted" style="margin-top: 12px">{t('candidate.detail.unread', { count: candidate.unreadCount })}</p>
     {/if}
 
     {#if !isProtected}
       <div class="actions">
         <button class="btn sm" class:zinco={!isSelected} type="button" onclick={() => onToggle(candidate.id)}
-          >{isSelected ? 'Desmarcar' : 'Marcar'}</button
+          >{t(isSelected ? 'candidate.detail.unselect' : 'candidate.detail.select')}</button
         >
         <button class="btn ghost sm" type="button" data-aioson-id="ignore-{candidate.id}" onclick={() => onIgnore(candidate.id)}
-          >Ignorar nesta varredura</button
+          >{t('candidate.detail.ignore')}</button
         >
         <button
           class="btn ghost sm"
           type="button"
           data-aioson-id="ignore-always-{candidate.id}"
           onclick={() => onIgnoreAlways(candidate.id)}
-          ><svg class="i" aria-hidden="true"><use href="#i-lock" /></svg>Ignorar sempre</button
+          ><svg class="i" aria-hidden="true"><use href="#i-lock" /></svg>{t('candidate.detail.ignore_always')}</button
         >
       </div>
     {/if}

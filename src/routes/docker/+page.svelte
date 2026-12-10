@@ -7,30 +7,31 @@
   import ConfirmModal from '$lib/components/ConfirmModal.svelte';
   import DockerSteps from '$lib/components/DockerSteps.svelte';
   import {
-    COMPACT_CONSEQUENCE,
-    COMPACT_TITLE,
+    compactConsequence,
+    compactTitle,
     compactionGain,
     defaultSelection,
     dockerStage,
     dockerStatus,
     effectiveStage,
+    forgetStatusFromOtherLanguage,
     hasPairWarning,
     initialStage,
     isContainerListKnown,
-    PRUNE_CONSEQUENCE,
+    pruneConsequence,
     pruneTitle,
     refreshDockerStatus,
     restartChoice,
     selectionBytes,
-    STOP_TITLE,
     stopConsequence,
     stopLabel,
+    stopTitle,
+    textSlots,
     type DockerStage,
   } from '$lib/docker';
-  import { formatBytes } from '$lib/format';
+  import { formatBytes, formatClock } from '$lib/format';
+  import { t } from '$lib/i18n.svelte';
   import { showToast } from '$lib/toasts';
-
-  const SOURCE_LABEL = { settings: 'local configurado no Docker Desktop', registry: 'pasta da distro docker-desktop', default: 'local padrão do Docker' };
 
   let isReading = $state(false);
   let readError = $state<string | null>(null);
@@ -62,6 +63,7 @@
   }
 
   onMount(() => {
+    forgetStatusFromOtherLanguage();
     read(true);
     // Uma etapa começou ou terminou: a leitura do backend já está fresca.
     const stop = onDockerUpdated(() => read(false));
@@ -109,7 +111,7 @@
     send('pruning', () => pruneDocker(options), (next) => {
       dockerStage.set('stop');
       const freed = next.lastPrune?.freedBytes;
-      showToast(freed == null ? 'Prune concluído. Falta compactar.' : `${formatBytes(freed)} liberados dentro do Docker. Falta compactar.`);
+      showToast(freed == null ? t('docker.toast.pruned') : t('docker.toast.freed', { size: formatBytes(freed) }));
     });
   }
 
@@ -128,27 +130,27 @@
       if (result?.status === 'done') {
         dockerStage.set('restart');
         const gain = compactionGain(result);
-        showToast(gain === null ? 'Compactação concluída.' : `O C: ganhou ${formatBytes(gain)}.`);
+        showToast(gain === null ? t('docker.toast.compacted') : t('docker.compact.gain', { size: formatBytes(gain) }));
       }
     });
   }
 
   function startForPrune() {
-    send('starting', startDocker, () => showToast('Docker Desktop rodando. O prune já pode ser feito.'));
+    send('starting', startDocker, () => showToast(t('docker.toast.started_for_prune')));
   }
 
   function restart() {
     send('starting', startDocker, () => {
       dockerStage.set('done');
       restartChoice.set('started');
-      showToast('Docker Desktop rodando de novo.');
+      showToast(t('docker.toast.restarted'));
     });
   }
 
   function leaveStopped() {
     dockerStage.set('done');
     restartChoice.set('left');
-    showToast('O Docker fica parado. Inicie pelo Docker Desktop quando precisar.');
+    showToast(t('docker.left_stopped'));
   }
 
   function goTo(next: DockerStage) {
@@ -170,18 +172,22 @@
   }
 </script>
 
+{#snippet coded(text: string, codes: Record<string, string>)}{#each textSlots(text) as part, i (i)}{#if part.slot}<code
+        >{codes[part.slot] ?? ''}</code
+      >{:else}{part.text}{/if}{/each}{/snippet}
+
 <div class="page-head">
   <div>
-    <h1>Disco do Docker</h1>
+    <h1>{t('docker.title')}</h1>
     <p class="page-ctx">
-      docker desktop{status?.desktopVersion ? ` ${status.desktopVersion}` : ''} · {status?.context ? `contexto ${status.context.name}` : 'wsl'}
+      docker desktop{status?.desktopVersion ? ` ${status.desktopVersion}` : ''} · {status?.context ? t('docker.context', { name: status.context.name }) : 'wsl'}
     </p>
-    <p>O disco virtual do Docker cresce e não encolhe sozinho. Limpar por dentro libera espaço só dentro dele; compactar devolve esse espaço ao C:.</p>
+    <p>{t('docker.intro')}</p>
   </div>
   <div class="head-actions">
-    {#if status}<span class="mono muted">lido às {new Date(status.readAtMs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>{/if}
+    {#if status}<span class="mono muted">{t('docker.read_at', { time: formatClock(status.readAtMs) })}</span>{/if}
     <button class="btn ghost sm" type="button" disabled={isReading || isSending || status?.task != null} onclick={() => read(true)} data-aioson-id="docker-read-again"
-      >{isReading ? 'Lendo…' : 'Ler de novo'}</button
+      >{isReading ? t('docker.reading') : t('docker.read_again')}</button
     >
   </div>
 </div>
@@ -189,10 +195,10 @@
 {#if !status}
   <section class="panel" data-state={readError ? 'error' : 'loading'} aria-busy={!readError} data-aioson-id="docker-loading">
     {#if readError}
-      <p role="alert">Não foi possível ler o Docker ({readError}).</p>
+      <p role="alert">{t('docker.read_error', { error: readError })}</p>
     {:else}
       <div class="progress"><span style="width: 40%"></span></div>
-      <p class="mono muted" style="margin-top: 8px">lendo o Docker Desktop, o disco virtual e as distros WSL…</p>
+      <p class="mono muted" style="margin-top: 8px">{t('docker.loading')}</p>
     {/if}
   </section>
 {:else}
@@ -213,21 +219,25 @@
       <section class="panel span-8" data-aioson-id="docker-flow" data-aioson-tour="docker-flow" data-state="ready">
         <div class="vhdx" style="margin-bottom: 8px">
           <div class="cell" data-aioson-id="docker-disk">
-            <span class="eyebrow">tamanho no {disk.isOnC ? 'C:' : disk.path.slice(0, 2)}</span>
+            <span class="eyebrow">{t('docker.size_on', { drive: disk.isOnC ? 'C:' : disk.path.slice(0, 2) })}</span>
             <b>{disk.sizeBytes !== null ? formatBytes(disk.sizeBytes) : '—'}</b>
             <span class="mono muted">{disk.path}</span>
-            <span class="muted source">{SOURCE_LABEL[disk.source]}</span>
+            <span class="muted source">{t(`docker.source.${disk.source}`)}</span>
           </div>
           <div class="cell" data-aioson-id="docker-usage">
-            <span class="eyebrow">uso real dentro</span>
+            <span class="eyebrow">{t('docker.real_usage')}</span>
             <b>{usageTotal !== null ? formatBytes(usageTotal) : '—'}</b>
             {#if status.usage}
               <span class="mono muted">
-                imagens {formatBytes(status.usage.images.sizeBytes)} · cache de build {formatBytes(status.usage.buildCache.sizeBytes)} · volumes
-                {formatBytes(status.usage.volumes.sizeBytes)} · containers {formatBytes(status.usage.containers.sizeBytes)}
+                {t('docker.usage_detail', {
+                  images: formatBytes(status.usage.images.sizeBytes),
+                  build_cache: formatBytes(status.usage.buildCache.sizeBytes),
+                  volumes: formatBytes(status.usage.volumes.sizeBytes),
+                  containers: formatBytes(status.usage.containers.sizeBytes),
+                })}
               </span>
             {:else}
-              <span class="mono muted">o Docker precisa estar rodando, no contexto local, para medir</span>
+              <span class="mono muted">{t('docker.usage_needs_engine')}</span>
             {/if}
           </div>
         </div>
@@ -246,82 +256,80 @@
           onLeave={leaveStopped}
         />
         {#if stage === 'done'}
-          <button class="btn ghost sm" type="button" onclick={runAgain} data-aioson-id="docker-run-again">Rodar o fluxo de novo</button>
+          <button class="btn ghost sm" type="button" onclick={runAgain} data-aioson-id="docker-run-again">{t('docker.run_again')}</button>
         {/if}
       </section>
     {:else}
       <section class="panel span-8 empty-state" data-state="empty" data-aioson-id="docker-empty">
-        <h2 class="voice-human">{status.engine === 'notInstalled' ? 'Sem Docker Desktop neste PC.' : 'Disco do Docker não encontrado.'}</h2>
+        <h2 class="voice-human">{status.engine === 'notInstalled' ? t('docker.empty.no_desktop_title') : t('docker.empty.not_found_title')}</h2>
         <p>
-          {status.engine === 'notInstalled'
-            ? 'Não há disco do Docker para limpar. As distros WSL continuam listadas ao lado.'
-            : 'O app procurou no local configurado no Docker Desktop, na pasta da distro docker-desktop e no local padrão.'}
+          {status.engine === 'notInstalled' ? t('docker.empty.no_desktop_body') : t('docker.empty.not_found_body')}
         </p>
       </section>
     {/if}
 
     <div class="span-4 side-col">
       <section class="panel" data-aioson-id="docker-move-guide">
-        <h2 class="side-title">Mover o disco do Docker para o D:</h2>
+        <h2 class="side-title">{t('docker.guide.title')}</h2>
         {#if disk && !disk.isOnC}
           <div class="banner ok" data-state="success" data-aioson-id="docker-disk-moved">
             <svg class="i lg" aria-hidden="true"><use href="#i-check" /></svg>
             <div class="b-body">
-              <b>O disco do Docker não está mais no C:</b>
+              <b>{t('docker.guide.moved')}</b>
               <p class="mono">{disk.path}</p>
             </div>
           </div>
         {:else}
           <p class="soft" style="margin: 0">
-            Depois de mover, o Docker cresce fora do C:. Ganho no C: hoje: {disk?.sizeBytes != null ? formatBytes(disk.sizeBytes) : '—'}.
+            {t('docker.guide.gain_today', { size: disk?.sizeBytes != null ? formatBytes(disk.sizeBytes) : '—' })}
           </p>
           {#if status.moveNeedsUpdate}
             <div class="banner warn" style="margin-top: 12px" data-aioson-id="docker-update-first">
               <svg class="i lg" aria-hidden="true"><use href="#i-alert" /></svg>
               <div class="b-body">
-                <b>Atualize o Docker Desktop antes de mover</b>
+                <b>{t('docker.guide.update_title')}</b>
                 <p>
-                  A {status.desktopVersion} tem bugs que podem apagar o disco numa mudança interrompida. Use a 4.98.0 ou mais nova.
+                  {t('docker.guide.update_body', { version: status.desktopVersion ?? '' })}
                 </p>
               </div>
             </div>
           {/if}
           <ol class="guide-steps">
-            {#if status.moveNeedsUpdate}<li>Atualizar o Docker Desktop para a 4.98.0 ou mais nova.</li>{/if}
-            <li>Limpar e compactar antes (passos 1 a 3): a cópia fica menor.</li>
-            <li>Fazer backup dos volumes nomeados.</li>
-            <li>Abrir o Docker Desktop em <code>Settings › Resources › Advanced</code>.</li>
-            <li>Em <code>Disk image location</code>, escolher uma pasta no D: fora da instalação do Docker, como <code>D:\Docker</code>.</li>
-            <li>Aplicar e reiniciar. O Docker copia o disco sozinho; nunca mova o arquivo à mão.</li>
+            {#if status.moveNeedsUpdate}<li>{t('docker.guide.step_update')}</li>{/if}
+            <li>{t('docker.guide.step_clean')}</li>
+            <li>{t('docker.guide.step_backup')}</li>
+            <li>{@render coded(t('docker.guide.step_open'), { path: 'Settings › Resources › Advanced' })}</li>
+            <li>{@render coded(t('docker.guide.step_location'), { field: 'Disk image location', folder: 'D:\\Docker' })}</li>
+            <li>{t('docker.guide.step_apply')}</li>
           </ol>
           <button class="btn zinco sm" type="button" disabled={status.task != null} onclick={openDesktop} data-aioson-id="docker-open-desktop"
-            >Abrir o Docker Desktop</button
+            >{t('docker.guide.open_desktop')}</button
           >
         {/if}
       </section>
 
       <section class="panel" data-aioson-id="docker-wsl-distros">
-        <h2 class="side-title">Distros WSL</h2>
+        <h2 class="side-title">{t('docker.wsl.title')}</h2>
         {#if distrosOnC.length > 0}
-          <p class="soft" style="margin: 0 0 8px">{distrosOnC.length === 1 ? 'Uma distro está' : `${distrosOnC.length} distros estão`} no C:.</p>
+          <p class="soft" style="margin: 0 0 8px">{t('docker.wsl.on_c', { count: distrosOnC.length })}</p>
         {/if}
         {#if status.distros.length === 0}
-          <p class="soft" style="margin: 0">Nenhuma distro WSL registrada.</p>
+          <p class="soft" style="margin: 0">{t('docker.wsl.none')}</p>
         {:else}
           <ul class="distro-list">
             {#each status.distros as distro (distro.name)}
               <li data-aioson-id="distro-{distro.name}">
                 <div class="d-head">
                   <b>{distro.name}</b>
-                  {#if distro.isOnC}<span class="chip warn">no C:</span>{/if}
-                  {#if distro.isRunning}<span class="chip ok"><span class="dot"></span>rodando</span>{/if}
+                  {#if distro.isOnC}<span class="chip warn">{t('docker.wsl.on_c_chip')}</span>{/if}
+                  {#if distro.isRunning}<span class="chip ok"><span class="dot"></span>{t('docker.wsl.running')}</span>{/if}
                   <span class="mono muted size">{distro.sizeBytes !== null ? formatBytes(distro.sizeBytes) : ''}</span>
                 </div>
                 <span class="mono muted d-path">{distro.vhdPath}</span>
                 {#if distro.isOnC && distro.isDocker}
-                  <p class="hint">Sai do C: junto com o disco do Docker, pelo guia acima.</p>
+                  <p class="hint">{t('docker.wsl.follows_docker')}</p>
                 {:else if distro.moveHint}
-                  <p class="hint">Para mover: <code>{distro.moveHint}</code></p>
+                  <p class="hint">{@render coded(t('docker.wsl.move'), { command: distro.moveHint })}</p>
                 {/if}
               </li>
             {/each}
@@ -335,8 +343,8 @@
 {#if status && modal === 'prune'}
   <ConfirmModal
     title={pruneTitle(selectedBytes)}
-    consequence={PRUNE_CONSEQUENCE}
-    confirmLabel="Limpar {formatBytes(selectedBytes)}"
+    consequence={pruneConsequence()}
+    confirmLabel={t('docker.prune.confirm', { size: formatBytes(selectedBytes) })}
     tone="solid-zinco"
     isConfirmDisabled={selection.size === 0}
     dataId="docker-prune-modal"
@@ -370,7 +378,7 @@
 
 {#if status && modal === 'stop'}
   <ConfirmModal
-    title={STOP_TITLE}
+    title={stopTitle()}
     consequence={stopConsequence(status.runningContainers, status.runningDistros, isContainerListKnown(status.engine))}
     confirmLabel={stopLabel(status.runningContainers)}
     tone="solid-zinco"
@@ -379,7 +387,7 @@
     onCancel={() => (modal = null)}
   >
     {#if status.runningContainers.length > 0}
-      <ul class="m-list" aria-label="Containers em execução">
+      <ul class="m-list" aria-label={t('docker.running_containers_aria')}>
         {#each status.runningContainers as name (name)}<li>{name}</li>{/each}
       </ul>
     {/if}
@@ -388,9 +396,9 @@
 
 {#if status && modal === 'compact'}
   <ConfirmModal
-    title={COMPACT_TITLE}
-    consequence={COMPACT_CONSEQUENCE}
-    confirmLabel="Compactar o disco"
+    title={compactTitle()}
+    consequence={compactConsequence()}
+    confirmLabel={t('docker.compact.confirm')}
     tone="solid-zinco"
     isConfirmDisabled={!isPluggedIn}
     dataId="docker-compact-modal"
@@ -398,15 +406,19 @@
     onCancel={() => (modal = null)}
   >
     <ul class="guide-steps">
-      <li>Faça backup dos volumes nomeados antes.</li>
-      <li>Não abra o Docker nem o WSL até terminar.</li>
-      <li>{disk?.sizeBytes != null ? `${formatBytes(disk.sizeBytes)} em ` : ''}<code>{disk?.path}</code></li>
+      <li>{t('docker.compact.backup')}</li>
+      <li>{t('docker.compact.dont_open')}</li>
+      <li>
+        {#if disk?.sizeBytes != null}{@render coded(t('docker.compact.size_at', { size: formatBytes(disk.sizeBytes) }), { path: disk.path })}{:else}<code
+            >{disk?.path}</code
+          >{/if}
+      </li>
     </ul>
     <div class="opt plugged">
       <button class="cb" type="button" role="checkbox" aria-checked={isPluggedIn} aria-labelledby="plugged-label" onclick={() => (isPluggedIn = !isPluggedIn)} data-aioson-id="docker-plugged-in">
         {#if isPluggedIn}<svg class="i" aria-hidden="true"><use href="#i-check" /></svg>{/if}
       </button>
-      <div class="lbl" id="plugged-label">O PC está na tomada</div>
+      <div class="lbl" id="plugged-label">{t('docker.compact.plugged_in')}</div>
     </div>
   </ConfirmModal>
 {/if}

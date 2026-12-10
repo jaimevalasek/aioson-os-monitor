@@ -2,6 +2,7 @@
 // textos da revisão por IA e "Maiores fontes no C:" do Painel. Funções puras, testadas em `review.test.ts`.
 import type { AiProvider, AiReviewState, Candidate, Risk, RuleInfo, ScanReport } from './api';
 import { displayPath } from './format';
+import { t } from './i18n.svelte';
 
 export type ListCategory = 'regenerable' | 'uncertain' | 'protected';
 export type CategoryFilter = 'all' | ListCategory;
@@ -17,18 +18,34 @@ export const EMPTY_FILTER: ReviewFilter = { category: 'all', query: '', source: 
 
 export const CATEGORY_ORDER: ListCategory[] = ['regenerable', 'uncertain', 'protected'];
 
+/** Título e destino de cada categoria no idioma em uso (getters: lidos num template, acompanham a troca). */
+function categoryView(category: ListCategory, chip: string): { title: string; destination: string; chip: string } {
+  return {
+    get title() {
+      return t(`review.category.${category}`);
+    },
+    get destination() {
+      return t(`review.destination.${category}`);
+    },
+    chip,
+  };
+}
+
 export const CATEGORY_VIEW: Record<ListCategory, { title: string; destination: string; chip: string }> = {
-  regenerable: { title: 'Regenerável', destination: 'apagar de vez', chip: 'zinco' },
-  uncertain: { title: 'Incerto', destination: 'quarentena no D:', chip: 'warn' },
-  protected: { title: 'Protegido', destination: 'nunca sai', chip: '' },
+  regenerable: categoryView('regenerable', 'zinco'),
+  uncertain: categoryView('uncertain', 'warn'),
+  protected: categoryView('protected', ''),
 };
 
-export const FILTER_LABELS: Array<[CategoryFilter, string]> = [
-  ['all', 'Tudo'],
-  ['regenerable', 'Regenerável'],
-  ['uncertain', 'Incerto'],
-  ['protected', 'Protegido'],
-];
+/** Botões do filtro por categoria. */
+export function filterLabels(): Array<[CategoryFilter, string]> {
+  return [
+    ['all', t('review.filter.all')],
+    ['regenerable', t('review.category.regenerable')],
+    ['uncertain', t('review.category.uncertain')],
+    ['protected', t('review.category.protected')],
+  ];
+}
 
 export function findRule(report: ScanReport, ruleId: string): RuleInfo | undefined {
   return report.rules.find((rule) => rule.id === ruleId);
@@ -157,7 +174,7 @@ export function topSources(report: ScanReport, limit = 7): SourceRow[] {
   const list: SourceRow[] = [...rows.values()].map(({ hasSelectable: _unused, ...row }) => row);
   const disk = report.dockerDisk;
   if (disk && /^c:\\/i.test(disk.path)) {
-    list.push({ key: 'docker', label: 'Disco do Docker', bytes: disk.sizeBytes, isProtected: false, href: '/docker' });
+    list.push({ key: 'docker', label: t('review.source.docker_disk'), bytes: disk.sizeBytes, isProtected: false, href: '/docker' });
   }
   return list
     .filter((row) => row.bytes > 0)
@@ -165,24 +182,40 @@ export function topSources(report: ScanReport, limit = 7): SourceRow[] {
     .slice(0, limit);
 }
 
-export const PROVIDER_NAME: Record<AiProvider, string> = { claude: 'Claude Code', codex: 'Codex', none: 'Sem IA' };
+/** Nome do provedor; os nomes das ferramentas não se traduzem (RULE-app-i18n-04), "Sem IA" sim. */
+export const PROVIDER_NAME: Record<AiProvider, string> = {
+  claude: 'Claude Code',
+  codex: 'Codex',
+  get none() {
+    return t('settings.ai.none_title');
+  },
+};
+
+function riskView(risk: Risk, tone: string): { label: string; tone: string } {
+  return {
+    get label() {
+      return t(`review.risk.${risk}`);
+    },
+    tone,
+  };
+}
 
 /** Rótulo e classe (`.risk.baixo|medio|alto`) do risco dado pela IA. */
 export const RISK_VIEW: Record<Risk, { label: string; tone: string }> = {
-  low: { label: 'baixo', tone: 'baixo' },
-  medium: { label: 'médio', tone: 'medio' },
-  high: { label: 'alto', tone: 'alto' },
+  low: riskView('low', 'baixo'),
+  medium: riskView('medium', 'medio'),
+  high: riskView('high', 'alto'),
 };
 
 /** "IA: pode apagar", "quarentena, reversível" ou "manter…" (AC-53). */
 export function recommendationText(candidate: Candidate): string {
   switch (candidate.review?.applied) {
     case 'keep':
-      return candidate.isActive ? 'manter, projeto ativo' : 'manter por agora';
+      return t(candidate.isActive ? 'review.recommendation.keep_active' : 'review.recommendation.keep');
     case 'delete':
-      return 'pode apagar';
+      return t('review.recommendation.delete');
     case 'quarantine':
-      return 'quarentena, reversível';
+      return t('review.recommendation.quarantine');
     default:
       return '';
   }
@@ -192,18 +225,10 @@ export function recommendationText(candidate: Candidate): string {
 export function aiDecisionNote(candidate: Candidate): string | null {
   const review = candidate.review;
   if (!review) return null;
-  if (review.suggested === 'delete' && review.applied !== 'delete') {
-    return 'A IA sugeriu apagar de vez; a regra mantém a quarentena. A IA só pode rebaixar um item.';
-  }
-  if (review.suggested === 'quarantine' && review.applied === 'keep') {
-    return 'A IA sugeriu a quarentena, mas este item só sai pelo comando oficial ou com permissão de administrador: fica como manter.';
-  }
-  if (review.applied === 'quarantine' && candidate.ruleCategory === 'regenerable') {
-    return 'A IA rebaixou este item de apagar de vez para a quarentena.';
-  }
-  if (review.applied === 'keep') {
-    return 'A IA recomenda manter: o item saiu da pré-seleção e continua marcável.';
-  }
+  if (review.suggested === 'delete' && review.applied !== 'delete') return t('review.ai_note.delete_refused');
+  if (review.suggested === 'quarantine' && review.applied === 'keep') return t('review.ai_note.quarantine_refused');
+  if (review.applied === 'quarantine' && candidate.ruleCategory === 'regenerable') return t('review.ai_note.demoted');
+  if (review.applied === 'keep') return t('review.ai_note.keep');
   return null;
 }
 
@@ -215,13 +240,13 @@ function seconds(ms: number | null): string {
 export function aiMetaText(ai: AiReviewState): string {
   switch (ai.status) {
     case 'pending':
-      return 'IA analisando';
+      return t('review.ai_meta.pending');
     case 'done':
-      return `IA: ${PROVIDER_NAME[ai.provider ?? 'claude']} em ${seconds(ai.durationMs)}`;
+      return t('review.ai_meta.done', { provider: PROVIDER_NAME[ai.provider ?? 'claude'], duration: seconds(ai.durationMs) });
     case 'unavailable':
-      return 'IA indisponível · só regras';
+      return t('review.ai_meta.unavailable');
     default:
-      return 'IA desligada · só regras';
+      return t('review.ai_meta.off');
   }
 }
 
@@ -229,12 +254,12 @@ export function aiMetaText(ai: AiReviewState): string {
 export function aiSummaryText(ai: AiReviewState): string {
   switch (ai.status) {
     case 'pending':
-      return `${PROVIDER_NAME[ai.provider ?? 'claude']} analisando os metadados…`;
+      return t('review.ai_summary.pending', { provider: PROVIDER_NAME[ai.provider ?? 'claude'] });
     case 'done':
       return `${PROVIDER_NAME[ai.provider ?? 'claude']} · ${seconds(ai.durationMs)}`;
     case 'unavailable':
-      return 'indisponível · só regras';
+      return t('review.ai_summary.unavailable');
     default:
-      return 'desligada · só regras';
+      return t('review.ai_summary.off');
   }
 }

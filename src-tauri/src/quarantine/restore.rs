@@ -9,9 +9,11 @@ use super::transfer::{self, FileCopier};
 use super::{StoredEntry, unavailable_reason};
 use crate::batch::actions::{self, Removal};
 use crate::history::{self, QuarantineEventKind};
+use crate::i18n;
 use crate::scan::walker;
 
-pub const NOT_IN_QUARANTINE: &str = "Este item não está mais na quarentena.";
+/// Chave do erro de item que saiu da quarentena.
+pub const NOT_IN_QUARANTINE: &str = "quarantine_op.not_in_quarantine";
 
 /// O que fazer com um arquivo que já existe no caminho original.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,7 +52,7 @@ fn restore_file(stored: &Path, original: &Path, copier: &dyn FileCopier, existin
     if let Some(parent) = original.parent()
         && let Err(err) = fs::create_dir_all(parent)
     {
-        result.failures.push((original.to_path_buf(), format!("não foi possível criar a pasta ({err})")));
+        result.failures.push((original.to_path_buf(), i18n::t_with("quarantine_op.restore.create_dir", &[("err", &err)])));
         return;
     }
     let len = match copier.copy_new(stored, original) {
@@ -62,20 +64,20 @@ fn restore_file(stored: &Path, original: &Path, copier: &dyn FileCopier, existin
         }
         Err(err) => {
             let _ = remove_stored(original);
-            result.failures.push((original.to_path_buf(), format!("não foi possível copiar ({err})")));
+            result.failures.push((original.to_path_buf(), i18n::t_with("quarantine_op.restore.copy", &[("err", &err)])));
             return;
         }
     };
     if !transfer::same_content(stored, original).unwrap_or(false) {
         // O arquivo criado agora não confere: sai, e a cópia da quarentena continua lá.
         let _ = remove_stored(original);
-        result.failures.push((original.to_path_buf(), "a cópia restaurada não confere".to_string()));
+        result.failures.push((original.to_path_buf(), i18n::t("quarantine_op.restore.mismatch")));
         return;
     }
     result.restored_files += 1;
     result.restored_bytes += len;
     if let Some(reason) = remove_stored(stored) {
-        result.failures.push((stored.to_path_buf(), format!("voltou, mas a cópia não saiu da quarentena ({reason})")));
+        result.failures.push((stored.to_path_buf(), i18n::t_with("quarantine_op.restore.copy_left", &[("reason", &reason)])));
     }
 }
 
@@ -84,7 +86,7 @@ fn restore_path(stored: &Path, original: &Path, copier: &dyn FileCopier, existin
         Ok(meta) => meta,
         Err(err) if err.kind() == io::ErrorKind::NotFound => return,
         Err(err) => {
-            result.failures.push((stored.to_path_buf(), format!("não foi possível ler a cópia ({err})")));
+            result.failures.push((stored.to_path_buf(), i18n::t_with("quarantine_op.restore.read_copy", &[("err", &err)])));
             return;
         }
     };
@@ -93,7 +95,7 @@ fn restore_path(stored: &Path, original: &Path, copier: &dyn FileCopier, existin
         return;
     }
     if let Err(err) = fs::create_dir_all(original) {
-        result.failures.push((original.to_path_buf(), format!("não foi possível criar a pasta ({err})")));
+        result.failures.push((original.to_path_buf(), i18n::t_with("quarantine_op.restore.create_dir", &[("err", &err)])));
         return;
     }
     match walker::read_dir(stored) {
@@ -102,7 +104,7 @@ fn restore_path(stored: &Path, original: &Path, copier: &dyn FileCopier, existin
                 restore_path(&stored.join(&child.name), &original.join(&child.name), copier, existing, result);
             }
         }
-        Err(err) => result.failures.push((stored.to_path_buf(), format!("não foi possível ler a cópia ({err})"))),
+        Err(err) => result.failures.push((stored.to_path_buf(), i18n::t_with("quarantine_op.restore.read_copy", &[("err", &err)]))),
     }
     // A pasta da cópia sai quando tudo dentro dela voltou.
     let _ = fs::remove_dir(stored);
@@ -150,9 +152,9 @@ fn prune_empty(record: &QuarantineRecord) {
 
 /// "Restaurar" confirmado no modal: devolve o item e atualiza o índice, o manifesto e o Histórico.
 pub fn restore_record(data_dir: &Path, id: &str, copier: &dyn FileCopier, now_ms: i64) -> Result<RestoreReport, String> {
-    let record = index::find(data_dir, id).ok_or_else(|| NOT_IN_QUARANTINE.to_string())?;
+    let record = index::find(data_dir, id).ok_or_else(|| i18n::t(NOT_IN_QUARANTINE))?;
     if let Some(reason) = unavailable_reason(&record.root) {
-        return Err(format!("Restaurar está pausado: {reason}."));
+        return Err(i18n::t_with("quarantine_op.restore_paused", &[("reason", &reason)]));
     }
     let result = restore_entries(&record.entries, copier, Existing::Conflict);
     prune_empty(&record);
@@ -168,7 +170,7 @@ pub fn restore_record(data_dir: &Path, id: &str, copier: &dyn FileCopier, now_ms
         }
     });
     if let Err(err) = saved {
-        return Err(format!("O item voltou, mas o índice da quarentena não pôde ser gravado ({err})."));
+        return Err(i18n::t_with("quarantine_op.restore_index_write", &[("err", &err)]));
     }
     let kind = if is_complete { QuarantineEventKind::Restored } else { QuarantineEventKind::PartlyRestored };
     history::record_quarantine(data_dir, &history::QuarantineEvent::new(now_ms, kind, &record, result.restored_bytes, conflicts.len()));

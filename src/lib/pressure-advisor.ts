@@ -3,10 +3,18 @@
 // com botão que abre o mesmo modal do degrau, o descarte com o motivo e o guia de configuração,
 // que só mostra o passo a passo e não aplica nada.
 import { formatClock } from './format';
+import { t } from './i18n.svelte';
 import { formatPct, type AdviceGuide, type AdviceItem, type AiProviderName, type PressureView, type StaleCandidate } from './pressure';
 import { pauseRequestFor, treeName, type PauseRequest } from './pressure-ladder';
 
-export const PROVIDER_NAME: Record<AiProviderName, string> = { claude: 'Claude Code', codex: 'Codex', none: 'sem IA' };
+/** Tool names stay as they are; only "sem IA" follows the language. */
+export const PROVIDER_NAME: Record<AiProviderName, string> = {
+  claude: 'Claude Code',
+  codex: 'Codex',
+  get none() {
+    return t('advisor.provider_none');
+  },
+};
 
 /** A linha da IA conselheira sob os degraus. */
 export interface AdvisorLine {
@@ -22,21 +30,21 @@ export function isRulesOnly(view: PressureView): boolean {
 
 export function advisorLine(view: PressureView): AdvisorLine {
   const a = view.advisor;
-  const provider = a.provider ? PROVIDER_NAME[a.provider] : 'a IA';
+  const provider = a.provider ? PROVIDER_NAME[a.provider] : t('advisor.the_ai');
   const at = a.atMs !== null ? ` · ${formatClock(a.atMs)}` : '';
   if (isRulesOnly(view)) {
-    return { label: 'só regras', text: a.reason ?? 'A escada segue só com regras.', isRulesOnly: true };
+    return { label: t('advisor.rules_only'), text: a.reason ?? t('advisor.rules_only_text'), isRulesOnly: true };
   }
   if (a.status === 'running') {
-    return { label: `IA analisando${at}`, text: `${provider} lê o retrato da pressão (só metadados). A escada segue enquanto isso.`, isRulesOnly: false };
+    return { label: `${t('advisor.running')}${at}`, text: t('advisor.running_text', { provider }), isRulesOnly: false };
   }
   if (a.status === 'done') {
-    const text = a.summary ?? (a.items.length + a.guides.length === 0 ? 'Nenhuma ação sugerida.' : '');
-    return { label: `IA conselheira · ${provider}${at}`, text, isRulesOnly: false };
+    const text = a.summary ?? (a.items.length + a.guides.length === 0 ? t('advisor.no_action') : '');
+    return { label: `${t('advisor.title')} · ${provider}${at}`, text, isRulesOnly: false };
   }
   return {
-    label: 'IA conselheira',
-    text: `Ligada: uma chamada por episódio, 30 s depois do freio, só com a memória abaixo de ${formatPct(view.thresholds.emergencyPct)}%.`,
+    label: t('advisor.title'),
+    text: t('advisor.idle_text', { pct: formatPct(view.thresholds.emergencyPct) }),
     isRulesOnly: false,
   };
 }
@@ -46,13 +54,13 @@ function actionText(item: AdviceItem): string {
   const name = item.tree.project ? treeName(item.tree) : item.tree.label;
   switch (item.action) {
     case 'brake':
-      return `Freio em ${name}`;
+      return t('advisor.action.brake', { name });
     case 'pause':
-      return `Pausar ${name}`;
+      return t('advisor.action.pause', { name });
     case 'killStale':
-      return `Encerrar ${name}`;
+      return t('advisor.action.kill', { name });
     default:
-      return `Ação fora da lista para ${name}`;
+      return t('advisor.action.other', { name });
   }
 }
 
@@ -66,13 +74,17 @@ export interface AdviceRow {
 export function adviceRow(item: AdviceItem): AdviceRow {
   const what = actionText(item);
   if (item.outcome === 'executed') {
-    return { chip: { text: 'sugerido pela IA', tone: 'ok' }, text: `${what}. ${item.explanation}`, buttonLabel: null };
+    return { chip: { text: t('advisor.chip.executed'), tone: 'ok' }, text: `${what}. ${item.explanation}`, buttonLabel: null };
   }
   if (item.outcome === 'proposed') {
-    const verb = item.action === 'pause' ? 'Pausar' : 'Encerrar';
-    return { chip: { text: 'sugerida pela IA', tone: 'warn' }, text: `${what}? ${item.explanation}`, buttonLabel: `${verb} ${item.tree.label}…` };
+    const button = item.action === 'pause' ? 'advisor.button.pause' : 'advisor.button.kill';
+    return {
+      chip: { text: t('advisor.chip.proposed'), tone: 'warn' },
+      text: `${what}? ${item.explanation}`,
+      buttonLabel: t(button, { label: item.tree.label }),
+    };
   }
-  return { chip: { text: 'descartada', tone: '' }, text: `${what}: ${item.reason ?? 'não passou na validação'}.`, buttonLabel: null };
+  return { chip: { text: t('advisor.chip.discarded'), tone: '' }, text: `${what}: ${item.reason ?? t('advisor.not_validated')}.`, buttonLabel: null };
 }
 
 /** A proposta de pausa abre o mesmo modal do degrau 2, com a árvore da leitura de agora. */
@@ -101,8 +113,8 @@ export interface GuideModalText {
 export function guideModalText(guide: AdviceGuide): GuideModalText {
   return {
     title: guide.title,
-    consequence: 'Sugestão da IA conselheira. O app não muda arquivos de projeto sozinho: você aplica se quiser.',
+    consequence: t('advisor.guide.consequence'),
     steps: guide.steps,
-    gain: guide.gain ? `ganho estimado: ${guide.gain}` : '',
+    gain: guide.gain ? t('advisor.guide.gain', { gain: guide.gain }) : '',
   };
 }

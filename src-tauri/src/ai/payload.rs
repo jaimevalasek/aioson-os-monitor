@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use serde::Serialize;
 
+use crate::i18n;
 use crate::scan::Candidate;
 use crate::scan::catalog::{self, Category};
 use crate::scan::project::DAY_MS;
@@ -143,7 +144,9 @@ pub fn build(candidates: &[Candidate], now_ms: i64) -> Payload {
     payload
 }
 
-/// Instruções em pt-BR, as regras presentes e os grupos. Vai pela entrada padrão da CLI.
+/// Instruções internas em pt-BR, as regras presentes e os grupos. A explicação e o custo de
+/// regenerar são pedidos no idioma em uso, pelo nome e pela etiqueta do arquivo (CAP-app-i18n-ai).
+/// Vai pela entrada padrão da CLI.
 pub fn prompt(payload: &Payload, now_ms: i64) -> String {
     let mut rules: Vec<&'static str> = payload.groups.iter().map(|g| g.rule).collect();
     rules.dedup();
@@ -154,7 +157,7 @@ pub fn prompt(payload: &Payload, now_ms: i64) -> String {
         .map(|id| {
             let info = catalog::rule(id);
             let category = if info.category == Category::Regenerable { "regenerable" } else { "uncertain" };
-            format!("- {id} ({category}): {} Custo de regenerar pela regra: {}\n", info.explanation, info.regen_cost)
+            format!("- {id} ({category}): {} Custo de regenerar pela regra: {}\n", info.explanation(), info.regen_cost())
         })
         .collect();
     let groups = serde_json::to_string(&payload.groups).unwrap_or_else(|_| "[]".to_string());
@@ -164,14 +167,15 @@ As regras do app já encontraram e classificaram cada item. Você recebe só met
 \n\
 Devolva uma entrada por grupo, com \"target\" igual ao id do grupo (g1, g2…). Se um item do grupo pedir avaliação diferente da do grupo, acrescente uma entrada com \"target\" igual ao id do item (i1, i2…).\n\
 - risk: low, medium ou high, o risco de perder algo que não volta.\n\
-- explanation: em português do Brasil, até 200 caracteres: o que é o item e por que pode sair ou deve ficar.\n\
+- explanation: no idioma {language}, até 200 caracteres: o que é o item e por que pode sair ou deve ficar.\n\
 - regenerable: true se a ferramenta de origem recria o item sozinha.\n\
-- regenCost: em português do Brasil, até 120 caracteres: o que custa recriar (comando, tempo, rede).\n\
+- regenCost: no idioma {language}, até 120 caracteres: o que custa recriar (comando, tempo, rede).\n\
 - recommendation: delete (apagar de vez), quarantine (mover para a quarentena reversível no D:) ou keep (manter por agora).\n\
 Você só pode manter ou rebaixar a categoria da regra: um grupo regenerable aceita delete, quarantine ou keep; um grupo uncertain aceita quarantine ou keep. activeProject: true quer dizer commit ou mudança recente no projeto.\n\
 \n\
 Regras:\n{rule_lines}\n\
 Grupos:\n{groups}\n",
         today = date_text(now_ms),
+        language = i18n::output_language(),
     )
 }

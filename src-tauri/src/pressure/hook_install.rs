@@ -18,6 +18,8 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
+use crate::i18n::{t, t_with};
+
 /// Troca a pasta pessoal onde ficam `.claude` e `.codex` (testes de runtime).
 pub const AGENT_HOME_ENV: &str = "AIOSON_OS_MONITOR_AGENT_HOME";
 /// O que identifica a entrada do Aioson OS Monitor num arquivo de hooks.
@@ -155,7 +157,7 @@ fn load(file: &Path) -> Result<Map<String, Value>, String> {
     let text = match fs::read_to_string(file) {
         Ok(text) => text,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Map::new()),
-        Err(err) => return Err(format!("não deu para ler o arquivo ({err})")),
+        Err(err) => return Err(t_with("pressure_be.hooks.read_failed", &[("err", &err)])),
     };
     let text = text.trim_start_matches('\u{feff}');
     if text.trim().is_empty() {
@@ -163,13 +165,13 @@ fn load(file: &Path) -> Result<Map<String, Value>, String> {
     }
     match serde_json::from_str::<Value>(text) {
         Ok(Value::Object(map)) => Ok(map),
-        Ok(_) => Err("o arquivo não é um objeto JSON".to_string()),
-        Err(err) => Err(format!("o arquivo não é JSON válido ({err})")),
+        Ok(_) => Err(t("pressure_be.hooks.not_object")),
+        Err(err) => Err(t_with("pressure_be.hooks.invalid_json", &[("err", &err)])),
     }
 }
 
 fn hooks_of(root: &mut Map<String, Value>) -> Result<&mut Map<String, Value>, String> {
-    root.entry("hooks").or_insert_with(|| Value::Object(Map::new())).as_object_mut().ok_or_else(|| "\"hooks\" não é um objeto".to_string())
+    root.entry("hooks").or_insert_with(|| Value::Object(Map::new())).as_object_mut().ok_or_else(|| t("pressure_be.hooks.hooks_not_object"))
 }
 
 /// Tira as entradas do Aioson OS Monitor de um evento; um grupo que fica vazio sai. Devolve se tirou algo.
@@ -191,18 +193,18 @@ fn strip_ours(groups: &mut Vec<Value>) -> bool {
 fn write(file: &Path, root: &Map<String, Value>) -> Result<(), String> {
     let text = serde_json::to_string_pretty(root).map_err(|err| err.to_string())? + "\n";
     if let Some(dir) = file.parent() {
-        fs::create_dir_all(dir).map_err(|err| format!("não deu para criar a pasta ({err})"))?;
+        fs::create_dir_all(dir).map_err(|err| t_with("pressure_be.hooks.create_dir_failed", &[("err", &err)]))?;
     }
     if file.exists() {
-        fs::copy(file, backup_path(file)).map_err(|err| format!("não deu para guardar a cópia ({err}); nada mudou"))?;
+        fs::copy(file, backup_path(file)).map_err(|err| t_with("pressure_be.hooks.backup_failed", &[("err", &err)]))?;
     }
     let mut temp = file.as_os_str().to_owned();
     temp.push(".cleandev-tmp");
     let temp = PathBuf::from(temp);
-    fs::write(&temp, text).map_err(|err| format!("não deu para gravar ({err}); nada mudou"))?;
+    fs::write(&temp, text).map_err(|err| t_with("pressure_be.hooks.write_failed", &[("err", &err)]))?;
     fs::rename(&temp, file).map_err(|err| {
         let _ = fs::remove_file(&temp);
-        format!("não deu para trocar o arquivo ({err}); nada mudou")
+        t_with("pressure_be.hooks.replace_failed", &[("err", &err)])
     })
 }
 
@@ -285,13 +287,20 @@ pub fn install(cli: AgentCli, exe: &Path, data_dir: &Path) -> Result<HookStatus,
     Ok(status(cli))
 }
 
+/// "{arquivo}: {motivo}. Nada mudou."
+fn nothing_changed(file: &Path, reason: &str) -> String {
+    t_with("pressure_be.hooks.nothing_changed", &[("file", &file.display()), ("reason", &reason)])
+}
+
 /// "Instalar" no arquivo dado.
 pub fn install_into(cli: AgentCli, file: &Path, exe: &Path, data_dir: &Path) -> Result<(), String> {
-    let mut root = load(file).map_err(|reason| format!("{}: {reason}. Nada mudou.", file.display()))?;
-    let hooks = hooks_of(&mut root).map_err(|reason| format!("{}: {reason}. Nada mudou.", file.display()))?;
+    let mut root = load(file).map_err(|reason| nothing_changed(file, &reason))?;
+    let hooks = hooks_of(&mut root).map_err(|reason| nothing_changed(file, &reason))?;
     for event in cli.events() {
         let groups = hooks.entry(event.to_string()).or_insert_with(|| Value::Array(Vec::new()));
-        let groups = groups.as_array_mut().ok_or_else(|| format!("{}: \"{event}\" não é uma lista. Nada mudou.", file.display()))?;
+        let groups = groups.as_array_mut().ok_or_else(|| {
+            t_with("pressure_be.hooks.event_not_list", &[("file", &file.display()), ("event", event)])
+        })?;
         strip_ours(groups);
         groups.push(our_group(cli, exe, data_dir));
     }
@@ -309,7 +318,7 @@ pub fn remove_from(file: &Path) -> Result<(), String> {
     if !file.exists() {
         return Ok(());
     }
-    let mut root = load(file).map_err(|reason| format!("{}: {reason}. Nada mudou.", file.display()))?;
+    let mut root = load(file).map_err(|reason| nothing_changed(file, &reason))?;
     let Some(hooks) = root.get_mut("hooks").and_then(Value::as_object_mut) else { return Ok(()) };
     let mut changed = false;
     let events: Vec<String> = hooks.keys().cloned().collect();

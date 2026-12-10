@@ -13,6 +13,7 @@ use tauri_plugin_positioner::{Position, WindowExt};
 use super::DiskReading;
 use super::crossing::{BYTES_PER_GB, DiskState};
 use crate::app_state::AppState;
+use crate::i18n::{decimal, t, t_with};
 use crate::pressure::classify::{CpuState, MemoryState};
 use crate::pressure::service::{PressureState, PressureView};
 
@@ -75,25 +76,21 @@ fn icon_for(state: DiskState) -> Image<'static> {
     Image::from_bytes(bytes).expect("embedded tray icon is a valid PNG")
 }
 
-pub fn state_label(state: DiskState) -> &'static str {
+pub fn state_label(state: DiskState) -> String {
     match state {
-        DiskState::Healthy => "saudável",
-        DiskState::Warning => "aviso",
-        DiskState::Critical => "crítico",
+        DiskState::Healthy => t("tray.state.healthy"),
+        DiskState::Warning => t("tray.state.warning"),
+        DiskState::Critical => t("tray.state.critical"),
     }
 }
 
 pub fn tooltip(reading: &DiskReading) -> String {
     match reading {
         Ok(status) => {
-            let free_gb =
-                format!("{:.1}", status.free_bytes as f64 / BYTES_PER_GB).replace('.', ",");
-            format!(
-                "Aioson OS Monitor · C: {free_gb} GB livres · {}",
-                state_label(status.state)
-            )
+            let free_gb = decimal(status.free_bytes as f64 / BYTES_PER_GB, 1);
+            t_with("tray.tooltip.disk", &[("gb", &free_gb), ("state", &state_label(status.state))])
         }
-        Err(_) => "Aioson OS Monitor · não foi possível ler o C:".to_string(),
+        Err(_) => t("tray.tooltip.disk_unreadable"),
     }
 }
 
@@ -102,23 +99,59 @@ pub fn combined_tooltip(reading: &DiskReading, pressure: Option<&PressureView>) 
     let disk = tooltip(reading);
     let Some(sample) = pressure.and_then(|view| view.sample) else { return disk };
     let view = pressure.expect("sample comes from the view");
+    let in_parens = |key: &str| format!(" ({})", t(key));
     let memory_state = match view.memory_state {
-        Some(MemoryState::Attention) => " (atenção)",
-        Some(MemoryState::Critical) => " (crítico)",
-        Some(MemoryState::Emergency) => " (emergência)",
-        _ => "",
+        Some(MemoryState::Attention) => in_parens("tray.memory_state.attention"),
+        Some(MemoryState::Critical) => in_parens("tray.memory_state.critical"),
+        Some(MemoryState::Emergency) => in_parens("tray.memory_state.emergency"),
+        _ => String::new(),
     };
-    let cpu_state = if matches!(view.cpu_state, Some(CpuState::Saturated | CpuState::Emergency)) { " (saturada)" } else { "" };
-    let cpu = sample.cpu_pct.map(|cpu| format!(" · CPU {}%{cpu_state}", cpu.round() as i64)).unwrap_or_default();
-    let away = if view.away.as_ref().is_some_and(|away| away.on) { " · modo ausente ligado" } else { "" };
-    format!("{disk} · memória {}%{memory_state}{cpu}{away}", sample.memory_pct.round() as i64)
+    let cpu_state = if matches!(view.cpu_state, Some(CpuState::Saturated | CpuState::Emergency)) {
+        in_parens("tray.cpu_state.saturated")
+    } else {
+        String::new()
+    };
+    let cpu = sample
+        .cpu_pct
+        .map(|cpu| format!(" · {}{cpu_state}", t_with("tray.tooltip.cpu", &[("pct", &(cpu.round() as i64))])))
+        .unwrap_or_default();
+    let away = if view.away.as_ref().is_some_and(|away| away.on) { format!(" · {}", t("tray.tooltip.away_on")) } else { String::new() };
+    let memory = t_with("tray.tooltip.memory", &[("pct", &(sample.memory_pct.round() as i64))]);
+    format!("{disk} · {memory}{memory_state}{cpu}{away}")
+}
+
+/// O menu do botão direito no idioma em uso.
+fn build_menu<M: Manager<tauri::Wry>>(manager: &M) -> tauri::Result<Menu<tauri::Wry>> {
+    let open = MenuItem::with_id(manager, "open", t("tray.menu.open"), true, None::<&str>)?;
+    let quit = MenuItem::with_id(manager, "quit", t("tray.menu.quit"), true, None::<&str>)?;
+    let separator = PredefinedMenuItem::separator(manager)?;
+    Menu::with_items(manager, &[&open, &separator, &quit])
+}
+
+/// Títulos das janelas da bandeja e da emergência no idioma em uso (a principal é só o nome do app).
+pub fn apply_window_titles(app: &AppHandle) {
+    for (label, key) in [(POPOVER_WINDOW, "window.title.tray"), (crate::pressure::outcomes::ALERT_WINDOW, "window.title.alert")] {
+        if let Some(window) = app.get_webview_window(label) {
+            let _ = window.set_title(&t(key));
+        }
+    }
+}
+
+/// O idioma mudou (AC-app-i18n-04): menu novo, dica refeita e títulos das janelas.
+pub fn relocalize(app: &AppHandle) {
+    if let Some(tray) = app.tray_by_id(TRAY_ID)
+        && let Ok(menu) = build_menu(app)
+    {
+        let _ = tray.set_menu(Some(menu));
+    }
+    // Esquece a dica aplicada: `refresh` grava a nova mesmo com o mesmo estado.
+    *APPLIED.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    refresh(app);
+    apply_window_titles(app);
 }
 
 pub fn create(app: &App) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Abrir o Aioson OS Monitor", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Sair do Aioson OS Monitor", true, None::<&str>)?;
-    let separator = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&open, &separator, &quit])?;
+    let menu = build_menu(app)?;
     let reading = app.state::<AppState>().reading();
 
     TrayIconBuilder::with_id(TRAY_ID)

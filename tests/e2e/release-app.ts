@@ -73,7 +73,9 @@ export async function launchApp(
   expect(existsSync(EXE), `binário de release ausente: ${EXE} (rode npm run tauri build)`).toBe(true);
   const dataDir = reuseDataDir ?? mkdtempSync(join(tmpdir(), 'aioson-os-monitor-e2e-'));
   if (settings !== undefined) {
-    const text = typeof settings === 'string' ? settings : JSON.stringify({ aiProvider: 'none', ...settings });
+    // Os textos esperados pelos smokes são pt-BR: o idioma do Windows de quem roda não decide o
+    // resultado (os testes de idioma pedem o seu com `language`).
+    const text = typeof settings === 'string' ? settings : JSON.stringify({ aiProvider: 'none', language: 'pt-BR', ...settings });
     writeFileSync(join(dataDir, 'settings.json'), text);
   }
   for (const [name, text] of Object.entries(dataFiles)) writeFileSync(join(dataDir, name), text);

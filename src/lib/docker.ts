@@ -11,6 +11,7 @@ import {
   type PruneOptionView,
 } from './api';
 import { formatBytes } from './format';
+import { activeLanguage, t } from './i18n.svelte';
 
 export type DockerStage = 'prune' | 'stop' | 'compact' | 'restart' | 'done';
 export type RestartChoice = 'started' | 'left';
@@ -23,17 +24,38 @@ export const dockerStatus = writable<DockerStatus | null>(null);
 export const dockerStage = writable<DockerStage | null>(null);
 export const restartChoice = writable<RestartChoice | null>(null);
 
-let reading: Promise<DockerStatus> | null = null;
+/** A leitura em andamento e o idioma em que foi pedida. */
+let reading: { language: string; promise: Promise<DockerStatus> } | null = null;
+/** Idioma em que a leitura guardada foi pedida: os avisos dela vêm escritos do backend. */
+let statusLanguage: string | null = null;
 
-/** Lê o estado do Docker; leituras simultâneas compartilham a mesma chamada. */
+/**
+ * Lê o estado do Docker; leituras simultâneas no mesmo idioma compartilham a mesma chamada. Uma
+ * resposta pedida antes de trocar o idioma não substitui a tela (AC-app-i18n-13).
+ */
 export function refreshDockerStatus(fresh: boolean): Promise<DockerStatus> {
-  reading ??= getDockerStatus(fresh).finally(() => {
-    reading = null;
-  });
-  return reading.then((status) => {
-    dockerStatus.set(status);
+  const language = activeLanguage();
+  if (reading?.language !== language) {
+    const promise = getDockerStatus(fresh).finally(() => {
+      if (reading?.promise === promise) reading = null;
+    });
+    reading = { language, promise };
+  }
+  return reading.promise.then((status) => {
+    if (language === activeLanguage()) {
+      dockerStatus.set(status);
+      statusLanguage = language;
+    }
     return status;
   });
+}
+
+/** Esquece uma leitura feita em outro idioma: a tela espera a nova em vez de mostrar avisos no idioma anterior (AC-app-i18n-13). */
+export function forgetStatusFromOtherLanguage(): void {
+  if (statusLanguage !== null && statusLanguage !== activeLanguage()) {
+    dockerStatus.set(null);
+    statusLanguage = null;
+  }
 }
 
 const TASK_STAGE: Record<DockerTask, DockerStage> = { pruning: 'prune', stopping: 'stop', compacting: 'compact', starting: 'restart' };
@@ -84,13 +106,16 @@ export function hasPairWarning(selected: Set<PruneOptionId>): boolean {
 }
 
 export function pruneTitle(bytes: number): string {
-  return `Limpar ${formatBytes(bytes)} dentro do Docker?`;
+  return t('docker.prune.title', { size: formatBytes(bytes) });
 }
 
-export const PRUNE_CONSEQUENCE =
-  'Não dá para desfazer: o que sair volta só baixando ou buildando de novo. O C: só muda depois da compactação no passo 3.';
+export function pruneConsequence(): string {
+  return t('docker.prune.consequence');
+}
 
-export const STOP_TITLE = 'Parar o Docker e o WSL agora?';
+export function stopTitle(): string {
+  return t('docker.stop.title');
+}
 
 /** A lista de containers é a real: o engine respondeu, ou o Docker Desktop está parado (nada roda). */
 export function isContainerListKnown(engine: DockerEngineState): boolean {
@@ -100,22 +125,34 @@ export function isContainerListKnown(engine: DockerEngineState): boolean {
 /** `isListKnown`: o engine respondeu e a lista de containers é a real. */
 export function stopConsequence(containers: string[], distros: string[], isListKnown = true): string {
   const who = !isListKnown
-    ? 'Os containers que estiverem rodando param (o engine não respondeu para listá-los)'
+    ? t('docker.stop.who_unknown')
     : containers.length === 0
-      ? 'Nenhum container está rodando'
-      : `${containers.length} ${containers.length === 1 ? 'container vai parar' : 'containers vão parar'}`;
-  const wsl = distros.length === 0 ? 'todas as distros WSL também param' : `todas as distros WSL também param (${distros.join(', ')})`;
-  return `${who}, e ${wsl}. Nada é apagado: eles voltam quando você reiniciar o Docker no passo 4.`;
+      ? t('docker.stop.who_none')
+      : t('docker.stop.who_count', { count: containers.length });
+  const wsl = distros.length === 0 ? t('docker.stop.wsl_all') : t('docker.stop.wsl_named', { distros: distros.join(', ') });
+  return t('docker.stop.consequence', { who, wsl });
 }
 
 export function stopLabel(containers: string[]): string {
-  if (containers.length === 0) return 'Parar o Docker e o WSL';
-  return `Parar ${containers.length} ${containers.length === 1 ? 'container' : 'containers'}`;
+  if (containers.length === 0) return t('docker.stop.label_all');
+  return t('docker.stop.label_count', { count: containers.length });
 }
 
-export const COMPACT_TITLE = 'Compactar o disco virtual do Docker?';
-export const COMPACT_CONSEQUENCE =
-  'Os dados ficam; só o arquivo encolhe. O Windows vai pedir permissão de administrador e a compactação não pode ser interrompida no meio.';
+export function compactTitle(): string {
+  return t('docker.compact.title');
+}
+
+export function compactConsequence(): string {
+  return t('docker.compact.consequence');
+}
+
+/** Splits a translated text around its `{name}` slots, so markup (like <code>) can fill them. */
+export function textSlots(text: string): { text: string; slot: string | null }[] {
+  return text
+    .split(/(\{[a-z0-9_]+\})/)
+    .filter((part) => part !== '')
+    .map((part) => (/^\{[a-z0-9_]+\}$/.test(part) ? { text: part, slot: part.slice(1, -1) } : { text: part, slot: null }));
+}
 
 /** Quanto o C: ganhou com a compactação. */
 export function compactionGain(result: CompactionResult): number | null {

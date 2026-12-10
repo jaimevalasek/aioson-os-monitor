@@ -13,9 +13,9 @@
     itemStepIndex,
     itemSteps,
     leftCount,
-    plural,
   } from '$lib/batch';
   import { STATE_CHIP, STATE_LABEL, formatBytes, formatClock, formatDateTime } from '$lib/format';
+  import { t } from '$lib/i18n.svelte';
   import { showToast } from '$lib/toasts';
 
   const view = $derived($batchView);
@@ -44,20 +44,20 @@
 {#if !view}
   <div class="page-head">
     <div>
-      <h1>Nenhuma limpeza em andamento</h1>
-      <p class="page-ctx">limpeza</p>
-      <p>Marque itens na revisão e confirme para começar.</p>
+      <h1>{t('batch.empty.heading')}</h1>
+      <p class="page-ctx">{t('batch.empty.context')}</p>
+      <p>{t('batch.empty.intro')}</p>
     </div>
   </div>
   <section class="panel empty-state" data-state="empty" data-aioson-id="batch-empty">
-    <h2 class="voice-human">Nada rodando.</h2>
-    <a class="btn zinco" href="/review">Ir para a revisão</a>
+    <h2 class="voice-human">{t('batch.empty.nothing')}</h2>
+    <a class="btn zinco" href="/review">{t('batch.empty.open_review')}</a>
   </section>
 {:else if counts}
   <div class="page-head">
     <div>
-      <h1>{isRunning ? 'Limpando o C:' : view.status === 'interrupted' ? 'Limpeza interrompida' : 'Limpeza concluída'}</h1>
-      <p class="page-ctx">{isRunning ? 'lote confirmado por você' : 'resultado do lote'}</p>
+      <h1>{t(isRunning ? 'batch.heading.running' : view.status === 'interrupted' ? 'batch.heading.interrupted' : 'batch.heading.done')}</h1>
+      <p class="page-ctx">{t(isRunning ? 'batch.context.running' : 'batch.context.done')}</p>
     </div>
   </div>
 
@@ -65,11 +65,8 @@
     <div class="banner ok" style="margin-bottom: 16px" data-aioson-id="batch-recovered">
       <svg class="i lg" aria-hidden="true"><use href="#i-info" /></svg>
       <div class="b-body">
-        <b>A limpeza anterior foi interrompida às {formatClock(view.interruptedAtMs)}</b>
-        <p>
-          {view.recovery ?? 'O app fechou no meio do lote.'} Os itens que não tinham começado ficaram no lugar e só rodam num novo lote
-          confirmado.
-        </p>
+        <b>{t('batch.recovered.title', { time: formatClock(view.interruptedAtMs) })}</b>
+        <p>{view.recovery ?? t('batch.recovered.default')} {t('batch.recovered.text')}</p>
       </div>
     </div>
   {/if}
@@ -77,8 +74,8 @@
   {#if isRunning}
     <section class="panel" data-state="loading" aria-busy="true" data-aioson-id="batch-running">
       <div class="panel-head">
-        <h2>Limpando {plural(counts.total, 'item', 'itens')}</h2>
-        <span class="mono">{counts.processed} de {counts.total}</span>
+        <h2>{t('batch.running.heading', { items: t('common.items', { count: counts.total }) })}</h2>
+        <span class="mono">{t('batch.running.progress', { done: counts.processed, total: counts.total })}</span>
       </div>
       <div
         class="progress"
@@ -86,15 +83,17 @@
         aria-valuemin="0"
         aria-valuemax={counts.total}
         aria-valuenow={counts.processed}
-        aria-label="Itens processados"
+        aria-label={t('batch.running.aria')}
       >
         <span style:width="{(counts.processed / Math.max(1, counts.total)) * 100}%"></span>
       </div>
       <div class="batch-actions">
-        <span class="muted" style="font-size: 13px">Cada item é conferido de novo antes de sair. Cancelar para depois do item atual.</span>
+        <span class="muted" style="font-size: 13px">{t('batch.running.note')}</span>
         {#if !view.interruptedAtMs}
           <button class="btn danger sm" type="button" disabled={view.cancelRequested} data-aioson-id="action-cancel-batch" onclick={cancel}
-            ><svg class="i" aria-hidden="true"><use href="#i-stop" /></svg>{view.cancelRequested ? 'Cancelando após este item' : 'Cancelar'}</button
+            ><svg class="i" aria-hidden="true"><use href="#i-stop" /></svg>{t(
+              view.cancelRequested ? 'batch.running.cancelling' : 'confirm.cancel',
+            )}</button
           >
         {/if}
       </div>
@@ -105,18 +104,18 @@
       <div class="result-head" style="margin-top: 12px">
         <div>
           <div class="big" data-aioson-id="batch-freed">{formatBytes(view.freedBytes)}</div>
-          <span class="mono muted">liberados no C:</span>
+          <span class="mono muted">{t('batch.result.freed')}</span>
         </div>
         {#if view.quarantinedBytes > 0}
           <div>
             <div class="mini-stat" data-aioson-id="batch-quarantined">
-              <b>{formatBytes(view.quarantinedBytes)}</b><span class="mono muted">enviados à quarentena</span>
+              <b>{formatBytes(view.quarantinedBytes)}</b><span class="mono muted">{t('batch.result.quarantined')}</span>
             </div>
           </div>
         {/if}
         {#if $diskStatus}
           <div>
-            <div class="mini-stat"><b>{formatBytes($diskStatus.freeBytes)}</b><span class="mono muted">livres agora</span></div>
+            <div class="mini-stat"><b>{formatBytes($diskStatus.freeBytes)}</b><span class="mono muted">{t('batch.result.free_now')}</span></div>
           </div>
           <span class="chip {STATE_CHIP[$diskStatus.state]}"><span class="dot"></span>{STATE_LABEL[$diskStatus.state]}</span>
         {/if}
@@ -127,28 +126,28 @@
           <div class="b-body">
             <b
               >{[
-                counts.skipped ? plural(counts.skipped, 'pulado', 'pulados') : '',
-                counts.failed ? plural(counts.failed, 'com falha', 'com falha') : '',
-                counts.notProcessed ? plural(counts.notProcessed, 'não processado', 'não processados') : '',
+                counts.skipped ? t('dashboard.last_cleanup.skipped', { count: counts.skipped }) : '',
+                counts.failed ? t('batch.result.failed', { count: counts.failed }) : '',
+                counts.notProcessed ? t('batch.result.not_processed', { count: counts.notProcessed }) : '',
               ]
                 .filter(Boolean)
                 .join(' · ')}</b
             >
-            <p>Itens pulados, com falha ou não processados continuam no lugar e voltam na próxima varredura.</p>
+            <p>{t('batch.result.partial_note')}</p>
           </div>
         </div>
       {/if}
       <div style="display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap">
-        <a class="btn zinco" href="/">Voltar ao painel</a>
-        {#if counts.quarantined > 0}<a class="btn ghost" href="/quarantine">Ver a quarentena</a>{/if}
-        <a class="btn ghost" href="/history">Ver no histórico</a>
+        <a class="btn zinco" href="/">{t('batch.result.back')}</a>
+        {#if counts.quarantined > 0}<a class="btn ghost" href="/quarantine">{t('dashboard.quarantine.open')}</a>{/if}
+        <a class="btn ghost" href="/history">{t('batch.result.open_history')}</a>
       </div>
     </section>
   {/if}
 
   <div class="divider-pauta"></div>
   <section class="list">
-    <ul class="exec-list" aria-label="Itens do lote" data-aioson-id="batch-items">
+    <ul class="exec-list" aria-label={t('batch.items_aria')} data-aioson-id="batch-items">
       {#each view.items as item (item.candidateId)}
         {@const steps = itemSteps(item)}
         {@const stepIndex = itemStepIndex(item)}

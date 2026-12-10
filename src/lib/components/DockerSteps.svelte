@@ -4,6 +4,7 @@
   import type { DockerStatus } from '$lib/api';
   import { compactionGain, METHOD_LABEL, stepClass, type DockerStage, type RestartChoice } from '$lib/docker';
   import { formatBytes } from '$lib/format';
+  import { t } from '$lib/i18n.svelte';
 
   interface Props {
     status: DockerStatus;
@@ -41,23 +42,24 @@
   <li class="step {pruneClass}" data-aioson-id="docker-step-prune">
     <span class="step-n">1</span>
     <div>
-      <h3>Limpar dentro do Docker</h3>
-      <p>Usa os comandos do próprio Docker, com ele rodando.</p>
+      <h3>{t('docker_steps.prune.title')}</h3>
+      <p>{t('docker_steps.prune.subtitle')}</p>
       {#if status.task === 'pruning'}
         <div data-state="loading" aria-busy="true">
           <div class="progress indeterminate"><span></span></div>
-          <p class="mono muted" style="margin-top: 8px">docker … prune · rodando os comandos confirmados</p>
+          <p class="mono muted" style="margin-top: 8px">{t('docker_steps.prune.running')}</p>
         </div>
       {:else if pruneClass === 'skipped'}
-        <p class="mono muted">Sem prune nesta sessão{status.pruneBlocked ? `: ${status.pruneBlocked}` : ': etapa pulada.'}</p>
+        <p class="mono muted">
+          {status.pruneBlocked ? t('docker_steps.prune.skipped_blocked', { reason: status.pruneBlocked }) : t('docker_steps.prune.skipped')}
+        </p>
       {:else if stage !== 'prune' && prune}
         <div class="banner ok" data-state="success" data-aioson-id="docker-pruned">
           <svg class="i lg" aria-hidden="true"><use href="#i-check" /></svg>
           <div class="b-body">
-            <b>{prune.freedBytes === null ? 'Prune concluído' : `${formatBytes(prune.freedBytes)} liberados dentro do disco virtual`}</b>
+            <b>{prune.freedBytes === null ? t('docker_steps.prune.done') : t('docker_steps.prune.freed', { size: formatBytes(prune.freedBytes) })}</b>
             <p>
-              O C: ainda não mudou{diskSize !== null ? `: o .vhdx continua com ${formatBytes(diskSize)}` : ''}. Para devolver o espaço ao C:,
-              falta compactar.
+              {diskSize !== null ? t('docker_steps.prune.c_unchanged_size', { size: formatBytes(diskSize) }) : t('docker_steps.prune.c_unchanged')}
             </p>
             {#each pruneErrors as step (step.command)}
               <p class="mono" style="color: var(--perigo-ink)">{step.command}: {step.error}</p>
@@ -73,29 +75,32 @@
           <div class="step-actions">
             {#if status.engine === 'stopped'}
               <button class="btn zinco" type="button" disabled={isLocked} onclick={onStartForPrune}
-                ><svg class="i" aria-hidden="true"><use href="#i-play" /></svg>Iniciar o Docker</button
+                ><svg class="i" aria-hidden="true"><use href="#i-play" /></svg>{t('docker_steps.start_docker')}</button
               >
             {/if}
             <button class="btn ghost" type="button" disabled={isLocked} onclick={onSkipPrune} data-aioson-id="action-docker-skip-prune"
-              >Pular esta etapa</button
+              >{t('docker_steps.skip_step')}</button
             >
           </div>
         {:else}
           {#if usage}
             <dl class="kv">
-              <dt>recuperável</dt>
+              <dt>{t('docker_steps.reclaimable')}</dt>
               <dd>
-                imagens {formatBytes(usage.images.reclaimableBytes)} · cache de build {formatBytes(usage.buildCache.reclaimableBytes)} · containers
-                {formatBytes(usage.containers.reclaimableBytes)}
+                {t('docker_steps.reclaimable_detail', {
+                  images: formatBytes(usage.images.reclaimableBytes),
+                  build_cache: formatBytes(usage.buildCache.reclaimableBytes),
+                  containers: formatBytes(usage.containers.reclaimableBytes),
+                })}
               </dd>
             </dl>
           {/if}
           <div class="step-actions">
             <button class="btn solid-zinco" type="button" disabled={isLocked} onclick={onPrune} data-aioson-id="action-docker-prune"
-              >Limpar dentro do Docker…</button
+              >{t('docker_steps.prune.action')}</button
             >
             <button class="btn ghost" type="button" disabled={isLocked} onclick={onSkipPrune} data-aioson-id="action-docker-skip-prune"
-              >Pular esta etapa</button
+              >{t('docker_steps.skip_step')}</button
             >
           </div>
         {/if}
@@ -106,30 +111,30 @@
   <li class="step {stepClass('stop', stage)}" data-aioson-id="docker-step-stop">
     <span class="step-n">2</span>
     <div>
-      <h3>Parar o Docker e o WSL</h3>
+      <h3>{t('docker_steps.stop.title')}</h3>
       {#if stepClass('stop', stage) === 'done'}
-        <p class="mono" style="color: var(--patina-ink)">Docker Desktop parado · nenhuma distro WSL rodando</p>
+        <p class="mono" style="color: var(--patina-ink)">{t('docker_steps.stop.done')}</p>
       {:else}
-        <p>A compactação só funciona com o disco virtual fechado. {status.runningContainers.length > 0 ? 'Estes containers estão rodando agora:' : ''}</p>
+        <p>{t('docker_steps.stop.why')} {status.runningContainers.length > 0 ? t('docker_steps.stop.containers_running') : ''}</p>
         {#if status.engine === 'unreachable'}
-          <p class="mono muted">o engine não respondeu: não dá para listar os containers agora</p>
+          <p class="mono muted">{t('docker_steps.stop.unreachable')}</p>
         {/if}
         {#if status.runningContainers.length > 0}
-          <ul class="ctr-list" aria-label="Containers em execução">
+          <ul class="ctr-list" aria-label={t('docker.running_containers_aria')}>
             {#each status.runningContainers as name (name)}<li>{name}</li>{/each}
           </ul>
         {/if}
         {#if status.runningDistros.length > 0}
-          <p class="mono muted">distros WSL rodando: {status.runningDistros.join(', ')}</p>
+          <p class="mono muted">{t('docker_steps.stop.distros_running', { distros: status.runningDistros.join(', ') })}</p>
         {/if}
         {#if status.task === 'stopping'}
           <div data-state="loading" aria-busy="true">
             <div class="progress indeterminate"><span></span></div>
-            <p class="mono muted" style="margin-top: 8px">parando Docker Desktop e WSL…</p>
+            <p class="mono muted" style="margin-top: 8px">{t('docker_steps.stop.stopping')}</p>
           </div>
         {:else if stage === 'stop'}
           <button class="btn zinco" type="button" disabled={isLocked} onclick={onStop} data-aioson-id="action-docker-stop"
-            >Parar o Docker…</button
+            >{t('docker_steps.stop.action')}</button
           >
         {/if}
       {/if}
@@ -139,16 +144,16 @@
   <li class="step {compactClass}" data-aioson-id="docker-step-compact">
     <span class="step-n">3</span>
     <div>
-      <h3>Compactar o disco virtual</h3>
+      <h3>{t('docker_steps.compact.title')}</h3>
       {#if status.task === 'compacting'}
         <div data-state="loading" aria-busy="true">
           <div class="progress indeterminate"><span></span></div>
           <p class="mono muted" style="margin-top: 8px">
-            compactando {diskSize !== null ? formatBytes(diskSize) : 'o disco'} · pode levar vários minutos; não abra o Docker nem o WSL
+            {t('docker_steps.compact.running', { target: diskSize !== null ? formatBytes(diskSize) : t('docker_steps.compact.the_disk') })}
           </p>
         </div>
       {:else if compactClass === 'skipped'}
-        <p class="mono muted">Pulada: o disco virtual não foi compactado e o C: não mudou.</p>
+        <p class="mono muted">{t('docker_steps.compact.skipped')}</p>
       {:else if compaction && isCompacted && stage !== 'compact'}
         <div class="banner ok" data-state="success" data-aioson-id="docker-compacted">
           <svg class="i lg" aria-hidden="true"><use href="#i-check" /></svg>
@@ -159,12 +164,12 @@
                 : '?'}
             </b>
             <p>
-              {gain !== null ? `O C: ganhou ${formatBytes(gain)}.` : ''}
-              {compaction.isDetached ? 'Disco desanexado.' : 'O disco continua anexado.'}
-              {compaction.method ? `Feito com ${METHOD_LABEL[compaction.method]}.` : ''}
+              {gain !== null ? t('docker.compact.gain', { size: formatBytes(gain) }) : ''}
+              {compaction.isDetached ? t('docker_steps.compact.detached') : t('docker_steps.compact.still_attached')}
+              {compaction.method ? t('docker_steps.compact.method', { method: METHOD_LABEL[compaction.method] }) : ''}
             </p>
             {#if compaction.status === 'recovered'}
-              <p>O app fechou durante a compactação; ao reabrir, conferiu o arquivo. {compaction.error ?? ''}</p>
+              <p>{t('docker_steps.compact.recovered')} {compaction.error ?? ''}</p>
             {/if}
           </div>
         </div>
@@ -173,15 +178,17 @@
           <div class="banner err" role="alert" data-state="error" data-aioson-id="uac-refused">
             <svg class="i lg" aria-hidden="true"><use href="#i-alert" /></svg>
             <div class="b-body">
-              <b>{compaction.status === 'refused' ? 'Permissão de administrador recusada' : 'A compactação falhou'}</b>
+              <b>{compaction.status === 'refused' ? t('docker_steps.compact.refused_title') : t('docker_steps.compact.failed_title')}</b>
               <p>
-                {compaction.status === 'refused' ? 'Nada foi alterado no disco virtual. O Docker continua parado.' : compaction.error}
-                {compaction.status === 'failed' ? (compaction.isDetached ? ' O disco ficou desanexado.' : ' O disco continua anexado.') : ''}
+                {compaction.status === 'refused' ? t('docker_steps.compact.refused_body') : compaction.error}
+                {compaction.status === 'failed'
+                  ? ` ${compaction.isDetached ? t('docker_steps.compact.left_detached') : t('docker_steps.compact.still_attached')}`
+                  : ''}
               </p>
             </div>
             <div class="b-actions">
-              <button class="btn sm" type="button" disabled={isLocked || status.compactBlocked !== null} onclick={onCompact}>Tentar de novo</button>
-              <button class="btn ghost sm" type="button" disabled={isLocked} onclick={onSkipCompact} data-aioson-id="action-docker-skip-compact">Pular</button>
+              <button class="btn sm" type="button" disabled={isLocked || status.compactBlocked !== null} onclick={onCompact}>{t('docker_steps.retry')}</button>
+              <button class="btn ghost sm" type="button" disabled={isLocked} onclick={onSkipCompact} data-aioson-id="action-docker-skip-compact">{t('docker_steps.skip')}</button>
             </div>
           </div>
         {:else if status.compactBlocked}
@@ -190,16 +197,16 @@
             <div class="b-body"><p>{status.compactBlocked}</p></div>
           </div>
         {:else}
-          <p>Exige permissão de administrador. O Windows vai pedir confirmação.</p>
+          <p>{t('docker_steps.compact.needs_admin')}</p>
           <div class="step-actions">
             <button class="btn solid-zinco" type="button" disabled={isLocked} onclick={onCompact} data-aioson-id="action-docker-compact"
-              ><svg class="i" aria-hidden="true"><use href="#i-shield" /></svg>Compactar o disco virtual…</button
+              ><svg class="i" aria-hidden="true"><use href="#i-shield" /></svg>{t('docker_steps.compact.action')}</button
             >
-            <button class="btn ghost" type="button" disabled={isLocked} onclick={onSkipCompact} data-aioson-id="action-docker-skip-compact">Pular</button>
+            <button class="btn ghost" type="button" disabled={isLocked} onclick={onSkipCompact} data-aioson-id="action-docker-skip-compact">{t('docker_steps.skip')}</button>
           </div>
         {/if}
       {:else}
-        <p>Libera de fato o espaço no C:.</p>
+        <p>{t('docker_steps.compact.frees')}</p>
       {/if}
     </div>
   </li>
@@ -207,27 +214,28 @@
   <li class="step {stepClass('restart', stage)}" data-aioson-id="docker-step-restart">
     <span class="step-n">4</span>
     <div>
-      <h3>Reiniciar o Docker</h3>
-      <p>Opcional. Containers com reinício automático voltam sozinhos.</p>
+      <h3>{t('docker_steps.restart.title')}</h3>
+      <p>{t('docker_steps.restart.subtitle')}</p>
       {#if status.task === 'starting'}
         <div data-state="loading" aria-busy="true">
           <div class="progress indeterminate"><span></span></div>
-          <p class="mono muted" style="margin-top: 8px">iniciando o Docker Desktop…</p>
+          <p class="mono muted" style="margin-top: 8px">{t('docker_steps.restart.starting')}</p>
         </div>
       {:else if stage === 'restart'}
         <div class="step-actions">
           <button class="btn zinco" type="button" disabled={isLocked} onclick={onRestart} data-aioson-id="action-docker-restart"
-            ><svg class="i" aria-hidden="true"><use href="#i-play" /></svg>Reiniciar o Docker</button
+            ><svg class="i" aria-hidden="true"><use href="#i-play" /></svg>{t('docker_steps.restart.title')}</button
           >
-          <button class="btn ghost" type="button" disabled={isLocked} onclick={onLeave} data-aioson-id="action-docker-leave">Deixar parado</button>
+          <button class="btn ghost" type="button" disabled={isLocked} onclick={onLeave} data-aioson-id="action-docker-leave">{t('docker_steps.restart.leave')}</button>
         </div>
       {:else if stage === 'done' && restartChoice === 'started'}
         <p class="mono" style="color: var(--patina-ink)">
-          Docker Desktop {status.engine === 'running' ? 'rodando' : 'iniciando'} · {status.runningContainers.length}
-          {status.runningContainers.length === 1 ? 'container rodando' : 'containers rodando'}
+          {t(status.engine === 'running' ? 'docker_steps.restart.running' : 'docker_steps.restart.starting_state', {
+            containers: t('docker_steps.restart.containers', { count: status.runningContainers.length }),
+          })}
         </p>
       {:else if stage === 'done' && restartChoice === 'left'}
-        <p class="mono muted">O Docker fica parado. Inicie pelo Docker Desktop quando precisar.</p>
+        <p class="mono muted">{t('docker.left_stopped')}</p>
       {/if}
     </div>
   </li>

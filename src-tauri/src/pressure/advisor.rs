@@ -30,6 +30,7 @@ use crate::ai::response::{self, ResponseError};
 use crate::ai::{self, Attempt};
 use crate::app_state::lock;
 use crate::history::{PressureAudit, PressureAuditKind};
+use crate::i18n::{t, t_with};
 use crate::settings::AiProvider;
 
 /// A IA espera 30 s depois do degrau 1: os reflexos agem primeiro (F7).
@@ -208,9 +209,9 @@ pub struct Advisor {
 
 fn off_reason(input: &AdvisorInput<'_>) -> Option<String> {
     if !input.config.ai_advisor {
-        Some("IA conselheira desligada nas Configurações de pressão.".to_string())
+        Some(t("advisor_be.off.disabled"))
     } else if input.ai.provider == AiProvider::None {
-        Some("Sem IA nas Configurações (\"Sem IA\").".to_string())
+        Some(t("advisor_be.off.no_ai"))
     } else {
         None
     }
@@ -267,7 +268,7 @@ impl Advisor {
         }
         if input.classification.is_some_and(emergency_declared) {
             if self.cancel() {
-                let reason = "A emergência foi declarada: a chamada foi cancelada e a resposta descartada.".to_string();
+                let reason = t("advisor_be.cancelled");
                 out.audits.push(self.audit(PressureAuditKind::AiCancelled, None, input, reason.clone()));
                 self.view = AdvisorView { status: AdvisorStatus::Cancelled, reason: Some(reason), at_ms: Some(input.now_ms), ..AdvisorView::default() };
             }
@@ -310,7 +311,7 @@ impl Advisor {
         if spawned.is_err() {
             self.view = AdvisorView {
                 status: AdvisorStatus::Unavailable,
-                reason: Some("Não deu para iniciar a chamada da IA.".to_string()),
+                reason: Some(t("advisor_be.start_failed")),
                 at_ms: Some(input.now_ms),
                 ..AdvisorView::default()
             };
@@ -331,29 +332,33 @@ impl Advisor {
         let running = self.running.take().expect("running call");
         let advice = match outcome.advice {
             Err(reason) => {
-                out.audits.push(self.audit(PressureAuditKind::AiCall, None, input, format!("sem resposta: {reason}")));
+                out.audits.push(self.audit(PressureAuditKind::AiCall, None, input, t_with("advisor_be.audit.no_answer", &[("reason", &reason)])));
                 self.view = AdvisorView { status: AdvisorStatus::Unavailable, reason: Some(reason), at_ms: Some(input.now_ms), ..AdvisorView::default() };
                 return;
             }
             Ok(advice) => advice,
         };
         let provider = outcome.provider;
-        let name = provider.map(ai::provider_name).unwrap_or("a IA");
+        let name = provider.map(|p| ai::provider_name(p).to_string()).unwrap_or_else(|| t("advisor_be.ai_fallback_name"));
         let tokens = outcome
             .attempts
             .last()
             .and_then(|a| a.usage.as_ref())
-            .map(|u| format!("; tokens: {} de entrada, {} de saída", u.input_tokens + u.cached_input_tokens, u.output_tokens))
+            .map(|u| t_with("advisor_be.audit.tokens", &[("input", &(u.input_tokens + u.cached_input_tokens)), ("output", &u.output_tokens)]))
             .unwrap_or_default();
         out.audits.push(self.audit(
             PressureAuditKind::AiCall,
             None,
             input,
-            format!(
-                "{name} respondeu em {}: {} ações, {} guias{tokens}",
-                seconds(outcome.duration_ms),
-                advice.actions.len() + advice.rejected.len(),
-                advice.guides.len()
+            t_with(
+                "advisor_be.audit.answered",
+                &[
+                    ("name", &name),
+                    ("secs", &seconds(outcome.duration_ms)),
+                    ("actions", &(advice.actions.len() + advice.rejected.len())),
+                    ("guides", &advice.guides.len()),
+                    ("tokens", &tokens),
+                ],
             ),
         ));
         let ctx = JudgeContext { trees, classification, config: input.config, away_mode: input.away_mode };
@@ -366,16 +371,16 @@ impl Advisor {
         for proposed in &advice.actions {
             let tree_ref = running.names.get(&proposed.target).cloned().unwrap_or_else(|| unknown_tree(&proposed.target));
             let Some(action) = proposed.action else {
-                let reason = format!("fora da lista: \"{}\"", proposed.action_text);
+                let reason = t_with("advisor_be.discard.off_list", &[("action", &proposed.action_text)]);
                 items.push(self.discard(input, out, None, tree_ref, proposed.explanation.clone(), reason));
                 continue;
             };
             let Some(tree_id) = running.ids.get(&proposed.target) else {
-                items.push(self.discard(input, out, Some(action), tree_ref, proposed.explanation.clone(), "alvo fora do retrato".to_string()));
+                items.push(self.discard(input, out, Some(action), tree_ref, proposed.explanation.clone(), t("advisor_be.discard.target_outside")));
                 continue;
             };
             if !seen.insert((action, tree_id.clone())) {
-                items.push(self.discard(input, out, Some(action), tree_ref, proposed.explanation.clone(), "repetida".to_string()));
+                items.push(self.discard(input, out, Some(action), tree_ref, proposed.explanation.clone(), t("advisor_be.discard.repeated")));
                 continue;
             }
             let current = trees.iter().find(|tree| &tree.id == tree_id);
@@ -444,6 +449,7 @@ impl Advisor {
             cpu_after_pct: None,
             reason: Some(reason),
             freed_bytes: None,
+            stale_kind: None,
         }
     }
 }

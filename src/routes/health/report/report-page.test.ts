@@ -67,7 +67,7 @@ function withActions(): AwayReport {
     rows: [
       row(T0 + 32 * 60_000, { action: 'brake' }),
       row(T0 + 2 * HOUR, { action: 'pause', tree: 'cargo test', project: 'aioson-os-monitor', memoryBeforePct: 93, reason: 'até cargo build em aioson-play terminar' }),
-      row(T0 + 3 * HOUR, { action: 'kill', tree: 'npm run dev', reason: 'órfão: o pai terminou há 2 h', freedBytes: 0.5 * GB }),
+      row(T0 + 3 * HOUR, { action: 'kill', tree: 'npm run dev', reason: 'órfão: o pai terminou há 2 h', staleKind: 'orphan', freedBytes: 0.5 * GB }),
       row(T0 + 5 * HOUR, { action: 'emergencyKill', tree: 'playwright test', project: 'aioson-os-monitor', memoryBeforePct: 96, memoryAfterPct: 78, freedBytes: 5.2 * GB }),
       row(T0 + 5 * HOUR + 60_000, { action: 'killRefused', tree: 'vite', project: 'site', reason: 'o Windows recusou: acesso negado' }),
     ],

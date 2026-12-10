@@ -1,6 +1,8 @@
 // Máscaras e validação da tela Configurações (AC-44, AC-46, RULE-12). As faixas e as mensagens são
 // as mesmas de `src-tauri/src/settings/validate.rs`, que valida de novo antes de gravar.
 import type { AiProvider, Settings, SettingsDraft } from './api';
+import { decimalSeparator } from './format';
+import { t } from './i18n.svelte';
 
 export type FieldId =
   | 'warningGb'
@@ -11,7 +13,7 @@ export type FieldId =
   | 'quarantineRetentionDays'
   | 'activeProjectDays';
 
-/** O formulário guarda o texto de cada campo como a máscara mostra ("12,5"). */
+/** O formulário guarda o texto de cada campo como a máscara mostra ("12,5" em pt-BR, "12.5" em inglês). */
 export interface SettingsForm {
   warningGb: string;
   criticalGb: string;
@@ -49,14 +51,16 @@ export const MAX_LENGTH: Record<FieldId, number> = {
   activeProjectDays: 2,
 };
 
-const GB_PATTERN = /^\d{1,3}(,\d)?$/;
+// Aceita os dois separadores: a máscara já troca o digitado pelo do idioma, e um valor de antes de
+// uma troca de idioma ainda é lido certo.
+const GB_PATTERN = /^\d{1,3}([.,]\d)?$/;
 const INTEGER_PATTERN = /^\d+$/;
 export const ABSOLUTE_PATH = /^[A-Z]:\\[^<>:"|?*]*$/;
 const PROTECTED_PATH = /^([A-Z]:\\|%[A-Z_]+%\\|\*\*\\)[^<>:"|?]+$/;
 
-/** GB com vírgula decimal ("12,5"); inteiro sem casa ("15"). */
+/** GB com o decimal do idioma ("12,5" / "12.5"); inteiro sem casa ("15"). */
 export function gbToField(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(1).replace('.', ',');
+  return Number.isInteger(value) ? String(value) : value.toFixed(1).replace('.', decimalSeparator());
 }
 
 export function fieldToNumber(value: string): number {
@@ -93,10 +97,19 @@ export function draftFromForm(form: SettingsForm): SettingsDraft {
   };
 }
 
-/** GB: só dígitos e uma vírgula, ponto vira vírgula, até 3 dígitos e 1 casa. */
+/**
+ * GB: só dígitos e um decimal, até 3 dígitos e 1 casa. Vírgula ou ponto viram o decimal do idioma
+ * ("12.5" → "12,5" em pt-BR; "12,5" → "12.5" em inglês).
+ */
 export function maskGb(raw: string): string {
-  const parts = raw.replace(/\./g, ',').replace(/[^\d,]/g, '').split(',');
-  return parts[0].slice(0, 3) + (parts.length > 1 ? ',' + parts.slice(1).join('').slice(0, 1) : '');
+  const separator = decimalSeparator();
+  const parts = raw.replace(/[^\d.,]/g, '').split(/[.,]/);
+  return parts[0].slice(0, 3) + (parts.length > 1 ? separator + parts.slice(1).join('').slice(0, 1) : '');
+}
+
+/** Depois de trocar o idioma, os campos de GB passam a mostrar o decimal novo. */
+export function relocalizeForm(form: SettingsForm): SettingsForm {
+  return { ...form, warningGb: maskGb(form.warningGb), criticalGb: maskGb(form.criticalGb) };
 }
 
 /** Caminho do Windows: `/` vira `\` e a letra do drive fica maiúscula. */
@@ -111,9 +124,9 @@ export function maskField(id: FieldId, raw: string): string {
   return raw.replace(/\D/g, '').slice(0, MAX_LENGTH[id]);
 }
 
-function integerError(value: string, min: number, max: number, message: string): string | null {
+function integerError(value: string, min: number, max: number, key: string): string | null {
   const n = Number(value);
-  return !INTEGER_PATTERN.test(value) || n < min || n > max ? message : null;
+  return !INTEGER_PATTERN.test(value) || n < min || n > max ? t(key) : null;
 }
 
 /** Erro do campo com a faixa esperada, ou `null`. O crítico compara com o aviso do formulário. */
@@ -121,30 +134,30 @@ export function validateField(id: FieldId, form: SettingsForm): string | null {
   const value = form[id].trim();
   switch (id) {
     case 'warningGb': {
-      if (!GB_PATTERN.test(value)) return 'Use um número em GB, ex.: 15 ou 12,5.';
+      if (!GB_PATTERN.test(value)) return t('settings.validation.warning_format');
       const n = fieldToNumber(value);
-      return n < 1 || n > 200 ? 'O aviso precisa ficar entre 1 e 200 GB.' : null;
+      return n < 1 || n > 200 ? t('settings.validation.warning_range') : null;
     }
     case 'criticalGb': {
-      if (!GB_PATTERN.test(value)) return 'Use um número em GB, ex.: 5 ou 4,5.';
+      if (!GB_PATTERN.test(value)) return t('settings.validation.critical_format');
       const n = fieldToNumber(value);
-      if (n < 0.5) return 'O crítico precisa ser de pelo menos 0,5 GB.';
+      if (n < 0.5) return t('settings.validation.critical_min');
       const warning = form.warningGb.trim();
       if (GB_PATTERN.test(warning) && n >= fieldToNumber(warning)) {
-        return `O crítico (${value} GB) precisa ser menor que o aviso (${warning} GB).`;
+        return t('settings.validation.critical_below_warning', { critical: value, warning });
       }
       return null;
     }
     case 'readIntervalSecs':
-      return integerError(value, 10, 3600, 'Use de 10 a 3600 segundos.');
+      return integerError(value, 10, 3600, 'settings.validation.interval_range');
     case 'aiTimeoutSecs':
-      return integerError(value, 30, 600, 'Use de 30 a 600 segundos.');
+      return integerError(value, 30, 600, 'settings.validation.ai_timeout_range');
     case 'quarantineRetentionDays':
     case 'activeProjectDays':
-      return integerError(value, 1, 90, 'Use de 1 a 90 dias.');
+      return integerError(value, 1, 90, 'settings.validation.days_range');
     case 'quarantineDir':
-      if (!ABSOLUTE_PATH.test(value)) return 'Use um caminho absoluto, ex.: D:\\CleanDev\\quarantine.';
-      if (/^C:/i.test(value)) return 'A quarentena no C: não libera espaço. Escolha outro drive, ex.: D:\\CleanDev\\quarantine.';
+      if (!ABSOLUTE_PATH.test(value)) return t('settings.validation.quarantine_absolute');
+      if (/^C:/i.test(value)) return t('settings.validation.quarantine_on_c');
       return null;
   }
 }
@@ -162,13 +175,13 @@ export function validateForm(form: SettingsForm): FieldErrors {
 /** "Adicionar raiz": caminho absoluto; o lugar (RULE-14) é conferido pelo backend. */
 export function validateRootInput(value: string): string | null {
   const path = value.trim();
-  if (!path) return 'Digite um caminho absoluto, ex.: C:\\projetos.';
-  return ABSOLUTE_PATH.test(path) ? null : 'Use um caminho absoluto, ex.: C:\\projetos.';
+  if (!path) return t('settings.validation.root_empty');
+  return ABSOLUTE_PATH.test(path) ? null : t('settings.validation.root_absolute');
 }
 
 /** "Proteger caminho": pasta absoluta, `%VAR%\…` ou padrão `**\…`, com `*` como curinga. */
 export function validateProtectedInput(value: string): string | null {
   const path = value.trim();
-  if (!path) return 'Digite um caminho, ex.: C:\\dev\\*\\backups.';
-  return PROTECTED_PATH.test(path) ? null : 'Use um caminho absoluto ou padrão, ex.: C:\\dev\\*\\backups.';
+  if (!path) return t('settings.validation.protected_empty');
+  return PROTECTED_PATH.test(path) ? null : t('settings.validation.protected_format');
 }

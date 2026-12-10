@@ -1,6 +1,6 @@
 // AC-PG-01, AC-PG-31, AC-PG-32, AC-PG-33, AC-PG-48: lojas de pressão alimentadas pelo backend,
 // gravador de 10 min, escada em repouso e textos de estado.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const listeners = new Map<string, (event: { payload: unknown }) => void>();
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
@@ -22,6 +22,8 @@ import {
   formatGrowth,
   memoryNote,
   memorySourceText,
+  memoryStateLabel,
+  MEMORY_STATE_LABEL,
   heavyOutside,
   outsideLabel,
   pressureHistory,
@@ -30,6 +32,7 @@ import {
   treeWhy,
 } from './pressure';
 import { ladderSteps } from './pressure-ladder';
+import { applyLanguage } from './i18n.svelte';
 
 import { ladder, tree, view } from './pressure.fixtures';
 
@@ -206,6 +209,49 @@ describe('state copy', () => {
     expect(treeWhy(tree({ guard: 'CLI de agente' }))).toContain('Protegido por padrão (CLI de agente)');
     expect(treeWhy(tree({ stale: { kind: 'orphan', reason: 'órfão: o processo pai morreu há 2 h' } }))).toBe('Órfão: o processo pai morreu há 2 h.');
     expect(treeWhy(tree())).toBe('Iniciado por claude · sessão do aioson-play. Se for encerrado, essa sessão recebe o aviso.');
-    expect(treeWhy(tree({ origin: 'terminal do Play' }))).toBe('Iniciado num terminal do Play.');
+    expect(treeWhy(tree({ origin: 'terminal do Play', originKind: 'terminal' }))).toBe('Iniciado num terminal do Play.');
+  });
+});
+
+describe('AC-app-i18n-06 state copy in English', () => {
+  afterEach(() => applyLanguage('pt-BR'));
+
+  it('memory state, memory source, notes and growth follow the active language', () => {
+    applyLanguage('en');
+    expect(memoryStateLabel('critical')).toBe('critical');
+    expect(MEMORY_STATE_LABEL.attention).toBe('attention');
+    expect(memorySourceText({ physicalPct: 68.6, commitPct: 75.9 })).toBe('committed (physical 69%)');
+    expect(memorySourceText({ physicalPct: 62, commitPct: 40 })).toBe('physical (committed 40%)');
+    expect(memoryNote(view())).toBe('Below 80%: nothing to do.');
+    expect(memoryNote(view({ memoryState: 'attention' }))).toBe('Attention: the app is watching and not acting yet.');
+    expect(memoryNote(view({ memoryState: 'emergency' }))).toBe('Emergency: 95% or more for 10 s.');
+    expect(memoryNote(view({ memoryState: 'critical', episodeStartedAtMs: null }))).toBe('Critical: above 90%.');
+    expect(cpuNote(view(), 1_000_000)).toBe('CPU within normal');
+    expect(cpuNote(view({ cpuHighSinceMs: 880_000, cpuState: 'saturated' }), 1_000_000)).toBe('CPU ≥ 90% for 2 min (saturated)');
+    expect(formatGrowth(40)).toEqual({ text: 'stable', isRising: false });
+    expect(outsideLabel({ name: 'chrome.exe', memoryBytes: 2 * GB, count: 9 })).toBe('chrome · 9 processes');
+  });
+
+  it('the map of state labels reads the language at each access', () => {
+    expect(MEMORY_STATE_LABEL.emergency).toBe('emergência');
+    applyLanguage('en');
+    expect(MEMORY_STATE_LABEL.emergency).toBe('emergency');
+  });
+
+  it('protection, never-touch and origin reasons follow the active language', () => {
+    applyLanguage('en');
+    expect(treeWhy(tree({ guard: 'agent CLI' }))).toBe(
+      'Protected by default (agent CLI): never paused or ended, not even in an emergency. Only the brake is allowed.',
+    );
+    expect(treeWhy(tree({ neverTouch: 'cargo.exe' }))).toBe('On your "never touch" list. Only the brake is allowed.');
+    expect(treeWhy(tree({ origin: 'Play terminal', originKind: 'terminal' }))).toBe('Started in a Play terminal.');
+  });
+
+  it('the resting ladder titles and states read in English', () => {
+    applyLanguage('en');
+    const steps = ladderSteps(view());
+    expect(steps.map((step) => step.title)).toEqual(['Brake', 'Pause', 'Orphaned and forgotten', 'Emergency']);
+    expect(steps[2].state).toBe('No orphaned, forgotten or duplicate processes.');
+    expect(steps[3].state).toBe('Disarmed: memory below 90%.');
   });
 });

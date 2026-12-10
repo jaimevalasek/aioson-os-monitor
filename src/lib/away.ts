@@ -3,7 +3,8 @@
 // volta e do relatório da ausência.
 import { invoke } from '@tauri-apps/api/core';
 import { writable } from 'svelte/store';
-import { formatClock } from './format';
+import { formatClock, formatDayMonth } from './format';
+import { t } from './i18n.svelte';
 import {
   formatGb,
   formatPct,
@@ -14,6 +15,7 @@ import {
   type LastStop,
   type NoticeView,
   type RecorderSample,
+  type StaleKind,
   type StopKind,
 } from './pressure';
 import { showToast } from './toasts';
@@ -79,6 +81,8 @@ export interface AuditRow {
   cpuAfterPct: number | null;
   reason: string | null;
   freedBytes?: number;
+  /** Tipo da marca de um encerramento do degrau 3; o backend o completa nas linhas antigas. */
+  staleKind?: StaleKind | null;
 }
 
 export interface AwayReport {
@@ -118,7 +122,7 @@ export function getAwayReport(): Promise<AwayReport> {
 export async function switchOffAway(): Promise<void> {
   try {
     await turnOffAway();
-    showToast('Modo ausente desligado.');
+    showToast(t('away.toast.off'));
   } catch (reason) {
     showToast(String(reason), { tone: 'alert' });
   }
@@ -133,29 +137,45 @@ export const DURATIONS: { id: AwayDuration; label: string; ms: number | null }[]
   { id: 'hours2', label: '2 h', ms: 2 * 3_600_000 },
   { id: 'hours4', label: '4 h', ms: 4 * 3_600_000 },
   { id: 'hours8', label: '8 h', ms: 8 * 3_600_000 },
-  { id: 'untilReturn', label: 'até eu voltar', ms: null },
+  {
+    id: 'untilReturn',
+    get label() {
+      return t('away.duration.until_return');
+    },
+    ms: null,
+  },
 ];
 
+/** Texts read at access time, so a language switch shows the new language (array-compatible). */
+function liveTexts(keys: string[]): readonly string[] {
+  return Object.defineProperties(
+    [] as string[],
+    Object.fromEntries(keys.map((key, index) => [index, { get: () => t(key), enumerable: true }])),
+  );
+}
+
 /** O que o app pode fazer no modo ausente (AC-PG-35, AC-PG-36). */
-export const AWAY_CAN = [
-  'Frear e pausar um trabalho pesado para o outro terminar.',
-  'Encerrar órfãos, dev servers esquecidos e duplicados.',
-  'Na emergência, encerrar o trabalho culpado na hora e avisar a sessão que o iniciou.',
-  'Apagar só o lixo regenerável do C:.',
-];
-export const AWAY_NEVER = 'Nunca: o Play, bancos, CLIs de agente, sua lista "nunca tocar" e itens incertos do C:.';
-export const NO_AUTOSTART_WARNING =
-  'O início com o Windows está desligado: se o Windows reiniciar, o modo ausente só volta quando você abrir o Aioson OS Monitor.';
+export const AWAY_CAN = liveTexts(['away.can.brake', 'away.can.kill_stale', 'away.can.emergency', 'away.can.clean']);
 
 /** "até 07:30" ou "até você voltar". */
 export function awayUntilText(away: Pick<AwayView, 'untilMs'>): string {
-  return away.untilMs === null ? 'até você voltar' : `até ${formatClock(away.untilMs)}`;
+  return away.untilMs === null ? t('away.until.return') : t('away.until.clock', { clock: formatClock(away.untilMs) });
 }
 
 /** O fim que a duração escolhida marca, para o modal. */
 export function untilPreview(duration: AwayDuration, nowMs: number): string {
   const ms = DURATIONS.find((d) => d.id === duration)?.ms ?? null;
-  return ms === null ? 'Fica ligado até você voltar e desligar.' : `Fica ligado até ${formatClock(nowMs + ms)}.`;
+  return ms === null ? t('away.preview.return') : t('away.preview.clock', { clock: formatClock(nowMs + ms) });
+}
+
+/** Toast after turning the mode on from the modal. */
+export function awayOnToast(away: Pick<AwayView, 'untilMs'> | null): string {
+  return away ? t('away.toast.on_until', { until: awayUntilText(away) }) : t('away.toast.on');
+}
+
+/** Toast after "Manter ligado" in the return summary. */
+export function awayKeptToast(away: Pick<AwayView, 'untilMs'>): string {
+  return t('away.toast.kept', { until: awayUntilText(away) });
 }
 
 // ---------- relatório ----------
@@ -165,10 +185,9 @@ const DAY_MS = 86_400_000;
 /** "hoje 07:30", "ontem 23:10" ou "02/12 23:10". */
 export function dayClock(atMs: number, nowMs: number): string {
   const day = (ms: number) => new Date(ms).toDateString();
-  if (day(atMs) === day(nowMs)) return `hoje ${formatClock(atMs)}`;
-  if (day(atMs) === day(nowMs - DAY_MS)) return `ontem ${formatClock(atMs)}`;
-  const date = new Date(atMs).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-  return `${date} ${formatClock(atMs)}`;
+  if (day(atMs) === day(nowMs)) return t('format.day_clock_today', { clock: formatClock(atMs) });
+  if (day(atMs) === day(nowMs - DAY_MS)) return t('format.day_clock_yesterday', { clock: formatClock(atMs) });
+  return `${formatDayMonth(atMs)} ${formatClock(atMs)}`;
 }
 
 /** `8 h 20 min`, `45 min`. */
@@ -182,10 +201,15 @@ export function spanText(ms: number): string {
 /** "última ausência: ontem 23:10 até hoje 07:30 · 8 h 20 min · desligado por você". */
 export function periodText(report: AwayReport, nowMs: number): string {
   const session = report.session;
-  if (!session) return 'nenhuma ausência registrada';
+  if (!session) return t('away.period.none');
   const end = report.periodEndMs ?? nowMs;
-  const how = session.endedBy === 'owner' ? 'desligado por você' : session.endedBy === 'duration' ? 'terminou no fim marcado' : 'ainda ligado';
-  return `última ausência: ${dayClock(session.startedAtMs, nowMs)} até ${dayClock(end, nowMs)} · ${spanText(end - session.startedAtMs)} · ${how}`;
+  const how = t(session.endedBy === 'owner' ? 'away.period.ended_by_owner' : session.endedBy === 'duration' ? 'away.period.ended_by_duration' : 'away.period.still_on');
+  return t('away.period.line', {
+    start: dayClock(session.startedAtMs, nowMs),
+    end: dayClock(end, nowMs),
+    span: spanText(end - session.startedAtMs),
+    how,
+  });
 }
 
 export interface TimelineEntry {
@@ -199,24 +223,22 @@ export interface TimelineEntry {
 }
 
 function metricText(row: AuditRow): string {
-  if (row.metric === 'cpu' && row.cpuBeforePct !== null) return `CPU em ${formatPct(row.cpuBeforePct)}%`;
-  if (row.memoryBeforePct !== null) return `memória em ${formatPct(row.memoryBeforePct)}%`;
+  if (row.metric === 'cpu' && row.cpuBeforePct !== null) return t('away.metric.cpu', { pct: formatPct(row.cpuBeforePct) });
+  if (row.memoryBeforePct !== null) return t('away.metric.memory', { pct: formatPct(row.memoryBeforePct) });
   return row.reason ?? '';
 }
 
 function afterText(row: AuditRow): string {
-  return row.memoryAfterPct !== null ? ` (memória em ${formatPct(row.memoryAfterPct)}% depois)` : '';
+  return row.memoryAfterPct !== null ? ` ${t('away.metric.memory_after', { pct: formatPct(row.memoryAfterPct) })}` : '';
 }
 
 function freedText(row: AuditRow): string {
-  return row.freedBytes ? `${formatGb(row.freedBytes)} devolvidos` : 'encerrado';
+  return row.freedBytes ? t('away.result.freed', { gb: formatGb(row.freedBytes) }) : t('away.result.killed');
 }
 
-function killLabel(reason: string | null): string {
-  if (reason?.startsWith('órfão')) return 'Órfão encerrado';
-  if (reason?.startsWith('esquecido')) return 'Esquecido encerrado';
-  if (reason?.startsWith('duplicado')) return 'Duplicado encerrado';
-  return 'Encerrado';
+/** O rótulo sai do código da marca, nunca do motivo, que segue o idioma (RULE-app-i18n-07). */
+function killLabel(staleKind: StaleKind | null | undefined): string {
+  return t(staleKind ? `away.kill.${staleKind}` : 'away.kill.plain');
 }
 
 /** Uma linha da linha do tempo: hora, degrau, ação, alvo, motivo e resultado (AC-PG-39). */
@@ -224,36 +246,38 @@ export function timelineEntry(row: AuditRow): TimelineEntry {
   const target = row.project ? `${row.tree} · ${row.project}` : row.tree;
   const reason = row.reason ?? '';
   const base = { atMs: row.atMs, target, isProblem: false };
-  const by = row.decidedBy === 'owner' ? ' · por você' : row.decidedBy === 'ai' ? ' · sugerido pela IA' : '';
+  const by = row.decidedBy === 'owner' ? ` · ${t('away.by.owner')}` : row.decidedBy === 'ai' ? ` · ${t('away.by.ai')}` : '';
+  const action = (key: string) => t(`away.action.${key}`);
+  const result = (key: string) => t(`away.result.${key}`);
   switch (row.action) {
     case 'brake':
-      return { ...base, step: '1', action: `Freio${by}`, why: metricText(row), result: 'prioridade abaixo do normal + Efficiency mode' };
+      return { ...base, step: '1', action: `${action('brake')}${by}`, why: metricText(row), result: result('brake') };
     case 'brakeRefused':
-      return { ...base, step: '1', action: 'Freio recusado', why: metricText(row), result: reason, isProblem: true };
+      return { ...base, step: '1', action: action('brake_refused'), why: metricText(row), result: reason, isProblem: true };
     case 'release':
-      return { ...base, step: '1', action: `Freio desfeito${by}`, why: reason, result: `prioridade devolvida${afterText(row)}` };
+      return { ...base, step: '1', action: `${action('release')}${by}`, why: reason, result: `${result('release')}${afterText(row)}` };
     case 'pause':
-      return { ...base, step: '2', action: `Pausa${by}`, why: metricText(row), result: reason || 'pausado' };
+      return { ...base, step: '2', action: `${action('pause')}${by}`, why: metricText(row), result: reason || result('paused') };
     case 'resume':
-      return { ...base, step: '2', action: `Retomada${by}`, why: reason, result: 'retomado' };
+      return { ...base, step: '2', action: `${action('resume')}${by}`, why: reason, result: result('resumed') };
     case 'kill':
-      return { ...base, step: '3', action: `${killLabel(row.reason)}${by}`, why: reason || metricText(row), result: freedText(row) };
+      return { ...base, step: '3', action: `${killLabel(row.staleKind)}${by}`, why: reason || metricText(row), result: freedText(row) };
     case 'killRefused':
-      return { ...base, step: '3', action: 'Encerramento recusado', why: metricText(row), result: reason, isProblem: true };
+      return { ...base, step: '3', action: action('kill_refused'), why: metricText(row), result: reason, isProblem: true };
     case 'emergencyKill':
-      return { ...base, step: '4', action: 'Emergência', why: metricText(row), result: `${freedText(row)}${afterText(row)}` };
+      return { ...base, step: '4', action: action('emergency'), why: metricText(row), result: `${freedText(row)}${afterText(row)}` };
     case 'emergencySkip':
-      return { ...base, step: '4', action: 'Emergência sem encerrar', why: metricText(row), result: reason };
+      return { ...base, step: '4', action: action('emergency_skip'), why: metricText(row), result: reason };
     case 'emergencyRefused':
-      return { ...base, step: '4', action: 'Emergência recusada', why: metricText(row), result: reason, isProblem: true };
+      return { ...base, step: '4', action: action('emergency_refused'), why: metricText(row), result: reason, isProblem: true };
     case 'emergencyLimit':
-      return { ...base, target: '—', step: '4', action: 'Limite de emergências', why: reason, result: 'o app parou de encerrar neste episódio', isProblem: true };
+      return { ...base, target: '—', step: '4', action: action('emergency_limit'), why: reason, result: result('emergency_limit'), isProblem: true };
     case 'cpuCap':
-      return { ...base, step: '4', action: 'Teto de CPU', why: metricText(row), result: reason || 'teto de 50% da CPU' };
+      return { ...base, step: '4', action: action('cpu_cap'), why: metricText(row), result: reason || result('cpu_cap') };
     case 'cpuCapRefused':
-      return { ...base, step: '4', action: 'Teto de CPU recusado', why: metricText(row), result: reason, isProblem: true };
+      return { ...base, step: '4', action: action('cpu_cap_refused'), why: metricText(row), result: reason, isProblem: true };
     case 'cpuUncap':
-      return { ...base, step: '4', action: `Teto de CPU retirado${by}`, why: reason, result: 'CPU sem teto' };
+      return { ...base, step: '4', action: `${action('cpu_uncap')}${by}`, why: reason, result: result('cpu_uncap') };
     default:
       return { ...base, step: '', action: row.action, why: metricText(row), result: reason };
   }
@@ -264,10 +288,10 @@ export function stopEntry(stop: AwayStop): TimelineEntry {
   return {
     atMs: stop.stoppedAtMs,
     step: '',
-    action: stop.kind === 'windows' ? 'Reinício do Windows' : 'O Aioson OS Monitor parou',
+    action: t(stop.kind === 'windows' ? 'away.stop.windows' : 'away.stop.app'),
     target: '—',
-    why: `memória em ${formatPct(stop.peakMemoryPct)}% no pico dos 10 min antes`,
-    result: `o modo ausente voltou ligado às ${formatClock(stop.resumedAtMs)}`,
+    why: t('away.stop.why', { pct: formatPct(stop.peakMemoryPct) }),
+    result: t('away.stop.result', { clock: formatClock(stop.resumedAtMs) }),
     isProblem: false,
   };
 }
@@ -291,11 +315,20 @@ export function pendingItems(report: AwayReport): PendingItem[] {
     .filter((entry) => entry.isProblem)
     .map((entry) => ({ title: `${entry.action}: ${entry.target}`, body: entry.result, href: '/health', linkLabel: null }));
   for (const notice of report.notices.filter((n) => n.state === 'notDelivered')) {
-    items.push({ title: `Aviso não entregue: ${notice.tree} · ${notice.project}`, body: noticeStateText(notice), href: '/settings/pressure', linkLabel: 'Ver o aviso às sessões' });
+    items.push({
+      title: t('away.pending.not_delivered', { tree: notice.tree, project: notice.project }),
+      body: noticeStateText(notice),
+      href: '/settings/pressure',
+      linkLabel: t('away.pending.see_notice'),
+    });
   }
   if (report.uncertain && report.uncertain.count > 0) {
-    const count = report.uncertain.count === 1 ? '1 item incerto no C:' : `${report.uncertain.count} itens incertos no C:`;
-    items.push({ title: count, body: `${formatGb(report.uncertain.bytes)} que o app não apaga sozinho.`, href: '/review', linkLabel: 'Revisar a lista' });
+    items.push({
+      title: t('away.pending.uncertain', { count: report.uncertain.count }),
+      body: t('away.pending.uncertain_body', { gb: formatGb(report.uncertain.bytes) }),
+      href: '/review',
+      linkLabel: t('away.pending.review'),
+    });
   }
   return items;
 }
@@ -304,10 +337,10 @@ export function pendingItems(report: AwayReport): PendingItem[] {
 export function returnRows(report: AwayReport): { label: string; value: string; tone?: string }[] {
   const pending = pendingItems(report).length;
   return [
-    { label: 'Episódios', value: String(report.session?.episodes ?? 0) },
-    { label: 'Ações do app', value: String(report.rows.length) },
-    { label: 'Travamentos', value: String(report.crashes), tone: report.crashes === 0 ? 'ok-ink' : 'crit-ink' },
-    { label: 'Esperando você', value: pending === 0 ? 'nada' : pending === 1 ? '1 pendência' : `${pending} pendências` },
+    { label: t('away.return.episodes'), value: String(report.session?.episodes ?? 0) },
+    { label: t('away.return.actions'), value: String(report.rows.length) },
+    { label: t('away.return.crashes'), value: String(report.crashes), tone: report.crashes === 0 ? 'ok-ink' : 'crit-ink' },
+    { label: t('away.return.waiting'), value: pending === 0 ? t('away.return.nothing') : t('away.return.pending', { count: pending }) },
   ];
 }
 
@@ -315,17 +348,22 @@ export function returnRows(report: AwayReport): { label: string; value: string; 
 
 /** A frase do gravador antes da parada: quem parou, quando e como a memória andou. */
 export function stopSummary(stop: LastStop): string {
-  const who = stop.kind === 'windows' ? `O Windows reiniciou depois das ${formatClock(stop.stoppedAtMs)}` : `O Aioson OS Monitor parou às ${formatClock(stop.stoppedAtMs)} sem fechar normalmente`;
+  const who = t(stop.kind === 'windows' ? 'away.last_stop.windows' : 'away.last_stop.app', { clock: formatClock(stop.stoppedAtMs) });
   const first = stop.samples[0];
   const memory = first
-    ? ` Nos 10 minutos antes, a memória foi de ${formatPct(first.memoryPct)}% a ${formatPct(stop.samples[stop.samples.length - 1].memoryPct)}%, com o pico de ${formatPct(stop.peak.memoryPct)}% às ${formatClock(stop.peak.atMs)}.`
+    ? ` ${t('away.last_stop.memory', {
+        from: formatPct(first.memoryPct),
+        to: formatPct(stop.samples[stop.samples.length - 1].memoryPct),
+        peak: formatPct(stop.peak.memoryPct),
+        clock: formatClock(stop.peak.atMs),
+      })}`
     : '';
   return `${who}.${memory}`;
 }
 
 /** "cargo build · aioson-play 9,4 GB · playwright test · aioson-os-monitor 3,8 GB". */
 export function peakText(stop: LastStop): string {
-  return stop.peak.top.length === 0 ? 'nenhuma árvore do Play no pico' : stop.peak.top.map((t) => `${t.label} ${formatGb(t.memoryBytes)}`).join(' · ');
+  return stop.peak.top.length === 0 ? t('away.last_stop.no_peak_tree') : stop.peak.top.map((top) => `${top.label} ${formatGb(top.memoryBytes)}`).join(' · ');
 }
 
 /** As linhas do gráfico antes da parada: 10 min na largura, de 30% a 100% na altura. */

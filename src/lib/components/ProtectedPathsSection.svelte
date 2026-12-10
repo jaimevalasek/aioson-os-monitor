@@ -5,6 +5,7 @@
   import { addProtectedPath, removeProtectedPath, type SettingsView } from '$lib/api';
   import { settingsView } from '$lib/app-state';
   import { autoCleanOn, unprotectConsequence } from '$lib/auto-clean';
+  import { t } from '$lib/i18n.svelte';
   import { maskPath, validateProtectedInput } from '$lib/settings-validation';
   import { showToast } from '$lib/toasts';
   import ConfirmModal from './ConfirmModal.svelte';
@@ -29,7 +30,7 @@
       settingsView.set(await addProtectedPath(newPath.trim()));
       newPath = '';
       error = null;
-      showToast('Caminho protegido.');
+      showToast(t('settings.protected.added_toast'));
     } catch (reason) {
       error = String(reason);
     } finally {
@@ -42,7 +43,7 @@
     isRemoving = true;
     try {
       settingsView.set(await removeProtectedPath(removing));
-      showToast('Proteção removida.');
+      showToast(t('settings.protected.removed_toast'));
     } catch (reason) {
       showToast(String(reason), { tone: 'alert' });
     } finally {
@@ -53,26 +54,28 @@
 </script>
 
 <section class="cfg-sec" id="sec-protecao">
-  <h2>Caminhos protegidos</h2>
-  <p>Nunca aparecem como selecionáveis. "Ignorar sempre" na revisão adiciona aqui.</p>
-  <ul class="path-list" aria-label="Caminhos protegidos" data-aioson-id="protected-list">
+  <h2>{t('settings.protected.heading')}</h2>
+  <p>{t('settings.protected.intro')}</p>
+  <ul class="path-list" aria-label={t('settings.protected.list_aria')} data-aioson-id="protected-list">
     {#each view.builtinProtections as builtin (builtin.path)}
       <li data-protected={builtin.path} data-builtin="true">
-        <svg class="i" aria-hidden="true"><use href="#i-lock" /></svg>{builtin.path}<span class="why">{builtin.why} · embutido</span>
+        <svg class="i" aria-hidden="true"><use href="#i-lock" /></svg>{builtin.path}<span class="why">{t('settings.protected.builtin_why', { why: builtin.why })}</span>
       </li>
     {/each}
     {#each view.settings.protectedPaths as path (path.toLowerCase())}
       <li data-protected={path}>
-        <svg class="i" aria-hidden="true"><use href="#i-lock" /></svg>{path}<span class="why">adicionado por você</span>
-        <button type="button" class="btn ghost sm" aria-label="Remover a proteção de {path}" onclick={() => (removing = path)}>Remover</button>
+        <svg class="i" aria-hidden="true"><use href="#i-lock" /></svg>{path}<span class="why">{t('settings.protected.added_by_you')}</span>
+        <button type="button" class="btn ghost sm" aria-label={t('settings.protected.remove_aria', { path })} onclick={() => (removing = path)}
+          >{t('settings.protected.remove')}</button
+        >
       </li>
     {/each}
   </ul>
   <div class="add-row">
     <SettingsField
       id="newProtected"
-      label="Proteger caminho"
-      help="Caminho absoluto ou padrão com *, ex.: C:\dev\*\backups ou **\.git"
+      label={t('settings.protected.add_label')}
+      help={t('settings.protected.add_help')}
       placeholder="C:\dev\*\backups"
       value={newPath}
       {error}
@@ -82,15 +85,15 @@
         return newPath;
       }}
     />
-    <button type="button" class="btn zinco" style="margin-top:24px" disabled={isBusy} onclick={add}>Proteger</button>
+    <button type="button" class="btn zinco" style="margin-top:24px" disabled={isBusy} onclick={add}>{t('settings.protected.add')}</button>
   </div>
 </section>
 
 {#if removing}
   <ConfirmModal
-    title="Remover a proteção de {removing}?"
+    title={t('settings.protected.confirm_title', { path: removing })}
     consequence={unprotectConsequence($autoCleanOn)}
-    confirmLabel="Remover proteção"
+    confirmLabel={t('settings.protected.confirm')}
     tone="danger"
     dataId="confirm-unprotect"
     isBusy={isRemoving}

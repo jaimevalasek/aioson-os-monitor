@@ -2,7 +2,8 @@
 //! quando um item precisa dela, roda o próprio binário com `--elevated <arquivo>` pelo UAC
 //! (`ShellExecuteExW` com `runas`). O processo elevado aceita só operações fixas e revalida os
 //! caminhos: nada fora das pastas fixas do Windows é tocado, e a compactação só aceita o
-//! `docker_data.vhdx` que ele mesmo descobre de novo.
+//! `docker_data.vhdx` que ele mesmo descobre de novo. O processo elevado recebe o idioma do app
+//! com `--lang <etiqueta>`, então os erros que ele devolve saem no idioma em uso.
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -13,9 +14,12 @@ use crate::batch::actions;
 use crate::docker::engine::{CommandRunner, SystemRunner};
 use crate::docker::vhdx::{self, CompactionReport, DiscoveryInput, SystemFiles, VhdxFiles};
 use crate::docker::{registry, wsl};
+use crate::i18n;
 use crate::scan::protect;
 
 pub const ELEVATED_FLAG: &str = "--elevated";
+/// Idioma do app que pediu a elevação: `--elevated <arquivo> --lang <etiqueta>`.
+pub const LANGUAGE_FLAG: &str = "--lang";
 
 /// Operações que o processo elevado aceita; qualquer outra é recusada antes de tocar o disco.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,7 +111,7 @@ pub trait ElevatedSender: Send + Sync {
 
 /// Lê o pedido; operação desconhecida ou campo a mais é recusado.
 pub fn parse_request(text: &str) -> Result<ElevatedRequest, String> {
-    serde_json::from_str(text).map_err(|err| format!("pedido recusado: operação ou formato desconhecido ({err})"))
+    serde_json::from_str(text).map_err(|err| i18n::t_with("elevated.refused.unknown", &[("err", &err)]))
 }
 
 /// Pastas que `clean-windows-temp` pode esvaziar.
@@ -121,7 +125,7 @@ pub fn validate_entries(request: &ElevatedRequest, windows_dir: &Path) -> Result
         ElevatedOperation::CleanWindowsTemp => {
             windows_temp_dirs(windows_dir).iter().map(|d| protect::normalize(&d.to_string_lossy())).collect()
         }
-        ElevatedOperation::CompactVhdx => return Err("pedido recusado: compact-vhdx não apaga entradas".to_string()),
+        ElevatedOperation::CompactVhdx => return Err(i18n::t("elevated.refused.compact_no_entries")),
     };
     for entry in &request.entries {
         let is_plain = entry.is_absolute()
@@ -129,7 +133,7 @@ pub fn validate_entries(request: &ElevatedRequest, windows_dir: &Path) -> Result
             && entry.file_name().is_some();
         let parent = entry.parent().map(|p| protect::normalize(&p.to_string_lossy()));
         if !is_plain || !parent.is_some_and(|p| allowed.contains(&p)) {
-            return Err(format!("pedido recusado: {} está fora das pastas permitidas", entry.display()));
+            return Err(i18n::t_with("elevated.refused.outside", &[("path", &entry.display())]));
         }
     }
     Ok(())
@@ -162,7 +166,7 @@ pub fn execute_compaction(
 ) -> ElevatedResult {
     let target = match (request.operation, request.entries.as_slice()) {
         (ElevatedOperation::CompactVhdx, [path]) => path,
-        _ => return ElevatedResult::refused("pedido recusado: compact-vhdx aceita exatamente um disco".to_string()),
+        _ => return ElevatedResult::refused(i18n::t("elevated.refused.compact_one_disk")),
     };
     if let Err(error) = vhdx::validate_target(target, expected) {
         return ElevatedResult::refused(error);
@@ -203,15 +207,29 @@ pub fn clear_left_files(data_dir: &Path, operation: ElevatedOperation) {
     let _ = fs::remove_file(request);
 }
 
-/// Entrada do processo elevado: `aioson-os-monitor.exe --elevated <arquivo>`. Devolve o código de saída,
-/// ou `None` quando o processo não foi aberto para isso.
+/// Entrada do processo elevado: `aioson-os-monitor.exe --elevated <arquivo> --lang <etiqueta>`.
+/// Devolve o código de saída, ou `None` quando o processo não foi aberto para isso. Sem `--lang`
+/// (ou com um idioma que não existe), vale a mesma regra da abertura do app (RULE-app-i18n-01).
 pub fn run_if_requested(args: impl IntoIterator<Item = OsString>) -> Option<i32> {
     let mut args = args.into_iter().skip(1);
     if args.next()? != ELEVATED_FLAG {
         return None;
     }
     let request_path = PathBuf::from(args.next()?);
-    let result = match fs::read_to_string(&request_path).map_err(|err| err.to_string()).and_then(|text| parse_request(&text)) {
+    let language = match (args.next(), args.next()) {
+        (Some(flag), Some(tag)) if flag == LANGUAGE_FLAG => tag.into_string().ok(),
+        _ => None,
+    };
+    let windows = i18n::windows_language::display_language();
+    let tag = i18n::catalog().resolve(language.as_deref(), windows.as_deref());
+    let result = i18n::with_language(&tag, || handle_request(&request_path));
+    let code = if result.error.is_some() { 2 } else { 0 };
+    let written = serde_json::to_string(&result).ok().and_then(|text| fs::write(result_path(&request_path), text).ok());
+    Some(if written.is_some() { code } else { 3 })
+}
+
+fn handle_request(request_path: &Path) -> ElevatedResult {
+    match fs::read_to_string(request_path).map_err(|err| err.to_string()).and_then(|text| parse_request(&text)) {
         Ok(request) => match request.operation {
             ElevatedOperation::CleanWindowsTemp => execute(&request, &windows_dir_from_env()),
             ElevatedOperation::CompactVhdx => {
@@ -221,10 +239,7 @@ pub fn run_if_requested(args: impl IntoIterator<Item = OsString>) -> Option<i32>
             }
         },
         Err(error) => ElevatedResult::refused(error),
-    };
-    let code = if result.error.is_some() { 2 } else { 0 };
-    let written = serde_json::to_string(&result).ok().and_then(|text| fs::write(result_path(&request_path), text).ok());
-    Some(if written.is_some() { code } else { 3 })
+    }
 }
 
 /// Elevação de verdade, pelo UAC, com o pedido num arquivo da pasta de dados.
@@ -241,18 +256,19 @@ impl ElevatedSender for SystemElevation {
             fs::create_dir_all(&self.data_dir).and_then(|()| fs::write(&request_path, text)).map_err(|err| err.to_string())
         });
         if let Err(err) = written {
-            return ElevatedResponse::Failed(format!("não foi possível preparar o pedido de administrador ({err})"));
+            return ElevatedResponse::Failed(i18n::t_with("elevated.error.prepare", &[("err", &err)]));
         }
         let exe = match std::env::current_exe() {
             Ok(exe) => exe,
-            Err(err) => return ElevatedResponse::Failed(format!("não foi possível localizar o Aioson OS Monitor ({err})")),
+            Err(err) => return ElevatedResponse::Failed(i18n::t_with("elevated.error.exe", &[("err", &err)])),
         };
-        let response = match sys::run_as_admin(&exe, &format!("{ELEVATED_FLAG} \"{}\"", request_path.display())) {
+        let args = format!("{ELEVATED_FLAG} \"{}\" {LANGUAGE_FLAG} \"{}\"", request_path.display(), i18n::active());
+        let response = match sys::run_as_admin(&exe, &args) {
             sys::Launch::Refused => ElevatedResponse::Refused,
-            sys::Launch::Failed(err) => ElevatedResponse::Failed(format!("não foi possível pedir permissão de administrador ({err})")),
+            sys::Launch::Failed(err) => ElevatedResponse::Failed(i18n::t_with("elevated.error.launch", &[("err", &err)])),
             sys::Launch::Exited => match fs::read_to_string(&response_path).ok().and_then(|t| serde_json::from_str::<ElevatedResult>(&t).ok()) {
                 Some(result) => ElevatedResponse::Finished(result),
-                None => ElevatedResponse::Failed("a operação com permissão de administrador não informou o resultado".to_string()),
+                None => ElevatedResponse::Failed(i18n::t("elevated.error.no_result")),
             },
         };
         let _ = fs::remove_file(&request_path);
@@ -263,7 +279,7 @@ impl ElevatedSender for SystemElevation {
 
 /// "Abrir Gerenciador de Tarefas" in the Health screen: the full process list lives in Windows' own tool.
 pub fn open_task_manager() -> Result<(), String> {
-    sys::shell_open("taskmgr.exe").map_err(|err| format!("Não foi possível abrir o Gerenciador de Tarefas ({err})."))
+    sys::shell_open("taskmgr.exe").map_err(|err| i18n::t_with("elevated.error.task_manager", &[("err", &err)]))
 }
 
 impl ElevatedRunner for SystemElevation {

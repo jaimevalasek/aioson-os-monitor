@@ -1,12 +1,14 @@
 // AC-PG-13, AC-PG-14, AC-PG-16, AC-PG-20 a AC-PG-25, AC-PG-28, AC-PG-33: textos dos degraus 2 a 4,
 // do aviso à sessão e dos modais de pausar e encerrar.
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async () => () => undefined) }));
 
 import { formatClock } from './format';
-import { noticeStateText, type EmergencyTarget } from './pressure';
+import { applyLanguage } from './i18n.svelte';
+import { timelineEntry, type AuditRow } from './away';
+import { noticeStateText, treeWhy, type EmergencyTarget, type StaleKind } from './pressure';
 import { emergency, ladder, notice, tree, view } from './pressure.fixtures';
 import { formatCountdown, killStaleModalText, killTreeModalText, ladderSteps, pauseModalText } from './pressure-ladder';
 
@@ -67,9 +69,9 @@ describe('AC-PG-14 stale step', () => {
 
 describe('AC-PG-16 kill modal from the detail', () => {
   it('a stale tree states the reason; terminal work says the command stops midway', () => {
-    const stale = tree({ stale: { kind: 'orphan', reason: 'órfão: o processo pai morreu há 2 h' }, origin: 'terminal do Play já fechado' });
+    const stale = tree({ stale: { kind: 'orphan', reason: 'órfão: o processo pai morreu há 2 h' }, origin: 'terminal do Play já fechado', originKind: 'closedTerminal' });
     expect(killTreeModalText(stale).consequence).toBe('Não dá para desfazer. Órfão: o processo pai morreu há 2 h.');
-    const terminal = tree({ origin: 'terminal do Play' });
+    const terminal = tree({ origin: 'terminal do Play', originKind: 'terminal' });
     expect(killTreeModalText(terminal).consequence).toBe('Não dá para desfazer. É trabalho ativo: o comando para no meio.');
   });
 });
@@ -82,6 +84,7 @@ const target: EmergencyTarget = {
   memoryBytes: 3.1 * GB,
   growthMbPerMin: 210,
   origin: 'claude · sessão do aioson-os-monitor',
+  originKind: 'agent',
 };
 
 describe('AC-PG-21 emergency step while counting down', () => {
@@ -166,5 +169,120 @@ describe('AC-PG-28 session notice states', () => {
     const paused = { tree: playwright, other: null, atMs: at, untilMs: at + 300_000, decidedBy: 'owner' as const, resumeOnMemory: false };
     const v = view({ ladder: ladder({}, true, { pause: { paused } }), notices: [notice({ treeId: 'p-1', action: 'paused', state: 'delivered', deliveredAtMs: at })] });
     expect(ladderSteps(v, at)[1].note?.meta).toBe(`aviso para Claude Code · entregue a Claude Code às ${formatClock(at)}`);
+  });
+});
+
+// ---------- app-i18n: as decisões leem códigos, não o texto (AC-app-i18n-17, RULE-app-i18n-07) ----------
+
+function killRow(reason: string, staleKind: StaleKind | null): AuditRow {
+  return {
+    atMs: at,
+    action: 'kill',
+    tree: 'vite',
+    project: 'site',
+    treeId: 'v-1',
+    metric: null,
+    thresholdPct: null,
+    mode: 'away',
+    decidedBy: 'rule',
+    memoryBeforePct: 93,
+    cpuBeforePct: null,
+    memoryAfterPct: null,
+    cpuAfterPct: null,
+    reason,
+    freedBytes: GB,
+    staleKind,
+  };
+}
+
+describe('AC-app-i18n-17 decisions read codes, not the backend text', () => {
+  it('the absence report labels an English stale kill by its kind code', () => {
+    expect(timelineEntry(killRow('orphan: the parent process died 2 h ago', 'orphan')).action).toBe('Órfão encerrado');
+    expect(timelineEntry(killRow('forgotten: port 5173 open, no Play terminal for 46 min', 'forgotten')).action).toBe('Esquecido encerrado');
+    expect(timelineEntry(killRow('duplicate: the same command runs 2 times in this folder', 'duplicate')).action).toBe('Duplicado encerrado');
+    expect(timelineEntry(killRow('killed by you', null)).action).toBe('Encerrado');
+  });
+
+  it('a Portuguese reason without the code is not read: the backend fills the code of old lines', () => {
+    expect(timelineEntry(killRow('órfão: o processo pai morreu há 2 h', null)).action).toBe('Encerrado');
+    expect(timelineEntry(killRow('órfão: o processo pai morreu há 2 h', 'orphan')).action).toBe('Órfão encerrado');
+  });
+
+  it('the kill modal warns an agent session named in English, by its origin code', () => {
+    const agentWork = tree({ origin: 'claude · session of aioson-play', originKind: 'agent' });
+    expect(killTreeModalText(agentWork).consequence).toBe(
+      'É trabalho ativo de um agente: o passo dele vai falhar. O app avisa claude · session of aioson-play com o motivo.',
+    );
+    const terminal = tree({ origin: 'Play terminal (sessão 2)', originKind: 'terminal' });
+    expect(killTreeModalText(terminal).consequence).toBe('Não dá para desfazer. É trabalho ativo: o comando para no meio.');
+  });
+
+  it('the tree detail tells a Play terminal from an agent session by the origin code', () => {
+    expect(treeWhy(tree({ origin: 'Play terminal', originKind: 'terminal' }))).toBe('Iniciado num terminal do Play.');
+    expect(treeWhy(tree({ origin: 'claude · session of aioson-play', originKind: 'agent' }))).toBe(
+      'Iniciado por claude · session of aioson-play. Se for encerrado, essa sessão recebe o aviso.',
+    );
+  });
+});
+
+describe('AC-app-i18n-17 AC-app-i18n-06 the same decisions with the screen in English', () => {
+  afterEach(() => applyLanguage('pt-BR'));
+
+  it('the absence report labels a stale kill by its kind code in English', () => {
+    applyLanguage('en');
+    expect(timelineEntry(killRow('orphan: the parent process died 2 h ago', 'orphan')).action).toBe('Orphan killed');
+    expect(timelineEntry(killRow('forgotten: port 5173 open, no Play terminal for 46 min', 'forgotten')).action).toMatch(/^Forgotten /);
+    expect(timelineEntry(killRow('duplicate: the same command runs 2 times in this folder', 'duplicate')).action).toMatch(/^Duplicate /);
+  });
+
+  it('the kill modal warns the agent session and the tree detail names it, in English', () => {
+    applyLanguage('en');
+    const agentWork = tree({ origin: 'claude · session of aioson-play', originKind: 'agent' });
+    expect(killTreeModalText(agentWork).consequence).toBe(
+      "This is an agent's active work: its step will fail. The app notifies claude · session of aioson-play with the reason.",
+    );
+    expect(killTreeModalText(agentWork).title).toBe('End cargo build in aioson-play?');
+    expect(killTreeModalText(tree({ origin: 'Play terminal', originKind: 'terminal' })).consequence).toBe(
+      'This cannot be undone. It is active work: the command stops midway.',
+    );
+    expect(treeWhy(agentWork)).toBe('Started by claude · session of aioson-play. If it is ended, that session gets a notice.');
+  });
+
+  it('the session notice line under a step reads in English', () => {
+    applyLanguage('en');
+    expect(noticeStateText(notice())).toBe("waiting for the session's next command");
+    expect(noticeStateText(notice({ state: 'notDelivered', reason: 'noHook' }))).toBe('not delivered: the notice is not installed in Claude Code');
+    const paused = { tree: playwright, other: null, atMs: at, untilMs: at + 300_000, decidedBy: 'owner' as const, resumeOnMemory: false };
+    const v = view({ ladder: ladder({}, true, { pause: { paused } }), notices: [notice({ treeId: 'p-1', action: 'paused', state: 'delivered', deliveredAtMs: at })] });
+    const step = ladderSteps(v, at)[1];
+    expect(step.note?.meta).toBe(`notice for Claude Code · delivered to Claude Code at ${formatClock(at)}`);
+    expect(step.state).toBe(`playwright test · aioson-os-monitor paused at ${formatClock(at)}. Resumes in 5:00.`);
+    expect(step.action).toEqual({ kind: 'resume', label: 'Resume now', treeId: 'p-1' });
+  });
+
+  it('the pause modal and the emergency countdown read in English', () => {
+    applyLanguage('en');
+    const request = { tree: playwright, other: { id: 'c', label: 'cargo build', project: 'aioson-play' }, growthMbPerMin: 120, resumeOnMemory: true };
+    const modal = pauseModalText(request, view());
+    expect(modal.title).toBe('Pause playwright test in aioson-os-monitor?');
+    expect(modal.consequence).toBe(
+      'It stays frozen until cargo build in aioson-play finishes or memory drops below 80%, for at most 5 min. Meanwhile, the agent that ran the command sees it stalled.',
+    );
+    expect(modal.rows[1]).toEqual({ label: 'Frees right away', value: '0 GB: only stops the growth of +120 MB/min', tone: 'quar' });
+    const target: EmergencyTarget = { tree: { id: 'c', label: 'cargo build', project: 'aioson-play' }, process: null, memoryBytes: 6.8 * GB, growthMbPerMin: 210, origin: null, originKind: null };
+    const countdown = { kind: 'memory' as const, target, startedAtMs: at, deadlineMs: at + 15_000 };
+    const step = ladderSteps(view({ memoryState: 'emergency', emergency: emergency({ kind: 'memory', countdown }) }), at)[3];
+    expect(step.chip?.text).toBe('triggered');
+    expect(step.state).toBe('Ending cargo build · aioson-play in 15 s. It is growing the fastest: +210 MB/min.');
+    expect([step.action?.label, step.secondary?.label]).toEqual(['Cancel', 'End now']);
+  });
+
+  it('the stale kill modal picks the singular or plural sentence in English', () => {
+    applyLanguage('en');
+    const one = [{ tree: playwright, mark: { kind: 'orphan' as const, reason: 'orphan: the parent process died 2 h ago' }, memoryBytes: GB, processCount: 2 }];
+    const modal = killStaleModalText(one);
+    expect(modal.title).toBe('End 1 process with no live owner?');
+    expect(modal.consequence).toBe('This cannot be undone. It has no live Play terminal. Returns 1.0 GB.');
+    expect(modal.confirmLabel).toBe('End');
   });
 });

@@ -57,6 +57,7 @@
     type StepAction,
   } from '$lib/pressure-ladder';
   import { addNeverTouchTree, removeNeverTouch } from '$lib/pressure-settings';
+  import { t } from '$lib/i18n.svelte';
   import { awayModalOpen, lastStop, switchOffAway } from '$lib/away';
   import { showToast } from '$lib/toasts';
 
@@ -80,12 +81,12 @@
     if (item.action === 'pause') {
       const request = advicePauseRequest(item, view);
       if (request) pausing = request;
-      else showToast(`${item.tree.label} não está mais rodando.`, { tone: 'alert' });
+      else showToast(t('health.toast.not_running', { label: item.tree.label }), { tone: 'alert' });
       return;
     }
     const candidates = adviceKillCandidates(item, view);
     if (candidates) killing = { ids: candidates.map((c) => c.tree.id), text: killStaleModalText(candidates), fromLadder: true };
-    else showToast(`${item.tree.label} deixou de ser órfão, esquecido ou duplicado.`, { tone: 'alert' });
+    else showToast(t('health.toast.no_longer_stale', { label: item.tree.label }), { tone: 'alert' });
   }
 
   function onGuide(guide: AdviceGuide) {
@@ -100,13 +101,13 @@
     const after = kill.memoryAfterPct ?? view.sample?.memoryPct ?? null;
     const memory =
       before !== null && after !== null
-        ? `A memória caiu de ${formatPct(before)}% para ${formatPct(after)}% depois da emergência.`
-        : 'A emergência passou.';
-    const name = `${targetName(kill.target)} em ${kill.target.tree.project} foi encerrado às ${formatClock(kill.atMs)}.`;
+        ? t('health.relieved.memory', { before: formatPct(before), after: formatPct(after) })
+        : t('health.relieved.passed');
+    const name = t('health.relieved.killed', { name: targetName(kill.target), project: kill.target.tree.project, clock: formatClock(kill.atMs) });
     const notice = noticeFor(view, kill.target.tree.id);
     const noticeText = notice
-      ? `Aviso para ${cliLabel(notice.cli)}: ${noticeStateText(notice)}.`
-      : 'Nenhuma sessão de agente para avisar: o trabalho não veio de uma CLI.';
+      ? t('health.relieved.notice', { cli: cliLabel(notice.cli), state: noticeStateText(notice) })
+      : t('health.relieved.no_session');
     return { body: `${memory} ${name}`, notice: noticeText };
   }
   const relieved = $derived(view ? relief(view) : null);
@@ -127,11 +128,11 @@
   function onStep(action: StepAction) {
     switch (action.kind) {
       case 'cancel-emergency':
-        return run('emergency', () => cancelEmergency(), 'Emergência cancelada. O app arma de novo em 2 min se continuar.');
+        return run('emergency', () => cancelEmergency(), t('health.toast.emergency_cancelled'));
       case 'kill-now':
-        return run('emergency', () => killEmergencyNow(), 'Encerrado agora, depois de conferir a emergência e o alvo.');
+        return run('emergency', () => killEmergencyNow(), t('health.toast.killed_now'));
       case 'uncap':
-        return run(action.treeId, () => uncapTree(action.treeId), 'Teto de CPU retirado.');
+        return run(action.treeId, () => uncapTree(action.treeId), t('health.toast.uncapped'));
       case 'ask-pause':
         pausing = action.proposal;
         return;
@@ -140,28 +141,28 @@
         return;
       case 'resume': {
         const paused = view?.ladder.pause.paused;
-        const name = paused ? treeName(paused.tree) : 'o trabalho';
-        return run(action.treeId, () => resumeTree(action.treeId), `${name} retomado.`);
+        const name = paused ? treeName(paused.tree) : t('health.toast.the_job');
+        return run(action.treeId, () => resumeTree(action.treeId), t('health.toast.resumed', { name }));
       }
     }
     const tree = view?.ladder.brake.tree;
-    const name = tree ? treeName(tree) : 'a árvore';
-    if (action.kind === 'release') run(action.treeId, () => releaseTree(action.treeId), `Freio retirado de ${name}.`);
-    else run(action.treeId, () => brakeTree(action.treeId), `Freio em ${name}: prioridade abaixo do normal + Efficiency mode.`);
+    const name = tree ? treeName(tree) : t('health.toast.the_tree');
+    if (action.kind === 'release') run(action.treeId, () => releaseTree(action.treeId), t('health.toast.released', { name }));
+    else run(action.treeId, () => brakeTree(action.treeId), t('health.toast.braked', { name }));
   }
 
   function onTree(action: TreeAction, tree: WorkTree) {
     const name = `${tree.label} · ${tree.project}`;
     switch (action) {
       case 'brake':
-        return run(tree.id, () => brakeTree(tree.id), `Freio em ${name}: prioridade abaixo do normal + Efficiency mode.`);
+        return run(tree.id, () => brakeTree(tree.id), t('health.toast.braked', { name }));
       case 'release':
-        return run(tree.id, () => releaseTree(tree.id), `Freio retirado de ${name}.`);
+        return run(tree.id, () => releaseTree(tree.id), t('health.toast.released', { name }));
       case 'pause':
         if (view) pausing = pauseRequestFor(tree, view);
         return;
       case 'resume':
-        return run(tree.id, () => resumeTree(tree.id), `${name} retomado.`);
+        return run(tree.id, () => resumeTree(tree.id), t('health.toast.resumed', { name }));
       case 'kill':
         killing = { ids: [tree.id], text: killTreeModalText(tree), fromLadder: false };
         return;
@@ -169,7 +170,7 @@
         return run(tree.id, async () => {
           await addNeverTouchTree(tree.id);
           await refreshPressure();
-        }, `${tree.label} entrou em "nunca tocar".`);
+        }, t('health.toast.never_touch_added', { label: tree.label }));
       case 'remove-never-touch':
         unprotecting = tree;
     }
@@ -182,7 +183,7 @@
     await run(tree.id, async () => {
       await removeNeverTouch(label);
       await refreshPressure();
-    }, `${tree.label} saiu de "nunca tocar".`);
+    }, t('health.toast.never_touch_removed', { label: tree.label }));
     unprotecting = null;
   }
 
@@ -190,7 +191,7 @@
   async function confirmPause() {
     const request = pausing;
     if (!request) return;
-    await run(request.tree.id, () => pauseTree(request.tree.id), `${treeName(request.tree)} pausado.`);
+    await run(request.tree.id, () => pauseTree(request.tree.id), t('health.toast.paused', { name: treeName(request.tree) }));
     pausing = null;
   }
 
@@ -201,9 +202,9 @@
     busyId = request.ids[0];
     try {
       const report = await killTrees(request.ids, request.fromLadder);
-      const count = report.killed.length === 1 ? '1 encerrado' : `${report.killed.length} encerrados`;
-      showToast(`${count}: ${formatGb(report.freedBytes)} devolvidos.`);
-      for (const refused of report.refused) showToast(`${refused.tree.label} ficou: ${refused.reason}.`, { tone: 'alert' });
+      const count = t('ladder.killed_count', { count: report.killed.length });
+      showToast(t('health.toast.killed', { count, gb: formatGb(report.freedBytes) }));
+      for (const refused of report.refused) showToast(t('health.toast.kept', { label: refused.tree.label, reason: refused.reason }), { tone: 'alert' });
     } catch (reason) {
       showToast(String(reason), { tone: 'alert' });
     } finally {
@@ -232,13 +233,13 @@
 
 <div class="page-head">
   <div>
-    <h1>Saúde do PC</h1>
-    <p class="page-ctx">memória, CPU e processos do Play · hoje</p>
+    <h1>{t('health.title')}</h1>
+    <p class="page-ctx">{t('health.context')}</p>
   </div>
   <div style="display: flex; gap: var(--s-2); flex-wrap: wrap">
-    <a class="btn ghost sm" href="/health/report" data-aioson-id="link-away-report">Relatório da ausência</a>
+    <a class="btn ghost sm" href="/health/report" data-aioson-id="link-away-report">{t('health.link.away_report')}</a>
     <a class="btn ghost sm" href="/settings/pressure" data-aioson-id="link-pressure-settings">
-      <svg class="i" aria-hidden="true"><use href="#i-sliders" /></svg>Configurações de pressão
+      <svg class="i" aria-hidden="true"><use href="#i-sliders" /></svg>{t('health.link.pressure_settings')}
     </a>
   </div>
 </div>
@@ -246,8 +247,8 @@
 {#if !view}
   <div class="home-grid" data-state="loading" aria-busy="true">
     <section class="panel span-12" data-state="loading">
-      <span class="eyebrow zinco">primeira leitura</span>
-      <p class="soft">Lendo memória, CPU e a árvore de processos do Play…</p>
+      <span class="eyebrow zinco">{t('health.loading.eyebrow')}</span>
+      <p class="soft">{t('health.loading.text')}</p>
       <div class="skel-rows"><div class="skel w80"></div><div class="skel w60"></div><div class="skel w40"></div></div>
     </section>
   </div>
@@ -260,7 +261,7 @@
       <div class="span-12 banner ok" data-state="success" role="status" data-aioson-id="pressure-relieved">
         <svg class="i" aria-hidden="true"><use href="#i-check" /></svg>
         <div class="b-body">
-          <b>Pressão aliviada.</b>
+          <b>{t('health.relieved.title')}</b>
           <p>{relieved.body}</p>
           <p data-aioson-id="relieved-notice">{relieved.notice}</p>
         </div>
@@ -270,26 +271,20 @@
       <div class="span-12 banner err" data-state="error" role="alert" data-aioson-id="sample-error">
         <svg class="i" aria-hidden="true"><use href="#i-alert" /></svg>
         <div class="b-body">
-          <b>Não deu para ler a memória e a CPU.</b>
-          <p>
-            A leitura das {formatClock(view.readAtMs)} falhou: {view.sampleError}. Sem essa leitura o app não age, e a emergência
-            fica desarmada até a próxima leitura boa.
-          </p>
+          <b>{t('health.sample_error.title')}</b>
+          <p>{t('health.sample_error.body', { clock: formatClock(view.readAtMs), error: view.sampleError })}</p>
         </div>
-        <div class="b-actions"><button class="btn sm" type="button" onclick={retry} disabled={isRetrying}>Tentar de novo</button></div>
+        <div class="b-actions"><button class="btn sm" type="button" onclick={retry} disabled={isRetrying}>{t('health.retry')}</button></div>
       </div>
     {/if}
     {#if view.processesError}
       <div class="span-12 banner err" data-state="error" role="alert" data-aioson-id="processes-error">
         <svg class="i" aria-hidden="true"><use href="#i-alert" /></svg>
         <div class="b-body">
-          <b>Não deu para ler os processos.</b>
-          <p>
-            A leitura das {formatClock(view.readAtMs)} falhou: {view.processesError}. A memória e a CPU continuam medidas, mas a
-            escada fica parada até a próxima leitura boa.
-          </p>
+          <b>{t('health.processes_error.title')}</b>
+          <p>{t('health.processes_error.body', { clock: formatClock(view.readAtMs), error: view.processesError })}</p>
         </div>
-        <div class="b-actions"><button class="btn sm" type="button" onclick={retry} disabled={isRetrying}>Tentar de novo</button></div>
+        <div class="b-actions"><button class="btn sm" type="button" onclick={retry} disabled={isRetrying}>{t('health.retry')}</button></div>
       </div>
     {/if}
     {#if view.sample}
@@ -346,7 +341,7 @@
   <ConfirmModal
     title={guiding.title}
     consequence={guiding.consequence}
-    confirmLabel="Entendi"
+    confirmLabel={t('health.guide.confirm')}
     tone="solid-zinco"
     intent={guiding.gain}
     dataId="advice-guide"
@@ -362,9 +357,9 @@
 
 {#if unprotecting}
   <ConfirmModal
-    title="Tirar {unprotecting.label} de &quot;nunca tocar&quot;?"
-    consequence="A escada volta a poder pausar e encerrar essa árvore quando a memória estiver crítica. Dá para pôr de novo em &quot;nunca tocar&quot;."
-    confirmLabel="Tirar de nunca tocar"
+    title={t('health.unprotect.title', { label: unprotecting.label })}
+    consequence={t('health.unprotect.consequence')}
+    confirmLabel={t('health.unprotect.confirm')}
     tone="danger"
     dataId="confirm-never-touch-tree"
     isBusy={busyId !== null}

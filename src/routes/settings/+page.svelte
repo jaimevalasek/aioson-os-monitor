@@ -1,22 +1,34 @@
 <script lang="ts">
   // Configurações (AC-44, AC-45, AC-46): campos com máscara e validação ao sair do campo e ao
   // salvar; "Salvar configurações" grava em %APPDATA% e aplica sem reiniciar; raízes, caminhos
-  // protegidos e tema gravam na hora. A regra de segurança nomeia a exceção da limpeza automática
+  // protegidos, tema e idioma gravam na hora (o idioma troca todas as janelas, AC-app-i18n-04). A regra de segurança nomeia a exceção da limpeza automática
   // do regenerável quando ela está ligada (AC-PG-54).
   import { onMount, tick } from 'svelte';
-  import { checkQuarantineDir, getAiCalls, getSettings, saveSettings, setTheme, type AiCalls, type SaveSettingsError, type Theme } from '$lib/api';
+  import {
+    checkQuarantineDir,
+    getAiCalls,
+    getSettings,
+    saveSettings,
+    setLanguage,
+    setTheme,
+    type AiCalls,
+    type SaveSettingsError,
+    type Theme,
+  } from '$lib/api';
   import { settingsView } from '$lib/app-state';
   import { autoCleanOn, settingsSafety } from '$lib/auto-clean';
   import ProtectedPathsSection from '$lib/components/ProtectedPathsSection.svelte';
   import ScanScopeSection from '$lib/components/ScanScopeSection.svelte';
   import SettingsField from '$lib/components/SettingsField.svelte';
   import { bytesToGb, formatClock, formatGbNumber } from '$lib/format';
+  import { t } from '$lib/i18n.svelte';
   import {
     FORM_FIELDS,
     MAX_LENGTH,
     draftFromForm,
     formFromSettings,
     maskField,
+    relocalizeForm,
     validateField,
     validateForm,
     type FieldErrors,
@@ -25,19 +37,19 @@
   } from '$lib/settings-validation';
   import { showToast } from '$lib/toasts';
 
-  const PROVIDERS = [
-    { id: 'claude', title: 'Claude Code', detail: 'padrão' },
-    { id: 'codex', title: 'Codex', detail: 'alternativa' },
-    { id: 'none', title: 'Sem IA', detail: 'só as explicações fixas das regras' },
-  ] as const;
-  const SECTIONS = [
-    ['limites', 'Limites e leitura'],
-    ['ia', 'Revisão por IA'],
-    ['escopo', 'Escopo da varredura'],
-    ['protecao', 'Caminhos protegidos'],
-    ['quarentena', 'Quarentena'],
-    ['app', 'App'],
-  ] as const;
+  const PROVIDERS = $derived([
+    { id: 'claude', title: 'Claude Code', detail: t('settings.ai.claude_detail') },
+    { id: 'codex', title: 'Codex', detail: t('settings.ai.codex_detail') },
+    { id: 'none', title: t('settings.ai.none_title'), detail: t('settings.ai.none_detail') },
+  ] as const);
+  const SECTIONS = $derived([
+    ['limites', t('settings.toc.limits')],
+    ['ia', t('settings.toc.ai')],
+    ['escopo', t('settings.toc.scope')],
+    ['protecao', t('settings.toc.protected')],
+    ['quarentena', t('settings.toc.quarantine')],
+    ['app', t('settings.toc.app')],
+  ] as const);
 
   const view = $derived($settingsView);
   let form = $state<SettingsForm | null>(null);
@@ -83,10 +95,10 @@
 
   async function checkQuarantine(path: string) {
     const drive = path.slice(0, 2);
-    quarantineChecking = `verificando ${drive}…`;
+    quarantineChecking = t('settings.quarantine.checking', { drive });
     try {
       const free = await checkQuarantineDir(path);
-      if (form?.quarantineDir === path) quarantineOk = `Pasta acessível · ${formatGbNumber(bytesToGb(free))} GB livres no ${drive}`;
+      if (form?.quarantineDir === path) quarantineOk = t('settings.quarantine.ok', { gb: formatGbNumber(bytesToGb(free)), drive });
     } catch (reason) {
       if (form?.quarantineDir === path) setError('quarantineDir', String(reason));
     } finally {
@@ -109,8 +121,8 @@
       const saved = await saveSettings(draftFromForm(form));
       settingsView.set(saved);
       form = formFromSettings(saved.settings);
-      savedNote = `salvo às ${formatClock(Date.now())}`;
-      showToast('Configurações salvas.');
+      savedNote = t('settings.saved_note', { time: formatClock(Date.now()) });
+      showToast(t('settings.saved_toast'));
     } catch (reason) {
       const refusal = reason as SaveSettingsError;
       if (refusal?.fields?.length) {
@@ -129,12 +141,25 @@
     form = formFromSettings(view.defaults);
     errors = {};
     quarantineOk = null;
-    showToast('Padrões restaurados. Salve para aplicar.');
+    showToast(t('settings.reset_toast'));
   }
 
   async function chooseTheme(theme: Theme) {
     try {
       settingsView.set(await setTheme(theme));
+    } catch (reason) {
+      showToast(String(reason), { tone: 'alert' });
+    }
+  }
+
+  // Grava e troca na hora; se gravar falhar, o controle continua no idioma anterior (vem do backend)
+  // e o erro aparece no idioma em uso (AC-app-i18n-04).
+  async function chooseLanguage(language: string) {
+    if (language === view?.language) return;
+    try {
+      settingsView.set(await setLanguage(language));
+      // O idioma já valeu (o `settingsView` o aplica): os campos de GB mostram o decimal novo.
+      if (form) form = relocalizeForm(form);
     } catch (reason) {
       showToast(String(reason), { tone: 'alert' });
     }
@@ -158,33 +183,33 @@
 
 <div class="page-head">
   <div>
-    <h1>Como o Aioson OS Monitor age</h1>
-    <p class="page-ctx">configurações</p>
+    <h1>{t('settings.heading')}</h1>
+    <p class="page-ctx">{t('settings.context')}</p>
     <p data-aioson-id="settings-safety">{settingsSafety($autoCleanOn)}</p>
   </div>
   <a class="btn sm" href="/settings/pressure" data-aioson-id="link-pressure-settings">
-    <svg class="i" aria-hidden="true"><use href="#i-pulse" /></svg>Configurações de pressão
+    <svg class="i" aria-hidden="true"><use href="#i-pulse" /></svg>{t('settings.link_pressure')}
   </a>
 </div>
 {#if view && form}
   <div class="cfg">
-    <nav class="cfg-toc" aria-label="Seções">
+    <nav class="cfg-toc" aria-label={t('settings.toc_aria')}>
       {#each SECTIONS as [id, label] (id)}<a href="#sec-{id}" onclick={(event) => jump(event, id)}>{label}</a>{/each}
     </nav>
     <form novalidate data-aioson-id="settings-form" data-state="ready" onsubmit={save}>
       <section class="cfg-sec" id="sec-limites">
-        <h2>Limites e leitura</h2>
-        <p>Abaixo do aviso, o app analisa em segundo plano e prepara a lista. Abaixo do crítico, manda notificação do Windows.</p>
+        <h2>{t('settings.limits.heading')}</h2>
+        <p>{t('settings.limits.intro')}</p>
         <div class="fields">
-          <SettingsField {...fieldProps('warningGb')} label="Aviso" unit="GB livres" help="De 1 a 200. Padrão: 15." inputmode="decimal" />
-          <SettingsField {...fieldProps('criticalGb')} label="Crítico" unit="GB livres" help="Menor que o aviso. Padrão: 5." inputmode="decimal" />
-          <SettingsField {...fieldProps('readIntervalSecs')} label="Ler o espaço a cada" unit="s" help="De 10 a 3600 s. Padrão: 60." inputmode="numeric" />
+          <SettingsField {...fieldProps('warningGb')} label={t('settings.field.warning')} unit={t('settings.unit.gb_free')} help={t('settings.field.warning_help')} inputmode="decimal" />
+          <SettingsField {...fieldProps('criticalGb')} label={t('settings.field.critical')} unit={t('settings.unit.gb_free')} help={t('settings.field.critical_help')} inputmode="decimal" />
+          <SettingsField {...fieldProps('readIntervalSecs')} label={t('settings.field.interval')} unit="s" help={t('settings.field.interval_help')} inputmode="numeric" />
         </div>
       </section>
       <section class="cfg-sec" id="sec-ia">
-        <h2>Revisão por IA</h2>
-        <p>A IA recebe só caminho, tamanho, idade e regra de cada candidato. Ela explica e pode rebaixar um item, mas nunca promove para exclusão nem executa nada.</p>
-        <div class="radio-cards" role="radiogroup" aria-label="Provedor de IA">
+        <h2>{t('settings.ai.heading')}</h2>
+        <p>{t('settings.ai.intro')}</p>
+        <div class="radio-cards" role="radiogroup" aria-label={t('settings.ai.provider_aria')}>
           {#each PROVIDERS as provider (provider.id)}
             {@const isChecked = form.aiProvider === provider.id}
             <button type="button" class="rc" role="radio" aria-checked={isChecked} data-aioson-id="provider-{provider.id}" onclick={() => form && (form.aiProvider = provider.id)}>
@@ -194,43 +219,51 @@
           {/each}
         </div>
         <div class="toggle-row" style="margin-top:16px">
-          <div><b style="font-weight:500">Se o provedor falhar, tentar o outro</b><div class="help muted" style="font-size:12px">Claude Code › Codex › só regras</div></div>
-          <button class="switch" type="button" role="switch" aria-checked={form.aiFallback} aria-label="Se o provedor falhar, tentar o outro" onclick={() => form && (form.aiFallback = !form.aiFallback)}></button>
+          <div><b style="font-weight:500">{t('settings.ai.fallback')}</b><div class="help muted" style="font-size:12px">{t('settings.ai.fallback_chain')}</div></div>
+          <button class="switch" type="button" role="switch" aria-checked={form.aiFallback} aria-label={t('settings.ai.fallback')} onclick={() => form && (form.aiFallback = !form.aiFallback)}></button>
         </div>
         <div class="fields" style="margin-top:8px">
-          <SettingsField {...fieldProps('aiTimeoutSecs')} label="Desistir da IA após" unit="s" help="De 30 a 600 s. Depois disso, a lista segue só com as regras." inputmode="numeric" />
+          <SettingsField {...fieldProps('aiTimeoutSecs')} label={t('settings.field.ai_timeout')} unit="s" help={t('settings.field.ai_timeout_help')} inputmode="numeric" />
         </div>
-        <div style="margin-top:16px"><span class="cmd-label">chamada que o app faz</span><div class="cmd" style="margin-top:8px" data-aioson-id="provider-call">{call}</div></div>
+        <div style="margin-top:16px"><span class="cmd-label">{t('settings.ai.call_label')}</span><div class="cmd" style="margin-top:8px" data-aioson-id="provider-call">{call}</div></div>
       </section>
       <ScanScopeSection {view} />
       <ProtectedPathsSection {view} />
       <section class="cfg-sec" id="sec-quarentena">
-        <h2>Quarentena e projetos ativos</h2>
-        <p>Para onde vão os itens incertos. Precisa estar fora do C:, senão não libera espaço. Itens de projeto ativo nunca vêm marcados.</p>
+        <h2>{t('settings.quarantine.heading')}</h2>
+        <p>{t('settings.quarantine.intro')}</p>
         <div class="fields">
-          <SettingsField {...fieldProps('quarantineDir')} ok={quarantineOk} loading={quarantineChecking} label="Pasta da quarentena" help="Fora do C:. Padrão: D:\CleanDev\quarantine. Criada ao salvar, se não existir." />
-          <SettingsField {...fieldProps('quarantineRetentionDays')} label="Manter por" unit="dias" help="De 1 a 90. Padrão: 7. Vale para os lotes novos." inputmode="numeric" />
-          <SettingsField {...fieldProps('activeProjectDays')} label="Projeto ativo se mexido há menos de" unit="dias" help="De 1 a 90. Padrão: 14." inputmode="numeric" />
+          <SettingsField {...fieldProps('quarantineDir')} ok={quarantineOk} loading={quarantineChecking} label={t('settings.field.quarantine_dir')} help={t('settings.field.quarantine_dir_help')} />
+          <SettingsField {...fieldProps('quarantineRetentionDays')} label={t('settings.field.retention')} unit={t('settings.unit.days')} help={t('settings.field.retention_help')} inputmode="numeric" />
+          <SettingsField {...fieldProps('activeProjectDays')} label={t('settings.field.active_project')} unit={t('settings.unit.days')} help={t('settings.field.active_project_help')} inputmode="numeric" />
         </div>
       </section>
       <section class="cfg-sec" id="sec-app">
-        <h2>App</h2>
+        <h2>{t('settings.app.heading')}</h2>
         <div class="toggle-row">
-          <div><b style="font-weight:500">Iniciar com o Windows</b><div class="muted" style="font-size:12px">Minimizado na bandeja</div></div>
-          <button class="switch" type="button" role="switch" aria-checked={form.startWithWindows} aria-label="Iniciar com o Windows" onclick={() => form && (form.startWithWindows = !form.startWithWindows)}></button>
+          <div><b style="font-weight:500">{t('settings.app.start_with_windows')}</b><div class="muted" style="font-size:12px">{t('settings.app.start_minimized')}</div></div>
+          <button class="switch" type="button" role="switch" aria-checked={form.startWithWindows} aria-label={t('settings.app.start_with_windows')} onclick={() => form && (form.startWithWindows = !form.startWithWindows)}></button>
         </div>
         <div class="toggle-row">
-          <div><b style="font-weight:500">Tema</b><div class="muted" style="font-size:12px">Tinta (escuro) ou porcelana (claro)</div></div>
+          <div><b style="font-weight:500">{t('settings.app.theme')}</b><div class="muted" style="font-size:12px">{t('settings.app.theme_help')}</div></div>
           <div class="seg">
-            <button type="button" aria-pressed={view.settings.theme === 'dark'} onclick={() => chooseTheme('dark')}><svg class="i" aria-hidden="true"><use href="#i-moon" /></svg>Tinta</button>
-            <button type="button" aria-pressed={view.settings.theme === 'light'} onclick={() => chooseTheme('light')}><svg class="i" aria-hidden="true"><use href="#i-sun" /></svg>Porcelana</button>
+            <button type="button" aria-pressed={view.settings.theme === 'dark'} onclick={() => chooseTheme('dark')}><svg class="i" aria-hidden="true"><use href="#i-moon" /></svg>{t('settings.app.theme_dark')}</button>
+            <button type="button" aria-pressed={view.settings.theme === 'light'} onclick={() => chooseTheme('light')}><svg class="i" aria-hidden="true"><use href="#i-sun" /></svg>{t('settings.app.theme_light')}</button>
           </div>
         </div>
-        <p class="mono muted" style="font-size:12px;margin:8px 0 0">arquivo: {view.dataDir}\settings.json</p>
+        <div class="toggle-row" data-aioson-id="settings-language">
+          <div><b style="font-weight:500" id="language-label">{t('settings.app.language')}</b><div class="muted" style="font-size:12px">{t('settings.app.language_help')}</div></div>
+          <div class="seg" role="group" aria-labelledby="language-label">
+            {#each view.languages ?? [] as language (language.tag)}
+              <button type="button" lang={language.tag} aria-pressed={view.language === language.tag} data-language={language.tag} onclick={() => chooseLanguage(language.tag)}>{language.name}</button>
+            {/each}
+          </div>
+        </div>
+        <p class="mono muted" style="font-size:12px;margin:8px 0 0">{t('settings.app.file', { path: `${view.dataDir}\\settings.json` })}</p>
       </section>
       <div class="save-bar">
-        <button type="submit" class="btn solid-zinco" data-aioson-id="action-save-settings" disabled={isSaving}>Salvar configurações</button>
-        <button type="button" class="btn ghost" onclick={resetToDefaults}>Voltar aos padrões</button>
+        <button type="submit" class="btn solid-zinco" data-aioson-id="action-save-settings" disabled={isSaving}>{t('settings.save')}</button>
+        <button type="button" class="btn ghost" onclick={resetToDefaults}>{t('settings.reset')}</button>
         <span class="mono muted" data-aioson-id="save-note">{savedNote}</span>
       </div>
     </form>

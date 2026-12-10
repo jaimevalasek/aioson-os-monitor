@@ -8,7 +8,9 @@ use std::path::Path;
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use aioson_os_monitor_lib::i18n;
 use aioson_os_monitor_lib::scan::catalog::{self, Category};
+use aioson_os_monitor_lib::scan::catalog_extended::HUGGINGFACE_CACHE;
 use aioson_os_monitor_lib::scan::{Candidate, ScanContext, SilentObserver, apply_protection, run_scan, validate_roots};
 use common::{EVERYONE_SID, Fixture, age_tree, at, by_rule, commit_repo, set_age};
 
@@ -539,6 +541,91 @@ fn ac22_ignore_always_path_protects_the_candidate_and_undo_restores_it() {
     let restored = at(&report, Path::new(&path)).unwrap();
     assert_eq!(restored.category, Category::Regenerable);
     assert!(restored.is_recommended);
+}
+
+// ---------- app-i18n: regras, motivos e rótulos da varredura no idioma em uso ----------
+
+/// Rótulos que são nomes de ferramenta ou de pasta e ficam iguais nos dois idiomas (RULE-app-i18n-04).
+const SAME_LABEL_RULES: &[&str] = &[catalog::NODE_MODULES, catalog::RELEASE_ARTIFACTS, catalog::DOCKER_PRUNE];
+
+/// AC-app-i18n-06: cada regra tem rótulo, explicação, custo e ação nos dois arquivos, e o inglês é
+/// outro texto (nunca a chave crua nem o português).
+#[test]
+fn ac_app_i18n_06_every_rule_text_exists_in_both_languages() {
+    for rule in catalog::all_rules() {
+        for field in catalog::RULE_TEXT_FIELDS {
+            let key = rule.text_key(field);
+            assert!(i18n::catalog().has_key(&key), "pt-BR.json has {key}");
+            let pt = i18n::with_language("pt-BR", || i18n::t(&key));
+            let en = i18n::with_language("en", || i18n::t(&key));
+            assert_ne!(en, key, "{key} has an English text");
+            if field == "label" && SAME_LABEL_RULES.contains(&rule.id) {
+                assert_eq!(en, pt, "{key} is a name and stays the same");
+            } else {
+                assert_ne!(en, pt, "{key} is translated");
+            }
+        }
+    }
+}
+
+/// AC-app-i18n-06: em inglês, a lista de regras enviada às telas, o motivo de proteção, o rótulo do
+/// item e a recusa de uma raiz saem em inglês; em pt-BR, os textos de hoje.
+#[test]
+fn ac_app_i18n_06_an_english_scan_shows_rules_reasons_labels_and_refusals_in_english() {
+    let fx = Fixture::new("i18n-scan");
+    fx.text(r"dev\site\package.json", "{}");
+    fx.file(r"dev\site\dist\index.html", 30);
+    fx.text(r"dev\site\dist\.git\HEAD", "ref: refs/heads/gh-pages");
+    for name in ["chromium-1217", "chromium-1255"] {
+        fx.file(&format!(r"Users\dev\AppData\Local\ms-playwright\{name}\bin"), 500);
+    }
+
+    let report = i18n::with_language("en", || fx.scan());
+    let dist = at(&report, &fx.path(r"dev\site\dist")).unwrap();
+    assert_eq!(dist.protection.as_deref(), Some("Contains .git: git repository."));
+    let playwright = by_rule(&report, catalog::PLAYWRIGHT_BROWSERS);
+    assert_eq!(playwright[0].label.as_deref(), Some("old versions: chromium-1217"));
+
+    let rules = i18n::with_language("en", || serde_json::to_value(report.rules).unwrap());
+    let cargo = rules.as_array().unwrap().iter().find(|r| r["id"] == catalog::CARGO_TARGET).unwrap();
+    assert_eq!(cargo["sourceLabel"], "Cargo target");
+    assert_eq!(cargo["action"], "Deletes the folder for good.");
+    assert_eq!(cargo["regenCost"], "The next cargo build recompiles the project from scratch: from seconds to several minutes, depending on the project.");
+    let rules_pt = i18n::with_language("pt-BR", || serde_json::to_value(report.rules).unwrap());
+    let cargo_pt = rules_pt.as_array().unwrap().iter().find(|r| r["id"] == catalog::CARGO_TARGET).unwrap();
+    assert_eq!(cargo_pt["sourceLabel"], "target do Cargo");
+    assert_eq!(cargo_pt["action"], "Apaga a pasta de vez.");
+
+    let roots = vec![r"D:\projects".to_string(), fx.path("missing").display().to_string()];
+    let (_, refused) = i18n::with_language("en", || validate_roots(&roots, &fx.locations()));
+    let reasons: Vec<&str> = refused.iter().map(|r| r.reason.as_str()).collect();
+    assert_eq!(reasons, vec!["the root must be on C:", "the folder does not exist"]);
+}
+
+/// AC-app-i18n-15: caminhos, nomes de ferramenta e comandos aparecem iguais nos dois idiomas.
+#[test]
+fn ac_app_i18n_15_paths_tool_names_and_commands_are_the_same_in_both_languages() {
+    let fx = Fixture::new("i18n-names");
+    fx.text(r"dev\site\package.json", "{}");
+    fx.file(r"dev\site\dist\index.html", 30);
+    fx.text(r"dev\site\dist\.git\HEAD", "ref: refs/heads/gh-pages");
+
+    let pt = fx.scan();
+    let en = i18n::with_language("en", || fx.scan());
+    let dist = fx.path(r"dev\site\dist");
+    assert_eq!(at(&pt, &dist).unwrap().path, at(&en, &dist).unwrap().path);
+    assert!(at(&pt, &dist).unwrap().protection.as_deref().unwrap().contains(".git"));
+    assert!(at(&en, &dist).unwrap().protection.as_deref().unwrap().contains(".git"));
+
+    let pnpm = catalog::rule(catalog::PNPM_STORE);
+    for tag in ["pt-BR", "en"] {
+        i18n::with_language(tag, || {
+            assert!(pnpm.action().contains("pnpm store prune"), "{tag}: {}", pnpm.action());
+            assert!(catalog::rule(catalog::CARGO_TARGET).source_label().contains("Cargo"));
+            assert_eq!(catalog::rule(catalog::NODE_MODULES).source_label(), "node_modules");
+            assert!(catalog::rule(HUGGINGFACE_CACHE).explanation().contains(r"%USERPROFILE%\.cache\huggingface"));
+        });
+    }
 }
 
 /// Medição na máquina real (fora da suíte): `cargo test --release --test scan_rules -- --ignored --nocapture`.

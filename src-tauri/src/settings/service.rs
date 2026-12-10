@@ -9,7 +9,8 @@ use super::autostart;
 use super::validate::{self, FieldError, SettingsDraft};
 use super::{Settings, Theme};
 use crate::app_state::AppState;
-use crate::monitor::{self, disk};
+use crate::i18n::{self, LanguageOption, t, t_with};
+use crate::monitor::{self, disk, notify, tray};
 use crate::quarantine::service as quarantine_service;
 use crate::scan::service as scan_service;
 use crate::scan::{Locations, protect, validate_roots};
@@ -21,8 +22,8 @@ pub const DEFAULT_ROOT: &str = r"C:\dev";
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BuiltinProtection {
-    pub path: &'static str,
-    pub why: &'static str,
+    pub path: String,
+    pub why: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -36,6 +37,10 @@ pub struct SettingsView {
     pub defaults: Settings,
     pub default_root: &'static str,
     pub builtin_protections: Vec<BuiltinProtection>,
+    /// O idioma em uso (a escolha gravada que existe, senão o do Windows) e os idiomas embutidos,
+    /// cada um pelo próprio nome (AC-app-i18n-03).
+    pub language: String,
+    pub languages: Vec<LanguageOption>,
 }
 
 /// Recusa do "Salvar configurações": a mensagem geral e o erro de cada campo.
@@ -62,8 +67,16 @@ pub fn view(state: &AppState) -> SettingsView {
         default_root: DEFAULT_ROOT,
         builtin_protections: protect::BUILTIN_PROTECTIONS
             .iter()
-            .map(|&(path, why)| BuiltinProtection { path, why })
+            .map(|&(path, id)| {
+                let path_key = format!("settings.protected.builtin.{id}_path");
+                BuiltinProtection {
+                    path: if i18n::catalog().has_key(&path_key) { t(&path_key) } else { path.to_string() },
+                    why: t(&format!("settings.protected.builtin.{id}")),
+                }
+            })
             .collect(),
+        language: i18n::active(),
+        languages: i18n::languages(),
     }
 }
 
@@ -76,7 +89,7 @@ pub fn emit_updated(app: &AppHandle) -> SettingsView {
 
 fn drive_unavailable(path: &str) -> String {
     let drive = path.get(..2).unwrap_or(path);
-    format!("O {drive} não está acessível agora. Conecte o drive ou escolha outro caminho.")
+    t_with("settings.error.drive_unavailable", &[("drive", &drive)])
 }
 
 /// Ao sair do campo da quarentena: o drive existe e quanto tem livre (a pasta só é criada ao salvar).
@@ -94,7 +107,7 @@ pub fn save(app: &AppHandle, draft: &SettingsDraft) -> Result<SettingsView, Save
     let current = state.settings();
     let fields = validate::validate_draft(draft, &current.scan_roots);
     if !fields.is_empty() {
-        return Err(SaveError { message: "Corrija os campos marcados.".to_string(), fields });
+        return Err(SaveError { message: t("settings.error.fix_fields"), fields });
     }
     let quarantine_dir = draft.quarantine_dir.trim();
     if fs::create_dir_all(quarantine_dir).is_err() {
@@ -113,7 +126,7 @@ pub fn save(app: &AppHandle, draft: &SettingsDraft) -> Result<SettingsView, Save
     if saved.start_with_windows != current.start_with_windows {
         // O valor já está gravado; se o registro recusar, o próximo início do app tenta de novo.
         autostart::sync(app, saved.start_with_windows)
-            .map_err(|err| SaveError::general(format!("Configurações salvas. {err}")))?;
+            .map_err(|err| SaveError::general(t_with("settings.error.saved_with", &[("error", &err)])))?;
     }
     Ok(view)
 }
@@ -121,6 +134,23 @@ pub fn save(app: &AppHandle, draft: &SettingsDraft) -> Result<SettingsView, Save
 /// Tema (tinta ou porcelana): vale e grava na hora.
 pub fn set_theme(app: &AppHandle, theme: Theme) -> Result<SettingsView, String> {
     app.state::<AppState>().update_settings(|settings| settings.theme = theme)?;
+    Ok(emit_updated(app))
+}
+
+/// "Idioma" (AC-app-i18n-04): grava e só então troca o idioma de todas as janelas, da bandeja e das
+/// notificações, sem reiniciar nem interromper nada (RULE-app-i18n-06). Se gravar falhar, o idioma
+/// em uso não muda e a tela volta ao anterior com o erro.
+pub fn set_language(app: &AppHandle, tag: &str) -> Result<SettingsView, String> {
+    let Some(tag) = i18n::catalog().find(tag).map(str::to_string) else {
+        return Err(t("settings.error.unknown_language"));
+    };
+    let saved = app.state::<AppState>().update_settings(|settings| settings.language = Some(tag))?;
+    i18n::apply(saved.language.as_deref());
+    tray::relocalize(app);
+    notify::register_actions(app);
+    crate::pressure::alerts::register_actions(app);
+    // A lista na tela recebe os textos das regras no idioma novo (o mesmo relatório: a seleção fica).
+    let _ = app.emit(scan_service::UPDATED_EVENT, app.state::<AppState>().scan_snapshot());
     Ok(emit_updated(app))
 }
 
@@ -134,9 +164,9 @@ pub fn add_scan_root(app: &AppHandle, path: &str) -> Result<SettingsView, String
     let mut roots = state.settings().scan_roots;
     let normalized = protect::normalize(&path);
     if roots.iter().any(|root| protect::normalize(root) == normalized) {
-        return Err("Esta raiz já está no escopo.".to_string());
+        return Err(t("settings.error.root_exists"));
     }
-    let locations = Locations::from_env().map_err(|err| format!("Não foi possível localizar as pastas do usuário ({err})."))?;
+    let locations = Locations::from_env().map_err(|err| t_with("settings.error.user_folders", &[("error", &err)]))?;
     roots.push(path.clone());
     let (_, refused) = validate_roots(&roots, &locations);
     if let Some(refusal) = refused.iter().find(|r| protect::normalize(&r.path) == normalized) {
@@ -153,7 +183,7 @@ pub fn add_scan_root(app: &AppHandle, path: &str) -> Result<SettingsView, String
 pub fn remove_scan_root(app: &AppHandle, path: &str) -> Result<SettingsView, String> {
     let normalized = protect::normalize(path);
     if normalized == protect::normalize(DEFAULT_ROOT) {
-        return Err("A raiz padrão fica no escopo.".to_string());
+        return Err(t("settings.error.default_root_stays"));
     }
     app.state::<AppState>()
         .update_settings(|settings| settings.scan_roots.retain(|root| protect::normalize(root) != normalized))?;
@@ -176,7 +206,7 @@ pub fn add_protected_path(app: &AppHandle, path: &str) -> Result<SettingsView, S
     let state = app.state::<AppState>();
     let normalized = protect::normalize(&path);
     if state.settings().protected_paths.iter().any(|p| protect::normalize(p) == normalized) {
-        return Err("Este caminho já está protegido.".to_string());
+        return Err(t("settings.error.protected_exists"));
     }
     let saved = state.update_settings(|settings| settings.protected_paths.push(path))?;
     reapply_protection(app, &saved.protected_paths);
@@ -188,7 +218,7 @@ pub fn remove_protected_path(app: &AppHandle, path: &str) -> Result<SettingsView
     let normalized = protect::normalize(path);
     let state = app.state::<AppState>();
     if !state.settings().protected_paths.iter().any(|p| protect::normalize(p) == normalized) {
-        return Err("Este caminho não está nos seus caminhos protegidos.".to_string());
+        return Err(t("settings.error.protected_missing"));
     }
     let saved = state.update_settings(|settings| settings.protected_paths.retain(|p| protect::normalize(p) != normalized))?;
     reapply_protection(app, &saved.protected_paths);

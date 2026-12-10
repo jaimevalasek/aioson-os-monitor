@@ -31,5 +31,5 @@ pub fn sync(app: &AppHandle, start_with_windows: bool) -> Result<(), String> {
     }
     let manager = app.autolaunch();
     let result = if start_with_windows { manager.enable() } else { manager.disable() };
-    result.map_err(|err| format!("Não deu para atualizar o início com o Windows ({err})."))
+    result.map_err(|err| crate::i18n::t_with("settings.error.autostart", &[("err", &err)]))
 }

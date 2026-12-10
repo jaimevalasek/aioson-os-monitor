@@ -17,6 +17,7 @@ use super::classify::{CpuState, MemoryState};
 use super::processes::ProcessTable;
 use super::trees::WorkTree;
 use crate::ai::AiStatus;
+use crate::i18n::{t, t_with};
 use crate::scan::catalog::{self, Category};
 use crate::scan::catalog_extended;
 use crate::scan::{Candidate, ScanReport, protect};
@@ -24,15 +25,16 @@ use crate::scan::{Candidate, ScanReport, protect};
 /// A leitura de processos usada na hora de sair vale por até 3 leituras do laço.
 pub const USAGE_MAX_AGE_MS: u64 = 3 * SAMPLE_INTERVAL_MS;
 
-pub const WAIT_SCAN: &str = "esperando a análise do aviso";
-pub const WAIT_AI: &str = "esperando a revisão da IA";
-pub const WAIT_BATCH: &str = "esperando a limpeza em andamento";
-pub const WAIT_READING: &str = "esperando uma leitura de memória, CPU e processos";
-pub const WAIT_PRESSURE: &str = "esperando a pressão de memória e CPU passar";
+// Chaves do catálogo: quem mostra o texto chama `i18n::t` (AC-app-i18n-06).
+pub const WAIT_SCAN: &str = "autoclean_be.wait.scan";
+pub const WAIT_AI: &str = "autoclean_be.wait.ai";
+pub const WAIT_BATCH: &str = "autoclean_be.wait.batch";
+pub const WAIT_READING: &str = "autoclean_be.wait.reading";
+pub const WAIT_PRESSURE: &str = "autoclean_be.wait.pressure";
 
-pub const HELD_PLAY: &str = "o projeto tem processo do Play rodando";
-pub const HELD_NO_READING: &str = "não deu para conferir os processos agora";
-pub const HELD_TURNED_OFF: &str = "a limpeza automática foi desligada";
+pub const HELD_PLAY: &str = "autoclean_be.held.play";
+pub const HELD_NO_READING: &str = "autoclean_be.held.no_reading";
+pub const HELD_TURNED_OFF: &str = "autoclean_be.held.turned_off";
 
 /// Ferramenta dona de um cache compartilhado: o cache só sai sem processo dela rodando.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -54,7 +56,7 @@ impl SharedTool {
 
     /// "pnpm está rodando".
     pub fn running_reason(self) -> String {
-        format!("{} está rodando", self.name())
+        t_with("autoclean_be.tool_running", &[("tool", &self.name())])
     }
 }
 
@@ -138,7 +140,7 @@ impl ProcessUsage {
 /// pode sair.
 pub fn exclusion(rule: &str, project_root: Option<&str>, usage: &ProcessUsage) -> Option<String> {
     if project_root.is_some_and(|root| usage.has_play_process_in(root)) {
-        return Some(HELD_PLAY.to_string());
+        return Some(t(HELD_PLAY));
     }
     tool_for_rule(rule)
         .filter(|tool| usage.tools.contains(tool))
@@ -149,11 +151,11 @@ pub fn exclusion(rule: &str, project_root: Option<&str>, usage: &ProcessUsage) -
 /// processos é recente; depois, as mesmas exclusões da seleção.
 pub fn guard(rule: &str, project_root: Option<&str>, enabled: bool, usage: Option<&ProcessUsage>, now_ms: u64) -> Option<String> {
     if !enabled {
-        return Some(HELD_TURNED_OFF.to_string());
+        return Some(t(HELD_TURNED_OFF));
     }
     match usage {
         Some(usage) if now_ms.saturating_sub(usage.read_at_ms) <= USAGE_MAX_AGE_MS => exclusion(rule, project_root, usage),
-        _ => Some(HELD_NO_READING.to_string()),
+        _ => Some(t(HELD_NO_READING)),
     }
 }
 

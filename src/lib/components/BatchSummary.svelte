@@ -4,8 +4,9 @@
   // a lista de cada item com a linha de comando dos itens por comando, os itens que a IA rebaixou
   // para a quarentena (AC-53) e o aviso quando o destino da quarentena não pode receber os incertos (AC-29).
   import type { BatchProposal } from '$lib/api';
-  import { plural, proposalLine } from '$lib/batch';
+  import { proposalLine } from '$lib/batch';
   import { formatBytes } from '$lib/format';
+  import { t } from '$lib/i18n.svelte';
   import { driveLabel, formatDate } from '$lib/quarantine';
 
   interface Props {
@@ -22,8 +23,8 @@
   {#if proposal.deleteCount > 0}
     <div class="m-row kill" data-aioson-id="summary-delete">
       <span
-        ><svg class="i" aria-hidden="true"><use href="#i-trash" /></svg> Apagar de vez: {plural(proposal.deleteCount, 'item', 'itens')}.
-        <b>Não dá para desfazer.</b></span
+        ><svg class="i" aria-hidden="true"><use href="#i-trash" /></svg> {t('batch.summary.delete', { items: t('common.items', { count: proposal.deleteCount }) })}
+        <b>{t('batch.summary.no_undo')}</b></span
       >
       <b class="mono">{formatBytes(proposal.deleteBytes)}</b>
     </div>
@@ -31,9 +32,13 @@
   {#if proposal.quarantineCount > 0}
     <div class="m-row quar" data-aioson-id="summary-quarantine">
       <span
-        ><svg class="i" aria-hidden="true"><use href="#i-move" /></svg> Mover para a quarentena em {proposal.quarantineDir}:
-        {plural(proposal.quarantineCount, 'item', 'itens')}. Restaurável por {plural(proposal.quarantineRetentionDays, 'dia', 'dias')}, até
-        {formatDate(proposal.quarantineExpiresAtMs)}; depois sai do {drive} de vez, sem novo pedido.</span
+        ><svg class="i" aria-hidden="true"><use href="#i-move" /></svg> {t('batch.summary.quarantine', {
+          dir: proposal.quarantineDir,
+          items: t('common.items', { count: proposal.quarantineCount }),
+          days: t('batch.summary.days', { count: proposal.quarantineRetentionDays }),
+          date: formatDate(proposal.quarantineExpiresAtMs),
+          drive,
+        })}</span
       >
       <b class="mono">{formatBytes(proposal.quarantineBytes)}</b>
     </div>
@@ -41,11 +46,10 @@
 </div>
 {#if demotedCount > 0}
   <p class="muted" style="margin: 8px 0 0" data-aioson-id="summary-ai-demoted">
-    {plural(demotedCount, 'item rebaixado', 'itens rebaixados')} pela IA {demotedCount === 1 ? 'vai' : 'vão'} para a quarentena em vez de
-    sair de vez.
+    {t('batch.summary.demoted', { count: demotedCount })}
   </p>
 {/if}
-<ul class="m-list" aria-label="Itens do lote" data-aioson-id="summary-items">
+<ul class="m-list" aria-label={t('batch.items_aria')} data-aioson-id="summary-items">
   {#each proposal.items as item (item.candidateId)}
     <li data-action={item.action}>{proposalLine(item)}</li>
   {/each}
@@ -54,8 +58,8 @@
   <div class="banner err" role="alert" data-state="error" style="margin-top: 12px" data-aioson-id="summary-quarantine-note">
     <svg class="i" aria-hidden="true"><use href="#i-alert" /></svg>
     <div class="b-body">
-      <b>A quarentena não pode receber os incertos agora</b>
-      <p>{note}. {plural(proposal.quarantineCount, 'item incerto será pulado', 'itens incertos serão pulados')}, não apagados.</p>
+      <b>{t('batch.summary.quarantine_blocked')}</b>
+      <p>{note}. {t('batch.summary.uncertain_skipped', { count: proposal.quarantineCount })}</p>
     </div>
   </div>
 {/if}

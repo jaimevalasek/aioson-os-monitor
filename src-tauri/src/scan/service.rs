@@ -10,6 +10,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use super::{ScanContext, ScanObserver, ScanReport, ScanTrigger, protect, run_scan};
 use crate::ai::service as ai_service;
 use crate::app_state::AppState;
+use crate::i18n;
 use crate::settings::service as settings_service;
 
 pub const PROGRESS_EVENT: &str = "scan-progress";
@@ -115,7 +116,7 @@ pub fn start(app: &AppHandle) -> Result<ScanSnapshot, String> {
 pub fn start_with_trigger(app: &AppHandle, trigger: ScanTrigger) -> Result<ScanSnapshot, String> {
     let state = app.state::<AppState>();
     let context = ScanContext::from_settings(&state.settings(), now_ms())
-        .map_err(|err| format!("Não foi possível localizar as pastas do usuário ({err})."))?;
+        .map_err(|err| i18n::t_with("settings.error.user_folders", &[("error", &err)]))?;
     state.begin_scan()?;
     let snapshot = state.scan_snapshot();
     let handle = app.clone();
@@ -132,7 +133,7 @@ pub fn start_with_trigger(app: &AppHandle, trigger: ScanTrigger) -> Result<ScanS
         ai_service::start(&handle, started_at_ms);
     });
     if let Err(err) = spawned {
-        let message = format!("Não foi possível iniciar a análise ({err}).");
+        let message = i18n::t_with("scan.error.start", &[("err", &err)]);
         state.fail_scan(message.clone());
         return Err(message);
     }
@@ -145,7 +146,7 @@ fn candidate_path(state: &AppState, id: &str) -> Result<(String, bool), String> 
         .report
         .as_ref()
         .and_then(|report| report.candidates.iter().find(|c| c.id == id))
-        .ok_or_else(|| "Este item não está mais na análise.".to_string())?;
+        .ok_or_else(|| i18n::t("scan.error.item_gone"))?;
     Ok((candidate.path.clone(), candidate.scan_protection.is_some()))
 }
 
@@ -154,7 +155,7 @@ pub fn protect_candidate(app: &AppHandle, id: &str) -> Result<ScanSnapshot, Stri
     let state = app.state::<AppState>();
     let (path, is_builtin_protected) = candidate_path(&state, id)?;
     if is_builtin_protected {
-        return Err("Este item já está protegido.".to_string());
+        return Err(i18n::t("scan.error.already_protected"));
     }
     let normalized = protect::normalize(&path);
     let settings = state.update_settings(|settings| {

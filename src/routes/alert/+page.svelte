@@ -4,6 +4,7 @@
   // "Encerrar agora". A contagem é do núcleo (`deadlineMs`): esta janela só mostra; fechar ou
   // travar a janela não muda nada. Com movimento reduzido, a barra fica estática.
   import { onMount } from 'svelte';
+  import { t } from '$lib/i18n.svelte';
   import {
     cancelEmergency,
     formatPct,
@@ -30,12 +31,12 @@
   });
 
   const headline = $derived.by(() => {
-    if (!view?.sample || !countdown) return 'Emergência.';
-    if (countdown.kind === 'cpu') return `CPU em ${formatPct(view.sample.cpuPct ?? 98)}%. Emergência.`;
-    return `Memória em ${formatPct(view.sample.memoryPct)}%. Emergência.`;
+    if (!view?.sample || !countdown) return t('alert.headline.plain');
+    if (countdown.kind === 'cpu') return t('alert.headline.cpu', { pct: formatPct(view.sample.cpuPct ?? 98) });
+    return t('alert.headline.memory', { pct: formatPct(view.sample.memoryPct) });
   });
   const remainingMs = $derived(countdown ? Math.max(0, countdown.deadlineMs - nowMs) : 0);
-  const isAgentWork = $derived(countdown?.target.origin?.includes('sessão') ?? false);
+  const isAgentWork = $derived(countdown?.target.originKind === 'agent');
 
   async function act(action: () => Promise<void>) {
     isBusy = true;
@@ -59,29 +60,29 @@
 <div class="alert-window" role="alertdialog" aria-labelledby="alert-title" aria-describedby="alert-body" data-aioson-id="emergency-alert">
   <div class="w-head">
     <svg class="i" aria-hidden="true" style="color: var(--perigo)"><use href="#i-alert" /></svg>
-    <span>Aioson OS Monitor · emergência</span>
+    <span>{t('alert.window_title')}</span>
   </div>
   {#if countdown}
     <b id="alert-title">{headline}</b>
     <p id="alert-body" data-aioson-id="alert-countdown">
-      Encerrando {targetName(countdown.target)} em {countdown.target.tree.project} em
+      {t('alert.countdown.killing', { target: targetName(countdown.target), project: countdown.target.tree.project })}
       <span class="secs" data-aioson-id="alert-seconds">{secondsLeft(countdown, nowMs)}</span> s.
-      {isAgentWork ? 'A sessão que o iniciou será avisada.' : ''}
+      {isAgentWork ? t('alert.countdown.session_told') : ''}
     </p>
     {#key countdown.deadlineMs}
       <div class="countdown" aria-hidden="true"><span style:--countdown-ms="{remainingMs}ms"></span></div>
     {/key}
     <div class="w-actions">
       <button class="btn sm" type="button" disabled={isBusy} onclick={() => act(cancelEmergency)} data-aioson-id="alert-cancel">
-        <svg class="i" aria-hidden="true"><use href="#i-x" /></svg>Cancelar
+        <svg class="i" aria-hidden="true"><use href="#i-x" /></svg>{t('confirm.cancel')}
       </button>
       <button class="btn sm solid-danger" type="button" disabled={isBusy} onclick={() => act(killEmergencyNow)} data-aioson-id="alert-kill-now">
-        Encerrar agora
+        {t('alert.kill_now')}
       </button>
     </div>
   {:else}
-    <b id="alert-title">Nenhuma emergência agora.</b>
-    <p id="alert-body">A contagem terminou ou foi cancelada. Veja a Saúde para o que aconteceu.</p>
+    <b id="alert-title">{t('alert.none.title')}</b>
+    <p id="alert-body">{t('alert.none.body')}</p>
   {/if}
   {#if error}<p role="status" data-aioson-id="alert-error">{error}</p>{/if}
 </div>

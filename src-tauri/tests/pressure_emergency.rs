@@ -21,7 +21,7 @@ use aioson_os_monitor_lib::pressure::emergency::{
 };
 use aioson_os_monitor_lib::pressure::journal::{self, ActionJournal, CapEntry, JOURNAL_FILE};
 use aioson_os_monitor_lib::pressure::ladder::Decider;
-use aioson_os_monitor_lib::pressure::trees::{OutsideGroup, TreeKind, TreeMember, WorkTree};
+use aioson_os_monitor_lib::pressure::trees::{OriginKind, OutsideGroup, TreeKind, TreeMember, WorkTree};
 
 const GB: u64 = 1 << 30;
 const T0: u64 = 1_700_000_000_000;
@@ -148,6 +148,7 @@ fn work(root: u32, label: &str, project: &str, memory_gb: f64, growth: f64, kids
         growth_mb_per_min: growth,
         ports: Vec::new(),
         origin: Some(format!("claude · sessão do {project}")),
+        origin_kind: Some(OriginKind::Agent),
         guard: None,
         stale: None,
         is_build_or_test: true,
@@ -724,4 +725,24 @@ fn ac_pg_21_children_born_during_the_countdown_are_killed_with_the_tree() {
     let events = rig.tick(T0 + 15_000, emergency_memory(), Some(&[cargo(), grown]), 96.0);
     assert!(killed(&events).is_some());
     assert_eq!(rig.control.terminated(), vec![200, 201, 202], "the root first, then every process of the current reading");
+}
+
+// ---------- app-i18n: motivos da emergência no idioma em uso (AC-app-i18n-06) ----------
+
+#[test]
+fn ac_app_i18n_06_in_english_emergency_skip_and_disarm_reasons_read_in_english() {
+    aioson_os_monitor_lib::i18n::with_language("en", || {
+        let mut rig = Rig::new("i18n-passed");
+        let trees = [cargo(), playwright()];
+        rig.tick(T0, emergency_memory(), Some(&trees), 96.0);
+        let events = rig.tick(T0 + 8_000, critical(), Some(&trees), 91.0);
+        assert_eq!(skipped(&events).as_deref(), Some("the emergency passed before 15 s"));
+
+        let mut rig = Rig::new("i18n-reading");
+        rig.tick(T0, emergency_memory(), Some(&trees), 96.0);
+        let events = rig.tick(T0 + 4_000, None, Some(&trees), 0.0);
+        assert_eq!(skipped(&events).as_deref(), Some("no memory and CPU reading, the countdown was disarmed"));
+        assert_eq!(rig.emergency.kill_now(T0 + 5_000).unwrap_err(), "The countdown is already over.");
+        assert_eq!(rig.emergency.cancel(T0 + 5_000).unwrap_err(), "The countdown is already over.");
+    });
 }

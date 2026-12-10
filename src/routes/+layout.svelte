@@ -19,26 +19,27 @@
   import { diskStatus, now, settingsView, startAppState } from '$lib/app-state';
   import { STATE_CHIP, STATE_LABEL, bytesToGb, formatGbNumber, formatReadingAgo } from '$lib/format';
   import { MEMORY_STATE_CHIP, MEMORY_STATE_LABEL, pressureView, startPressureState } from '$lib/pressure';
-  import { awayModalOpen, awayUntilText, getAwayReport, keepAway, setAwayMode, switchOffAway, type AwayDuration, type AwayReport } from '$lib/away';
+  import { awayKeptToast, awayModalOpen, awayOnToast, getAwayReport, keepAway, setAwayMode, switchOffAway, type AwayDuration, type AwayReport } from '$lib/away';
   import { showToast } from '$lib/toasts';
+  import { isLanguageReady, t } from '$lib/i18n.svelte';
 
   let { children } = $props();
 
   const TITLES: Record<string, string> = {
-    '/': 'Painel',
-    '/health': 'Saúde',
-    '/health/report': 'Relatório da ausência',
-    '/review': 'Revisão',
-    '/batch': 'Limpeza',
-    '/docker': 'Docker',
-    '/quarantine': 'Quarentena',
-    '/history': 'Histórico',
-    '/settings': 'Configurações',
+    '/': 'page.dashboard',
+    '/health': 'page.health',
+    '/health/report': 'page.away_report',
+    '/review': 'page.review',
+    '/batch': 'page.batch',
+    '/docker': 'page.docker',
+    '/quarantine': 'page.quarantine',
+    '/history': 'page.history',
+    '/settings': 'page.settings',
   };
 
   // O popover da bandeja e o aviso da emergência são outras janelas e não levam o shell.
   const isOverlayWindow = $derived(page.url.pathname.startsWith('/tray') || page.url.pathname.startsWith('/alert'));
-  const title = $derived(TITLES[page.url.pathname] ?? 'Painel');
+  const title = $derived(t(TITLES[page.url.pathname] ?? 'page.dashboard'));
   const pressure = $derived($pressureView);
   const memoryPct = $derived(pressure?.sample ? Math.round(pressure.sample.memoryPct) : null);
   const healthBadge = $derived(
@@ -56,7 +57,7 @@
     try {
       const view = await setAwayMode(duration);
       awayModalOpen.set(false);
-      showToast(`Modo ausente ligado ${view ? awayUntilText(view) : ''}.`.replace(' .', '.'));
+      showToast(awayOnToast(view));
     } catch (reason) {
       showToast(String(reason), { tone: 'alert' });
     } finally {
@@ -175,7 +176,10 @@
   });
 </script>
 
-{#if isOverlayWindow}
+<!-- Nada aparece antes do idioma inicial: quem usa inglês não vê um relance em português. -->
+{#if !isLanguageReady()}
+  <!-- aguardando o idioma -->
+{:else if isOverlayWindow}
   {@render children()}
 {:else}
   <div class="app">
@@ -202,7 +206,7 @@
         </div>
         {#if $diskStatus}<span class="reading mono">{formatReadingAgo($diskStatus.readAtMs, $now)}</span>{/if}
         <ScanNowButton compactLabel />
-        <button class="btn ghost icon" type="button" aria-label="Como funciona (tour)" data-aioson-id="tour-reopen" onclick={openTour}
+        <button class="btn ghost icon" type="button" aria-label={t('layout.tour_reopen')} data-aioson-id="tour-reopen" onclick={openTour}
           ><svg class="i" aria-hidden="true"><use href="#i-help" /></svg></button
         >
       </header>
@@ -227,7 +231,7 @@
       report={returnReport}
       isBusy={awayBusy}
       onReport={() => keep(null)}
-      onKeep={() => keep(`Modo ausente continua ligado ${awayUntilText(away)}.`)}
+      onKeep={() => keep(awayKeptToast(away))}
       onTurnOff={turnOff}
     />
   {/if}

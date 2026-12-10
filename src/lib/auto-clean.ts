@@ -5,8 +5,8 @@
 import { derived } from 'svelte/store';
 import type { BatchView, Candidate } from './api';
 import { dayClock } from './away';
-import { plural } from './batch';
 import { formatThreshold } from './format';
+import { t } from './i18n.svelte';
 import { pressureView } from './pressure';
 
 /**
@@ -20,42 +20,34 @@ export const autoCleanWaiting = derived(pressureView, (view) => view?.autoClean.
 
 /** Contexto da Revisão. */
 export function reviewContext(on: boolean): string {
-  return on ? 'revisão · só o regenerável livre sai sozinho' : 'revisão · nada sai sem você';
+  return t(on ? 'review.context_auto_clean' : 'review.context_manual');
 }
 
 /** Nota da Revisão antes da primeira análise. */
 export function reviewSafetyNote(on: boolean): string {
-  return on
-    ? 'Só o regenerável que nada está usando sai sozinho, no aviso de disco; o resto espera a sua confirmação.'
-    : 'Nada sai do C: sem a sua confirmação.';
+  return t(on ? 'review.safety_auto_clean' : 'review.safety_manual');
 }
 
 /** Regras de segurança em Configurações. */
 export function settingsSafety(on: boolean): string {
-  return on
-    ? 'Tudo aqui é seu. As regras de segurança (nada sai sem confirmação, exceto o regenerável livre na limpeza automática; a IA nunca apaga) não têm chave para desligar.'
-    : 'Tudo aqui é seu. As regras de segurança (nada sai sem confirmação, a IA nunca apaga) não têm chave para desligar.';
+  return t(on ? 'settings.safety_auto_clean' : 'settings.safety_manual');
 }
 
 /** Consequência de tirar um caminho protegido. */
 export function unprotectConsequence(on: boolean): string {
-  return on
-    ? 'Itens nesse caminho voltam a aparecer na revisão com a categoria da regra. Só o regenerável livre sai sozinho no aviso de disco; o resto espera você confirmar um lote, e dá para proteger de novo.'
-    : 'Itens nesse caminho voltam a aparecer na revisão com a categoria da regra. Nada é apagado sem você confirmar um lote, e dá para proteger de novo.';
+  return t(on ? 'settings.protected.consequence_auto_clean' : 'settings.protected.consequence_manual');
 }
 
 /** Ajuda do interruptor e do widget: "Nos dois modos. Começa no aviso de 15 GB. …". */
 export function autoCleanHelp(warningGb: number | null): string {
-  const start = warningGb === null ? 'Começa no aviso de disco' : `Começa no aviso de ${formatThreshold(warningGb)} GB`;
-  return `Nos dois modos. ${start}. Incertos e protegidos continuam com você.`;
+  return warningGb === null ? t('auto_clean.help_disk') : t('auto_clean.help_gb', { gb: formatThreshold(warningGb) });
 }
 
 /** Texto do widget sob o número. */
 export function autoCleanWidgetNote(on: boolean, warningGb: number | null, waiting: string | null): string {
-  if (!on) return 'Desligada: nada sai sem a sua confirmação.';
-  if (waiting) return `Ligada, ${waiting}.`;
-  const start = warningGb === null ? 'no aviso de disco' : `no aviso de ${formatThreshold(warningGb)} GB`;
-  return `Ligada nos dois modos. Começa ${start} e espera a pressão de memória passar.`;
+  if (!on) return t('auto_clean.note_off');
+  if (waiting) return t('auto_clean.note_waiting', { waiting });
+  return warningGb === null ? t('auto_clean.note_on_disk') : t('auto_clean.note_on_gb', { gb: formatThreshold(warningGb) });
 }
 
 export function isAutomatic(batch: BatchView): boolean {
@@ -70,7 +62,7 @@ export function lastAutoBatch(history: BatchView[]): BatchView | null {
 /** "hoje 02:14 · 41 itens": quando e quantos itens saíram. */
 export function autoBatchLine(batch: BatchView, nowMs: number): string {
   const done = batch.items.filter((item) => item.status === 'done').length;
-  return `${dayClock(batch.finishedAtMs ?? batch.confirmedAtMs, nowMs)} · ${plural(done, 'item', 'itens')}`;
+  return `${dayClock(batch.finishedAtMs ?? batch.confirmedAtMs, nowMs)} · ${t('common.items', { count: done })}`;
 }
 
 /** O Histórico filtrado num lote. */
@@ -86,7 +78,13 @@ export function uncertainWaiting(candidates: Candidate[]): { count: number; byte
 
 /** Rótulo do gatilho no Histórico para o lote automático. */
 export const AUTO_TRIGGER_LABEL = {
-  manual: 'limpeza automática · automático',
-  warning: 'limpeza automática no aviso · automático',
-  critical: 'limpeza automática no crítico · automático',
-} as const;
+  get manual() {
+    return t('auto_clean.trigger.manual');
+  },
+  get warning() {
+    return t('auto_clean.trigger.warning');
+  },
+  get critical() {
+    return t('auto_clean.trigger.critical');
+  },
+};

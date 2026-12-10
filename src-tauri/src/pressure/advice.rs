@@ -21,6 +21,7 @@ use super::redact;
 use super::relief::{may_pause_or_kill, pause_needs_confirmation};
 use super::trees::{OutsideGroup, TreeKind, WorkTree};
 use crate::ai::response::ResponseError;
+use crate::i18n::{self, t, t_with};
 
 /// Schema da resposta, o mesmo para o `--json-schema` do Claude Code e o `--output-schema` do Codex
 /// (no modo estrito do Codex, todo campo é obrigatório e nada fora dele é aceito).
@@ -212,14 +213,16 @@ que mais pesa) e a pressão continua. Escolha, só desta lista fechada, no máxi
 - \"pause\": congela uma árvore pesada (heavy=true) para outra pesada terminar. Só com 2 ou mais árvores pesadas.\n\
 - \"killStale\": encerra uma árvore marcada em \"stale\" (órfão, esquecido ou duplicado). Nunca trabalho ativo.\n\
 Nunca escolha árvores com \"protected\". O \"target\" é o \"id\" da árvore (t1, t2…). Cada \"explanation\" \
-diz em português, em até 200 caracteres, por que a ação alivia a pressão; nos textos, nomeie as árvores pelo comando e pelo projeto, nunca pelo id.\n\
+diz no idioma {language}, em até 200 caracteres, por que a ação alivia a pressão; nos textos, nomeie as árvores pelo comando e pelo projeto, nunca pelo id.\n\
 Em \"guides\", sugira no máximo 2 mudanças de configuração para este episódio que o dono aplica à mão \
 (por exemplo, rodar o Playwright com --workers=2): título curto, passos e o ganho estimado. O app não \
 aplica nada dos guias.\n\
 O app confere cada ação contra o modo, o degrau, a lista \"nunca tocar\" e a leitura atual, e descarta o \
 que não passar. Sem ação útil, devolva as listas vazias. Em \"summary\", uma frase sobre o que pesa.\n\
+Escreva \"summary\", cada \"explanation\" e os textos de \"guides\" no idioma {language}.\n\
 Responda só com o JSON do schema, sem usar ferramentas.\n\n\
-Retrato (só metadados):\n{json}\n"
+Retrato (só metadados):\n{json}\n",
+        language = i18n::output_language(),
     )
 }
 
@@ -274,13 +277,13 @@ fn has_exactly(object: &Map<String, Value>, keys: &[&str]) -> bool {
 fn parse_action(entry: &Value) -> Result<AdviceAction, Rejected> {
     let target = entry.get("target").and_then(Value::as_str).unwrap_or_default().trim().to_string();
     let rejected = |reason: &str| Rejected { target: target.clone(), reason: reason.to_string() };
-    let object = entry.as_object().ok_or_else(|| rejected("fora do schema"))?;
+    let object = entry.as_object().ok_or_else(|| rejected(&t("advisor_be.reject.schema")))?;
     if !has_exactly(object, &["action", "target", "explanation"]) || target.is_empty() {
-        return Err(rejected("fora do schema"));
+        return Err(rejected(&t("advisor_be.reject.schema")));
     }
-    let action_text = object.get("action").and_then(Value::as_str).ok_or_else(|| rejected("fora do schema"))?.trim().to_string();
+    let action_text = object.get("action").and_then(Value::as_str).ok_or_else(|| rejected(&t("advisor_be.reject.schema")))?.trim().to_string();
     let explanation =
-        text_within(object.get("explanation"), MAX_EXPLANATION_CHARS, false).ok_or_else(|| rejected("explicação vazia ou longa demais"))?;
+        text_within(object.get("explanation"), MAX_EXPLANATION_CHARS, false).ok_or_else(|| rejected(&t("advisor_be.reject.explanation")))?;
     Ok(AdviceAction { action: AdvisorAction::parse(&action_text), action_text, target, explanation })
 }
 
@@ -314,7 +317,7 @@ pub fn validate(structured: &Value) -> Result<Advice, ResponseError> {
         match parse_action(entry) {
             Ok(_) if index >= MAX_ACTIONS => advice.rejected.push(Rejected {
                 target: entry.get("target").and_then(Value::as_str).unwrap_or_default().to_string(),
-                reason: format!("acima do limite de {MAX_ACTIONS} ações"),
+                reason: t_with("advisor_be.reject.over_limit", &[("max", &MAX_ACTIONS)]),
             }),
             Ok(action) => advice.actions.push(action),
             Err(rejected) => advice.rejected.push(rejected),
@@ -353,20 +356,20 @@ pub fn emergency_declared(classification: Classification) -> bool {
 /// terminou ou o PID passou a outro processo.
 pub fn judge(action: AdvisorAction, tree: Option<&WorkTree>, ctx: &JudgeContext<'_>) -> Verdict {
     let Some(tree) = tree else {
-        return Verdict::Discard("o alvo mudou ou terminou desde o retrato".to_string());
+        return Verdict::Discard(t("advisor_be.discard.target_changed"));
     };
     if emergency_declared(ctx.classification) {
-        return Verdict::Discard("a emergência foi declarada: só a regra age".to_string());
+        return Verdict::Discard(t("advisor_be.discard.emergency"));
     }
     if !ctx.classification.is_pressured() {
-        return Verdict::Discard("a pressão passou".to_string());
+        return Verdict::Discard(t("advisor_be.discard.pressure_gone"));
     }
     match action {
         AdvisorAction::Brake => {
             if tree.kind != TreeKind::Work || tree.guard.is_some() {
-                Verdict::Discard("fora da lista: só árvores de trabalho do Play recebem o freio".to_string())
+                Verdict::Discard(t("advisor_be.discard.brake_not_work"))
             } else if tree.brake == Some(super::journal::BrakeLevel::Brake) {
-                Verdict::Discard("já está freado".to_string())
+                Verdict::Discard(t("advisor_be.discard.already_braked"))
             } else {
                 Verdict::Run
             }
@@ -377,9 +380,9 @@ pub fn judge(action: AdvisorAction, tree: Option<&WorkTree>, ctx: &JudgeContext<
             }
             let heavy = ctx.trees.iter().filter(|t| t.kind == TreeKind::Work && t.is_heavy).count();
             if !tree.is_heavy || heavy < 2 {
-                Verdict::Discard("sobe de degrau: a pausa só vale para um trabalho pesado com outro pesado rodando".to_string())
+                Verdict::Discard(t("advisor_be.discard.pause_step_up"))
             } else if tree.paused_until_ms.is_some() {
-                Verdict::Discard("já está pausado".to_string())
+                Verdict::Discard(t("advisor_be.discard.already_paused"))
             } else if ctx.away_mode && !pause_needs_confirmation(true) {
                 Verdict::Run
             } else {
@@ -391,7 +394,7 @@ pub fn judge(action: AdvisorAction, tree: Option<&WorkTree>, ctx: &JudgeContext<
                 return Verdict::Discard(reason);
             }
             if tree.stale.is_none() {
-                Verdict::Discard("sobe de degrau: encerrar trabalho ativo é só da emergência declarada pela regra".to_string())
+                Verdict::Discard(t("advisor_be.discard.kill_step_up"))
             } else if ctx.away_mode {
                 Verdict::Run
             } else {

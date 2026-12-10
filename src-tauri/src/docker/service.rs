@@ -8,18 +8,20 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
-use super::engine::{self, CommandRunner, ContextInfo, DockerUsage, PruneOption, PruneOptionView, SystemRunner};
+use super::engine::{self, CommandRunner, ContextInfo, DockerUsage, PruneOption, PruneOptionView, RunError, SystemRunner};
 use super::registry::{self, DesktopInstall, RegistryDistro};
 use super::vhdx::{self, CompactionMethod, DiscoveryInput, SystemFiles, VhdxFiles, VhdxLocation, VhdxSource};
 use super::wsl::{self, DistroView};
 use crate::app_state::{AppState, lock};
 use crate::batch::journal::{self, CompactionRecord};
 use crate::elevated::{ElevatedOperation, ElevatedRequest, ElevatedResponse, ElevatedSender, SystemElevation};
+use crate::i18n::{t, t_with};
 use crate::monitor;
 use crate::scan::service::now_ms;
 
 pub const UPDATED_EVENT: &str = "docker-updated";
-pub const UAC_REFUSED: &str = "Permissão de administrador recusada";
+/// Chave do catálogo: chame `t(UAC_REFUSED)`.
+pub const UAC_REFUSED: &str = "docker_be.uac_refused";
 /// Leitura que o Painel reaproveita sem rodar o `docker system df` de novo.
 const CACHE_MS: i64 = 60_000;
 
@@ -98,28 +100,30 @@ pub fn system_runner(install: &DesktopInstall) -> SystemRunner {
 fn engine_note(engine: EngineState, detail: Option<&str>) -> Option<String> {
     match engine {
         EngineState::Running => None,
-        EngineState::Stopped => Some("O Docker Desktop está parado. O prune precisa dele rodando; a compactação só roda com ele parado.".to_string()),
-        EngineState::Starting => Some("O Docker Desktop está iniciando. Leia de novo em alguns segundos.".to_string()),
-        EngineState::NotInstalled => Some("O Docker Desktop não está instalado neste PC: não há disco do Docker para limpar.".to_string()),
-        EngineState::Unreachable => Some(format!(
-            "O Docker Desktop está aberto, mas o engine não respondeu{}. Leia de novo em instantes; se continuar, pare o Docker no passo 2.",
-            detail.map(|d| format!(" ({d})")).unwrap_or_default()
-        )),
+        EngineState::Stopped => Some(t("docker_be.engine.stopped")),
+        EngineState::Starting => Some(t("docker_be.engine.starting")),
+        EngineState::NotInstalled => Some(t("docker_be.engine.not_installed")),
+        EngineState::Unreachable => Some(match detail {
+            Some(detail) => t_with("docker_be.engine.unreachable_detail", &[("detail", &detail)]),
+            None => t("docker_be.engine.unreachable"),
+        }),
     }
 }
 
-const PRUNE_NEEDS_ENGINE: &str = "O prune usa os comandos do próprio Docker e precisa dele rodando.";
+const PRUNE_NEEDS_ENGINE: &str = "docker_be.prune.needs_engine";
+
+const DISK_NOT_FOUND: &str = "docker_be.disk_not_found";
 
 /// Pré-condições da compactação que o app confere (AC-41); "na tomada" é o modal que confirma.
 pub fn compact_refusal(engine: EngineState, running_distros: &[String], disk: Option<&Path>, is_free: impl FnOnce(&Path) -> bool) -> Option<String> {
-    let Some(disk) = disk else { return Some("O disco do Docker não foi encontrado.".to_string()) };
+    let Some(disk) = disk else { return Some(t(DISK_NOT_FOUND)) };
     if matches!(engine, EngineState::Running | EngineState::Starting) {
-        return Some("Pare o Docker no passo 2 antes de compactar.".to_string());
+        return Some(t("docker_be.compact.stop_docker_first"));
     }
     if !running_distros.is_empty() {
-        return Some(format!("Ainda há distros WSL rodando ({}). Pare o WSL no passo 2.", running_distros.join(", ")));
+        return Some(t_with("docker_be.compact.distros_running", &[("distros", &running_distros.join(", "))]));
     }
-    (!is_free(disk)).then(|| vhdx::IN_USE.to_string())
+    (!is_free(disk)).then(|| t(vhdx::IN_USE))
 }
 
 fn engine_state(runner: &dyn CommandRunner, install: &DesktopInstall, version: &engine::EngineVersion, cli_missing: bool) -> EngineState {
@@ -138,10 +142,10 @@ fn engine_state(runner: &dyn CommandRunner, install: &DesktopInstall, version: &
 }
 
 /// Por que o `docker version` não trouxe o engine, para a nota da tela.
-fn version_detail(output: &Result<engine::CommandOutput, String>) -> Option<String> {
+fn version_detail(output: &Result<engine::CommandOutput, RunError>) -> Option<String> {
     match output {
-        Err(err) if err.contains("passou de") => Some("sem resposta em 20 s".to_string()),
-        Err(err) => Some(err.clone()),
+        Err(RunError::TimedOut { secs, .. }) => Some(t_with("docker_be.engine.no_answer", &[("secs", secs)])),
+        Err(err) => Some(err.to_string()),
         Ok(out) => (!out.success()).then(|| out.error_summary()),
     }
 }
@@ -172,7 +176,7 @@ fn measure_local(runner: &dyn CommandRunner, ctx: &ContextInfo) -> EngineDetails
             prune_blocked: None,
         },
         None => EngineDetails {
-            prune_blocked: Some("Não foi possível ler o uso do Docker (docker system df). Tente ler de novo.".to_string()),
+            prune_blocked: Some(t("docker_be.usage_unreadable")),
             running_containers,
             ..EngineDetails::default()
         },
@@ -201,13 +205,13 @@ fn read_engine(runner: &dyn CommandRunner, context: Option<&ContextInfo>, versio
 pub fn read_status(runner: &dyn CommandRunner, host: &HostInfo, files: &dyn VhdxFiles) -> DockerReading {
     let version_output = runner.run(&engine::version_spec(None));
     let version = version_output.as_ref().map(|out| engine::parse_version(&out.stdout)).unwrap_or_default();
-    let cli_missing = matches!(&version_output, Err(err) if err == engine::CLI_MISSING);
+    let cli_missing = matches!(&version_output, Err(RunError::CliMissing));
     let context = if cli_missing { None } else { runner.run(&engine::context_inspect_spec()).ok().and_then(|out| engine::parse_context(&out.stdout)) };
     let state = engine_state(runner, &host.install, &version, cli_missing);
     let details = if state == EngineState::Running {
         read_engine(runner, context.as_ref(), &version)
     } else {
-        EngineDetails { prune_blocked: Some(PRUNE_NEEDS_ENGINE.to_string()), ..EngineDetails::default() }
+        EngineDetails { prune_blocked: Some(t(PRUNE_NEEDS_ENGINE)), ..EngineDetails::default() }
     };
     let running_distros = runner.run(&engine::wsl_running_spec()).map(|o| wsl::running_names(&o.stdout, &host.distros)).unwrap_or_default();
     let desktop_version = host.install.version.clone().or_else(|| version.desktop_version());
@@ -227,7 +231,7 @@ pub fn read_status(runner: &dyn CommandRunner, host: &HostInfo, files: &dyn Vhdx
         }),
         usage: details.usage,
         prune_options: details.prune_options,
-        pair_warning: engine::PAIR_WARNING.to_string(),
+        pair_warning: t(engine::PAIR_WARNING),
         running_containers: details.running_containers,
         distros: wsl::list(&host.distros, &running_distros, |path| files.size(path)),
         compact_blocked: compact_refusal(state, &running_distros, disk_path, |path| files.is_free(path)),
@@ -237,7 +241,7 @@ pub fn read_status(runner: &dyn CommandRunner, host: &HostInfo, files: &dyn Vhdx
 }
 
 fn reason_or_default(reason: Option<String>) -> String {
-    reason.unwrap_or_else(|| "Não foi possível ler o contexto atual do Docker. O prune fica bloqueado.".to_string())
+    reason.unwrap_or_else(|| t("docker_be.context_unreadable"))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -264,11 +268,11 @@ fn usage_total(runner: &dyn CommandRunner, context: &str) -> Option<u64> {
 /// Roda as opções confirmadas no modal, na ordem da AC-39, no contexto conferido agora.
 pub fn run_prune(runner: &dyn CommandRunner, options: &[PruneOption], disk: Option<&Path>, files: &dyn VhdxFiles) -> Result<PruneResultView, String> {
     if options.is_empty() {
-        return Err("Nenhuma opção marcada.".to_string());
+        return Err(t("docker_be.prune.no_option"));
     }
     let version = runner.run(&engine::version_spec(None)).map(|o| engine::parse_version(&o.stdout)).unwrap_or_default();
     if !version.is_reachable() {
-        return Err(PRUNE_NEEDS_ENGINE.to_string());
+        return Err(t(PRUNE_NEEDS_ENGINE));
     }
     let context = runner.run(&engine::context_inspect_spec()).ok().and_then(|o| engine::parse_context(&o.stdout));
     let context = match context {
@@ -286,7 +290,7 @@ pub fn run_prune(runner: &dyn CommandRunner, options: &[PruneOption], disk: Opti
             error: match runner.run(spec) {
                 Ok(out) if out.success() => None,
                 Ok(out) => Some(out.error_summary()),
-                Err(err) => Some(err),
+                Err(err) => Some(err.to_string()),
             },
         })
         .collect();
@@ -310,12 +314,12 @@ pub fn run_stop(runner: &dyn CommandRunner, distros: &[RegistryDistro], settle: 
     match runner.run(&engine::desktop_stop_spec()) {
         Ok(out) if out.success() => {}
         Ok(out) => errors.push(format!("docker desktop stop: {}", out.error_summary())),
-        Err(err) => errors.push(err),
+        Err(err) => errors.push(err.to_string()),
     }
     if let Err(err) = shutdown_wsl(runner, distros, settle) {
         errors.push(err);
     }
-    if errors.is_empty() { Ok(()) } else { Err(format!("Não foi possível parar tudo ({}).", errors.join("; "))) }
+    if errors.is_empty() { Ok(()) } else { Err(t_with("docker_be.stop.failed", &[("errors", &errors.join("; "))])) }
 }
 
 /// `wsl --shutdown` até nenhuma distro voltar a rodar depois da espera, em até `WSL_ROUNDS` rodadas.
@@ -325,14 +329,14 @@ fn shutdown_wsl(runner: &dyn CommandRunner, distros: &[RegistryDistro], settle: 
         let failure = match runner.run(&engine::wsl_shutdown_spec()) {
             Ok(out) if out.success() => None,
             Ok(out) => Some(format!("wsl --shutdown: {}", out.error_summary())),
-            Err(err) => Some(err),
+            Err(err) => Some(err.to_string()),
         };
         thread::sleep(settle);
         let still = runner.run(&engine::wsl_running_spec()).map(|o| wsl::running_names(&o.stdout, distros)).unwrap_or_default();
         if still.is_empty() {
             return Ok(());
         }
-        let running = format!("ainda rodando: {}", still.join(", "));
+        let running = t_with("docker_be.stop.still_running", &[("distros", &still.join(", "))]);
         problem = match failure {
             Some(failure) => format!("{failure}; {running}"),
             None => running,
@@ -376,16 +380,17 @@ pub fn run_compaction(
     files: &dyn VhdxFiles,
 ) -> Result<CompactionView, String> {
     if !is_plugged_in_confirmed {
-        return Err("Confirme que o PC está na tomada antes de compactar.".to_string());
+        return Err(t("docker_be.compact.confirm_plugged_in"));
     }
     if let Some(reason) = &reading.compact_blocked {
         return Err(reason.clone());
     }
-    let path = PathBuf::from(&reading.disk.as_ref().ok_or("O disco do Docker não foi encontrado.")?.path);
+    let path = PathBuf::from(&reading.disk.as_ref().ok_or_else(|| t(DISK_NOT_FOUND))?.path);
     let started_at_ms = now_ms();
     let before_bytes = files.size(&path);
     let record = CompactionRecord { path: path.clone(), started_at_ms, before_bytes };
-    journal::write_compaction(data_dir, &record).map_err(|err| format!("Não foi possível gravar o passo da compactação ({err})."))?;
+    journal::write_compaction(data_dir, &record)
+        .map_err(|err| t_with("docker_be.compact.journal_failed", &[("err", &err)]))?;
     let response = elevator.send(&ElevatedRequest::compact_vhdx(path.clone()));
     journal::clear_compaction(data_dir);
     let base = CompactionView {
@@ -400,7 +405,7 @@ pub fn run_compaction(
         finished_at_ms: now_ms(),
     };
     Ok(match response {
-        ElevatedResponse::Refused => CompactionView { status: CompactionStatus::Refused, error: Some(UAC_REFUSED.to_string()), ..base },
+        ElevatedResponse::Refused => CompactionView { status: CompactionStatus::Refused, error: Some(t(UAC_REFUSED)), ..base },
         ElevatedResponse::Failed(reason) => CompactionView { error: Some(reason), ..base },
         ElevatedResponse::Finished(result) => match result.compaction {
             Some(report) => CompactionView {
@@ -412,7 +417,7 @@ pub fn run_compaction(
                 error: report.error,
                 ..base
             },
-            None => CompactionView { error: Some(result.error.unwrap_or_else(|| "A compactação não informou o resultado.".to_string())), ..base },
+            None => CompactionView { error: Some(result.error.unwrap_or_else(|| t("docker_be.compact.no_result"))), ..base },
         },
     })
 }
@@ -432,8 +437,8 @@ pub fn recover_compaction(data_dir: &Path, files: &dyn VhdxFiles) -> Option<Comp
         is_detached,
         error: match (&left, is_detached) {
             (Some(report), _) if report.error.is_some() => report.error.clone(),
-            (None, true) => Some("O app fechou antes de receber o resultado da compactação. O disco está desanexado.".to_string()),
-            (_, false) => Some("O disco virtual continua em uso. Se o Docker não está aberto, reinicie o Windows antes de abrir o Docker.".to_string()),
+            (None, true) => Some(t("docker_be.compact.recovered_detached")),
+            (_, false) => Some(t("docker_be.compact.recovered_in_use")),
             _ => None,
         },
         started_at_ms: record.started_at_ms,
@@ -448,8 +453,8 @@ pub fn recover_compaction(data_dir: &Path, files: &dyn VhdxFiles) -> Option<Comp
 pub fn run_start(runner: &dyn CommandRunner) -> Result<(), String> {
     match runner.run(&engine::desktop_start_spec()) {
         Ok(out) if out.success() => Ok(()),
-        Ok(out) => Err(format!("O Docker Desktop não iniciou ({}).", out.error_summary())),
-        Err(err) => Err(err),
+        Ok(out) => Err(t_with("docker_be.start.failed", &[("detail", &out.error_summary())])),
+        Err(err) => Err(err.to_string()),
     }
 }
 
@@ -463,12 +468,13 @@ pub enum DockerTask {
     Starting,
 }
 
-const TASK_BUSY: &str = "Outra etapa do Docker já está em andamento.";
+const TASK_BUSY: &str = "docker_be.task_busy";
 
 #[derive(Default)]
 pub struct DockerState {
     task: Mutex<Option<DockerTask>>,
-    reading: Mutex<Option<DockerReading>>,
+    /// A última leitura e o idioma em que os textos dela foram escritos.
+    reading: Mutex<Option<(String, DockerReading)>>,
     last_prune: Mutex<Option<PruneResultView>>,
     last_compaction: Mutex<Option<CompactionView>>,
 }
@@ -494,16 +500,22 @@ fn view_of(state: &DockerState, reading: DockerReading) -> DockerStatusView {
 }
 
 fn read_fresh(state: &DockerState) -> DockerReading {
+    // A leitura demora: toda ela sai no idioma em que começou, mesmo com uma troca no meio.
+    let language = crate::i18n::active();
     let host = HostInfo::from_system();
-    let reading = read_status(&system_runner(&host.install), &host, &SystemFiles);
-    *lock(&state.reading) = Some(reading.clone());
+    let reading = crate::i18n::with_language(&language, || read_status(&system_runner(&host.install), &host, &SystemFiles));
+    *lock(&state.reading) = Some((language, reading.clone()));
     reading
 }
 
 /// Tela Docker (`fresh`) ou Painel (aceita a leitura do último minuto).
 pub fn status(app: &AppHandle, fresh: bool) -> DockerStatusView {
     let state = app.state::<DockerState>();
-    let cached = lock(&state.reading).clone().filter(|r| !fresh && now_ms() - r.read_at_ms < CACHE_MS);
+    // Uma leitura feita antes de trocar o idioma tem os textos do idioma anterior (AC-app-i18n-13).
+    let cached = lock(&state.reading)
+        .clone()
+        .filter(|(language, r)| !fresh && *language == crate::i18n::active() && now_ms() - r.read_at_ms < CACHE_MS)
+        .map(|(_, reading)| reading);
     let reading = cached.unwrap_or_else(|| read_fresh(&state));
     view_of(&state, reading)
 }
@@ -511,7 +523,7 @@ pub fn status(app: &AppHandle, fresh: bool) -> DockerStatusView {
 fn begin(state: &DockerState, task: DockerTask) -> Result<(), String> {
     let mut current = lock(&state.task);
     if current.is_some() {
-        return Err(TASK_BUSY.to_string());
+        return Err(t(TASK_BUSY));
     }
     *current = Some(task);
     Ok(())
@@ -592,15 +604,18 @@ pub fn start(app: &AppHandle) -> Result<DockerStatusView, String> {
 /// "Abrir o Docker Desktop" do guia (AC-43): o próprio app do Docker, onde fica a mudança de local.
 pub fn open_desktop(app: &AppHandle) -> Result<(), String> {
     if lock(&app.state::<DockerState>().task).is_some() {
-        return Err(TASK_BUSY.to_string());
+        return Err(t(TASK_BUSY));
     }
     let install = registry::docker_desktop();
-    let dir = install.install_location.ok_or("A pasta do Docker Desktop não foi encontrada.")?;
+    let dir = install.install_location.ok_or_else(|| t("docker_be.open.folder_not_found"))?;
     let exe = [dir.join("Docker Desktop.exe"), dir.join(r"resources\Docker Desktop.exe")]
         .into_iter()
         .find(|p| p.is_file())
-        .ok_or("O Docker Desktop.exe não foi encontrado.")?;
-    std::process::Command::new(&exe).spawn().map(|_| ()).map_err(|err| format!("Não foi possível abrir o Docker Desktop ({err})."))
+        .ok_or_else(|| t("docker_be.open.exe_not_found"))?;
+    std::process::Command::new(&exe)
+        .spawn()
+        .map(|_| ())
+        .map_err(|err| t_with("docker_be.open.failed", &[("err", &err)]))
 }
 
 /// Na abertura do app: confere uma compactação que ficou no diário (BR-19).

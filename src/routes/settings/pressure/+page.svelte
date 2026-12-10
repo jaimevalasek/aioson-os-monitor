@@ -12,6 +12,7 @@
   import { diskStatus } from '$lib/app-state';
   import { autoCleanHelp } from '$lib/auto-clean';
   import { formatClock } from '$lib/format';
+  import { t } from '$lib/i18n.svelte';
   import {
     PRESSURE_MAX_LENGTH,
     getPressureSettings,
@@ -37,7 +38,7 @@
   let errors = $state<PressureFieldErrors>({});
   let isSaving = $state(false);
   let isSwitching = $state(false);
-  let savedNote = $state('');
+  let savedAtMs = $state<number | null>(null);
   const hasErrors = $derived(Object.keys(errors).length > 0);
 
   onMount(() => {
@@ -85,8 +86,8 @@
     try {
       view = await savePressureSettings(pressureDraftFrom(form));
       form = pressureFormFrom(view.config);
-      savedNote = `salvo às ${formatClock(Date.now())}`;
-      showToast('Configurações salvas.');
+      savedAtMs = Date.now();
+      showToast(t('settings.saved_toast'));
     } catch (reason) {
       const refusal = reason as PressureSaveError;
       if (refusal?.fields?.length) {
@@ -104,7 +105,7 @@
     if (!view) return;
     form = pressureFormFrom(view.defaults);
     errors = {};
-    showToast('Padrões restaurados. Salve para aplicar.');
+    showToast(t('pressure_settings.toast.defaults_restored'));
   }
 
   async function togglePreventive() {
@@ -113,7 +114,7 @@
     isSwitching = true;
     try {
       view = await setPreventiveBrake(next);
-      showToast(next ? 'Freio preventivo ligado.' : 'Freio preventivo desligado.');
+      showToast(t(next ? 'pressure_settings.toast.preventive_on' : 'pressure_settings.toast.preventive_off'));
     } catch (reason) {
       showToast(String(reason), { tone: 'alert' });
     } finally {
@@ -127,7 +128,7 @@
     isSwitching = true;
     try {
       view = await setAiAdvisor(next);
-      showToast(next ? 'IA conselheira ligada.' : 'IA conselheira desligada: só regras.');
+      showToast(t(next ? 'pressure_settings.toast.advisor_on' : 'pressure_settings.toast.advisor_off'));
     } catch (reason) {
       showToast(String(reason), { tone: 'alert' });
     } finally {
@@ -141,7 +142,7 @@
     isSwitching = true;
     try {
       view = await setAutoClean(next);
-      showToast(next ? 'Limpeza automática ligada.' : 'Limpeza automática desligada.');
+      showToast(t(next ? 'pressure_settings.toast.auto_clean_on' : 'pressure_settings.toast.auto_clean_off'));
     } catch (reason) {
       showToast(String(reason), { tone: 'alert' });
     } finally {
@@ -162,10 +163,10 @@
 
 <div class="page-head">
   <div>
-    <h1>Configurações de pressão</h1>
-    <p class="page-ctx">memória, CPU, ações automáticas e nunca tocar</p>
+    <h1>{t('pressure_settings.title')}</h1>
+    <p class="page-ctx">{t('pressure_settings.context')}</p>
   </div>
-  <a class="btn ghost sm" href="/settings">Voltar a Configurações</a>
+  <a class="btn ghost sm" href="/settings">{t('pressure_settings.back')}</a>
 </div>
 
 {#if view && form}
@@ -177,44 +178,69 @@
   {/if}
   <form novalidate data-aioson-id="pressure-settings" data-state={hasErrors ? 'error' : 'ready'} style="max-width: 860px" onsubmit={save}>
     <section class="cfg-sec" id="sec-limiares">
-      <h2>Limiares de memória</h2>
-      <p>O app age desde o crítico. Na emergência, encerra o trabalho culpado.</p>
+      <h2>{t('pressure_settings.thresholds.title')}</h2>
+      <p>{t('pressure_settings.thresholds.body')}</p>
       <div class="thr-grid">
-        <SettingsField {...fieldProps('attentionPct')} label="Atenção" unit="%" help="Só observa. De 50 a 99." />
-        <SettingsField {...fieldProps('criticalPct')} label="Crítico" unit="%" help="A escada começa a agir." />
-        <SettingsField {...fieldProps('emergencyPct')} label="Emergência" unit="%" help="Encerra o culpado." />
+        <SettingsField
+          {...fieldProps('attentionPct')}
+          label={t('pressure_settings.attention.label')}
+          unit="%"
+          help={t('pressure_settings.attention.help')}
+        />
+        <SettingsField {...fieldProps('criticalPct')} label={t('pressure_settings.critical.label')} unit="%" help={t('pressure_settings.critical.help')} />
+        <SettingsField
+          {...fieldProps('emergencyPct')}
+          label={t('pressure_settings.emergency.label')}
+          unit="%"
+          help={t('pressure_settings.emergency.help')}
+        />
       </div>
     </section>
     <section class="cfg-sec" id="sec-cpu">
       <h2>CPU</h2>
-      <p>Build pinando a CPU por alguns segundos é normal. O alerta pede tempo contínuo.</p>
+      <p>{t('pressure_settings.cpu.body')}</p>
       <div class="thr-grid">
-        <SettingsField {...fieldProps('cpuSaturatedPct')} label="CPU saturada a partir de" unit="%" help="Uso total da máquina. De 50 a 100." />
-        <SettingsField {...fieldProps('cpuWindowSecs')} label="Por pelo menos" unit="s" help="Janela contínua. De 10 a 600 s." />
-        <SettingsField {...fieldProps('pauseMaxMins')} label="Pausa no máximo" unit="min" help="Depois disso, retoma sozinho. De 1 a 15." />
+        <SettingsField
+          {...fieldProps('cpuSaturatedPct')}
+          label={t('pressure_settings.cpu_saturated.label')}
+          unit="%"
+          help={t('pressure_settings.cpu_saturated.help')}
+        />
+        <SettingsField
+          {...fieldProps('cpuWindowSecs')}
+          label={t('pressure_settings.cpu_window.label')}
+          unit="s"
+          help={t('pressure_settings.cpu_window.help')}
+        />
+        <SettingsField
+          {...fieldProps('pauseMaxMins')}
+          label={t('pressure_settings.pause_max.label')}
+          unit="min"
+          help={t('pressure_settings.pause_max.help')}
+        />
       </div>
     </section>
     <section class="cfg-sec" id="sec-automatico">
-      <h2>Automático</h2>
-      <p>Os interruptores valem na hora.</p>
+      <h2>{t('pressure_settings.auto.title')}</h2>
+      <p>{t('pressure_settings.auto.body')}</p>
       <div class="toggle-row">
         <div>
-          <b>Freio preventivo</b>
-          <div class="help">Compiladores e test runners do Play nascem em prioridade abaixo do normal.</div>
+          <b>{t('pressure_settings.preventive.label')}</b>
+          <div class="help">{t('pressure_settings.preventive.help')}</div>
         </div>
         <button
           class="switch"
           type="button"
           role="switch"
           aria-checked={view.config.preventiveBrake}
-          aria-label="Freio preventivo"
+          aria-label={t('pressure_settings.preventive.label')}
           disabled={isSwitching}
           onclick={togglePreventive}
         ></button>
       </div>
       <div class="toggle-row">
         <div>
-          <b>Limpeza automática do regenerável</b>
+          <b>{t('pressure_settings.auto_clean.label')}</b>
           <div class="help" data-aioson-id="auto-clean-help">{autoCleanHelp($diskStatus?.warningGb ?? null)}</div>
         </div>
         <button
@@ -222,16 +248,16 @@
           type="button"
           role="switch"
           aria-checked={view.config.autoClean}
-          aria-label="Limpeza automática do regenerável"
+          aria-label={t('pressure_settings.auto_clean.label')}
           disabled={isSwitching}
           onclick={toggleAutoClean}
         ></button>
       </div>
       <div class="toggle-row">
         <div>
-          <b>IA conselheira</b>
+          <b>{t('pressure_settings.advisor.label')}</b>
           <div class="help" data-aioson-id="ai-advisor-help">
-            {view.aiChain}. Uma chamada por episódio, só com a memória abaixo de {view.config.emergencyPct}%.
+            {t('pressure_settings.advisor.help', { chain: view.aiChain, pct: view.config.emergencyPct })}
           </div>
         </div>
         <button
@@ -239,7 +265,7 @@
           type="button"
           role="switch"
           aria-checked={view.config.aiAdvisor}
-          aria-label="IA conselheira"
+          aria-label={t('pressure_settings.advisor.label')}
           disabled={isSwitching}
           onclick={toggleAiAdvisor}
         ></button>
@@ -248,13 +274,17 @@
     <NeverTouchSection {view} onChange={(next) => (view = next)} />
     <SessionNoticeSection />
     <div class="save-bar">
-      <button type="submit" class="btn solid-zinco" data-aioson-id="action-save-pressure" disabled={isSaving}>Salvar</button>
-      <button type="button" class="btn ghost" onclick={resetToDefaults}>Restaurar padrões</button>
+      <button type="submit" class="btn solid-zinco" data-aioson-id="action-save-pressure" disabled={isSaving}>{t('pressure_settings.save')}</button>
+      <button type="button" class="btn ghost" onclick={resetToDefaults}>{t('pressure_settings.restore_defaults')}</button>
       <span class="mono muted" data-aioson-id="pressure-save-note" role="status">
-        {hasErrors ? 'Corrija os campos marcados.' : savedNote || 'Os limiares valem depois de Salvar.'}
+        {hasErrors
+          ? t('settings.error.fix_fields')
+          : savedAtMs !== null
+            ? t('settings.saved_note', { time: formatClock(savedAtMs) })
+            : t('pressure_settings.apply_note')}
       </span>
     </div>
-    <p class="mono muted" style="font-size: 12px; margin: 8px 0 0">arquivo: {view.path}</p>
+    <p class="mono muted" style="font-size: 12px; margin: 8px 0 0">{t('pressure_settings.file', { path: view.path })}</p>
   </form>
 {:else}
   <section class="panel empty-state" data-state="loading" aria-busy="true">

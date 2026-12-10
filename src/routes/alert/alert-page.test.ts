@@ -9,6 +9,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => undefined) })
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async () => () => undefined) }));
 
 import { invoke } from '@tauri-apps/api/core';
+import { applyLanguage } from '$lib/i18n.svelte';
 import { pressureView, type CountdownView } from '$lib/pressure';
 import { emergency, view } from '$lib/pressure.fixtures';
 import AlertPage from './+page.svelte';
@@ -24,6 +25,7 @@ function countdown(overrides: Partial<CountdownView> = {}): CountdownView {
       memoryBytes: 3.1 * 1024 ** 3,
       growthMbPerMin: 210,
       origin: 'claude · sessão do aioson-os-monitor',
+      originKind: 'agent',
     },
     startedAtMs: NOW,
     deadlineMs: NOW + 15_000,
@@ -69,7 +71,7 @@ describe('AC-PG-21 emergency alert window', () => {
   });
 
   it('a runaway CPU process is named with the CPU headline and no session line for terminal work', () => {
-    firing({ kind: 'cpu', target: { ...countdown().target, process: 'node', origin: 'terminal do Play' } });
+    firing({ kind: 'cpu', target: { ...countdown().target, process: 'node', origin: 'terminal do Play', originKind: 'terminal' } });
     render(AlertPage);
     expect(screen.getByText('CPU em 99%. Emergência.')).toBeTruthy();
     const body = document.querySelector('[data-aioson-id="alert-countdown"]')!;
@@ -124,5 +126,53 @@ describe('AC-PG-34 countdown motion', () => {
     expect(document.querySelector('.countdown')?.getAttribute('aria-hidden')).toBe('true');
     const css = readFileSync('src/lib/styles/pressure.css', 'utf8');
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.countdown span \{ animation: none;/);
+  });
+});
+
+describe('AC-app-i18n-17 the alert decides by the origin code', () => {
+  it('an agent session named in English is still told', () => {
+    firing({ target: { ...countdown().target, origin: 'claude · session of aioson-os-monitor', originKind: 'agent' } });
+    render(AlertPage);
+    const body = document.querySelector('[data-aioson-id="alert-countdown"]')!;
+    expect(body.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Encerrando playwright test em aioson-os-monitor em 15 s. A sessão que o iniciou será avisada.',
+    );
+  });
+
+  it('a Play terminal whose text mentions "sessão" gets no session line', () => {
+    firing({ target: { ...countdown().target, origin: 'terminal do Play (sessão 2)', originKind: 'terminal' } });
+    render(AlertPage);
+    const body = document.querySelector('[data-aioson-id="alert-countdown"]')!;
+    expect(body.textContent?.replace(/\s+/g, ' ').trim()).toBe('Encerrando playwright test em aioson-os-monitor em 15 s.');
+  });
+});
+
+describe('AC-app-i18n-06 the emergency alert window in English', () => {
+  afterEach(() => applyLanguage('pt-BR'));
+
+  it('headline, countdown, session line and buttons are in English', () => {
+    applyLanguage('en');
+    firing({ target: { ...countdown().target, origin: 'claude · session of aioson-os-monitor', originKind: 'agent' } });
+    render(AlertPage);
+    expect(screen.getByText('Memory at 96%. Emergency.')).toBeTruthy();
+    expect(screen.getByText('Aioson OS Monitor · emergency')).toBeTruthy();
+    const body = document.querySelector('[data-aioson-id="alert-countdown"]')!;
+    expect(body.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Killing playwright test in aioson-os-monitor in 15 s. The session that started it will be told.',
+    );
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Kill now' })).toBeTruthy();
+  });
+
+  it('the CPU headline and the no-emergency state are in English', () => {
+    applyLanguage('en');
+    firing({ kind: 'cpu', target: { ...countdown().target, process: 'node', originKind: 'terminal' } });
+    const { unmount } = render(AlertPage);
+    expect(screen.getByText('CPU at 99%. Emergency.')).toBeTruthy();
+    unmount();
+    pressureView.set(view());
+    render(AlertPage);
+    expect(screen.getByText('No emergency right now.')).toBeTruthy();
+    expect(screen.getByText('The countdown ended or was cancelled. See Health for what happened.')).toBeTruthy();
   });
 });

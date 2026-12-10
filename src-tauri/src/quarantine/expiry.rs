@@ -8,6 +8,7 @@ use super::restore::NOT_IN_QUARANTINE;
 use super::unavailable_reason;
 use crate::batch::actions;
 use crate::history::{self, QuarantineEvent, QuarantineEventKind};
+use crate::i18n;
 
 #[derive(Debug, Default)]
 pub struct ExpiryReport {
@@ -58,15 +59,15 @@ pub fn run(data_dir: &Path, now_ms: i64) -> ExpiryReport {
 
 /// "Apagar agora" confirmado no modal: o item sai do destino na hora.
 pub fn purge_now(data_dir: &Path, id: &str, now_ms: i64) -> Result<QuarantineRecord, String> {
-    let record = index::find(data_dir, id).ok_or_else(|| NOT_IN_QUARANTINE.to_string())?;
+    let record = index::find(data_dir, id).ok_or_else(|| i18n::t(NOT_IN_QUARANTINE))?;
     if let Some(reason) = unavailable_reason(&record.root) {
-        return Err(format!("Apagar está pausado: {reason}."));
+        return Err(i18n::t_with("quarantine_op.purge_paused", &[("reason", &reason)]));
     }
     if let Some(reason) = remove_from_destination(&record) {
-        return Err(format!("Não deu para apagar tudo do destino ({reason}). O item continua na quarentena."));
+        return Err(i18n::t_with("quarantine_op.purge_incomplete", &[("reason", &reason)]));
     }
     index::update(data_dir, |records| records.retain(|r| r.id != record.id))
-        .map_err(|err| format!("O item saiu do destino, mas o índice da quarentena não pôde ser gravado ({err})."))?;
+        .map_err(|err| i18n::t_with("quarantine_op.purge_index_write", &[("err", &err)]))?;
     history::record_quarantine(data_dir, &QuarantineEvent::new(now_ms, QuarantineEventKind::Purged, &record, 0, 0));
     Ok(record)
 }

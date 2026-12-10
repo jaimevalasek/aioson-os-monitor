@@ -1,7 +1,7 @@
 // AC-PG-31, AC-PG-32, AC-PG-33, AC-PG-34, AC-PG-05 a AC-PG-09 na tela: a Saúde em cada estado, a
 // régua acessível, o detalhe da árvore, "Fora do Play", a faixa do Painel e a navegação.
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/health') } }));
@@ -15,6 +15,7 @@ import { pressureHistory, pressureView } from '$lib/pressure';
 import { toasts } from '$lib/toasts';
 import { get } from 'svelte/store';
 import { now } from '$lib/app-state';
+import { applyLanguage } from '$lib/i18n.svelte';
 import { emergency, ladder, notice, tree, view } from '$lib/pressure.fixtures';
 import TrayPage from '../tray/+page.svelte';
 import HealthPage from './+page.svelte';
@@ -155,9 +156,10 @@ describe('AC-PG-05 to AC-PG-09 Play work trees', () => {
       isHeavy: false,
       growthMbPerMin: 0,
       origin: 'terminal do Play já fechado',
+      originKind: 'closedTerminal',
       stale: { kind: 'forgotten', reason: 'esquecido: porta 5173 aberta, sem terminal do Play há 46 min' },
     }),
-    tree({ id: 'a', kind: 'agent', label: 'claude', guard: 'CLI de agente', origin: null, processes: ['claude.exe', 'node.exe'] }),
+    tree({ id: 'a', kind: 'agent', label: 'claude', guard: 'CLI de agente', origin: null, originKind: null, processes: ['claude.exe', 'node.exe'] }),
   ];
 
   it('each row shows command, project, port, processes, age, RAM, CPU and growth', () => {
@@ -524,6 +526,7 @@ describe('AC-PG-33 emergency and resolved states', () => {
     memoryBytes: 6.8 * GB,
     growthMbPerMin: 210,
     origin: 'claude · sessão do aioson-play',
+    originKind: 'agent' as const,
   };
 
   it('emergency: step 4 counts down with "Cancelar" and "Encerrar agora", which only call the core', async () => {
@@ -668,5 +671,102 @@ describe('AC-PG-40 to AC-PG-43 the AI advisor under the ladder', () => {
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Entendi' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(invoke).not.toHaveBeenCalled();
+  });
+});
+
+describe('AC-app-i18n-06 Health, ruler, ladder, trees and pressure strip in English', () => {
+  afterEach(() => applyLanguage('pt-BR'));
+
+  const forgotten = tree({
+    id: 'v',
+    label: 'vite',
+    project: 'site',
+    ports: [5173],
+    memoryBytes: 0.4 * GB,
+    isHeavy: false,
+    growthMbPerMin: 0,
+    origin: 'closed Play terminal',
+    originKind: 'closedTerminal',
+    stale: { kind: 'forgotten', reason: 'forgotten: port 5173 open, no Play terminal for 46 min' },
+  });
+
+  it('the screen, the ruler and the ladder read in English with English number formats', () => {
+    applyLanguage('en');
+    pressureView.set(view({ trees: [tree(), forgotten] }));
+    render(HealthPage);
+    expect(screen.getByRole('heading', { name: 'PC Health' })).toBeTruthy();
+    expect(screen.getByText('memory, CPU and Play processes · today')).toBeTruthy();
+    expect(screen.getByText('Away report')).toBeTruthy();
+    expect(screen.getByText('memory normal')).toBeTruthy();
+    expect(screen.getByText('Below 80%: nothing to do.')).toBeTruthy();
+    expect(screen.getByText('CPU within normal')).toBeTruthy();
+    expect(screen.getByRole('meter', { name: 'Memory at 62%' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Relief ladder' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /^Brake/ })).toBeTruthy();
+    expect(screen.getByText("Nothing to brake now. The preventive brake keeps Play's compilers at below-normal priority.")).toBeTruthy();
+    expect(screen.getByText('Processes Play started')).toBeTruthy();
+    expect(screen.getByText('2 trees · 7.2 GB')).toBeTruthy();
+    expect(screen.getByText('6.8 GB')).toBeTruthy();
+    expect(screen.getByText('stable')).toBeTruthy();
+    expect(screen.getByText('forgotten')).toBeTruthy();
+    expect(screen.getByText('outside Play · information only')).toBeTruthy();
+  });
+
+  it('the tree detail, its actions and the protection reason read in English', async () => {
+    applyLanguage('en');
+    pressureView.set(view({ trees: [tree(), forgotten] }));
+    render(HealthPage);
+    await fireEvent.click(screen.getByRole('button', { name: 'Details of cargo build in aioson-play' }));
+    const detail = document.querySelector('[data-aioson-id="tree-detail-113-1700000130"]') as HTMLElement;
+    expect(within(detail).getByText('folder')).toBeTruthy();
+    expect(within(detail).getByText(/Started by claude · sessão do aioson-play\. If it is ended, that session gets a notice\./)).toBeTruthy();
+    const actions = within(detail);
+    expect(actions.getByRole('button', { name: 'Brake' })).toBeTruthy();
+    expect(actions.getByRole('button', { name: 'Pause…' })).toBeTruthy();
+    expect(actions.getByRole('button', { name: 'End…' })).toBeTruthy();
+    expect(actions.getByRole('button', { name: 'Never touch' })).toBeTruthy();
+  });
+
+  it('the kill modal and its result toast read in English', async () => {
+    applyLanguage('en');
+    const candidates = [
+      { tree: { id: 'v-1', label: 'vite', project: 'site' }, mark: { kind: 'forgotten' as const, reason: 'forgotten: port 5173 open' }, memoryBytes: 0.9 * GB, processCount: 3 },
+      { tree: { id: 'n-1', label: 'npm run dev', project: 'aioson-play' }, mark: { kind: 'orphan' as const, reason: 'orphan: the parent process died 2 h ago' }, memoryBytes: 0.5 * GB, processCount: 2 },
+    ];
+    vi.mocked(invoke).mockImplementation(async (command: string) =>
+      command === 'kill_trees' ? { killed: candidates.map((c) => c.tree), freedBytes: 1.4 * GB, refused: [] } : undefined,
+    );
+    toasts.set([]);
+    pressureView.set(view({ memoryState: 'critical', ladder: ladder({}, true, { stale: { candidates } }) }));
+    render(HealthPage);
+    const step3 = document.querySelector('[data-aioson-id="degrau-3"]') as HTMLElement;
+    expect(within(step3).getByText('needs you')).toBeTruthy();
+    expect(within(step3).getByText('vite · site and npm run dev · aioson-play: 1.4 GB with no live owner in Play.')).toBeTruthy();
+    await fireEvent.click(within(step3).getByRole('button', { name: 'End all 2…' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('End 2 processes with no live owner?')).toBeTruthy();
+    expect(within(dialog).getByText('This cannot be undone. None of them has a live Play terminal. Returns 1.4 GB.')).toBeTruthy();
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'End all 2' }));
+    await vi.waitFor(() => expect(get(toasts).map((t) => t.message)).toContain('2 ended: 1.4 GB returned.'));
+    vi.mocked(invoke).mockImplementation(async () => undefined);
+  });
+
+  it('the dashboard pressure strip reads in English', () => {
+    applyLanguage('en');
+    render(PressureStrip, { view: view({ memoryState: 'critical', brakedCount: 2, awayMode: true }) });
+    const strip = screen.getByRole('link', { name: 'Machine pressure: open Health' });
+    expect(within(strip).getByText('critical')).toBeTruthy();
+    expect(within(strip).getByText('2 jobs braked · away mode on')).toBeTruthy();
+    expect(within(strip).getByText('Open Health')).toBeTruthy();
+  });
+
+  it('a switch back to pt-BR re-renders the same texts in Portuguese', async () => {
+    applyLanguage('en');
+    pressureView.set(view());
+    render(HealthPage);
+    expect(screen.getByText('memory normal')).toBeTruthy();
+    applyLanguage('pt-BR');
+    await vi.waitFor(() => expect(screen.getByText('memória normal')).toBeTruthy());
+    expect(screen.getByRole('heading', { name: 'Saúde do PC' })).toBeTruthy();
   });
 });

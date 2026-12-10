@@ -8,10 +8,21 @@ use std::path::{Path, PathBuf};
 use super::StoredEntry;
 use super::restore::{self, Existing};
 use crate::batch::actions::{self, Removal};
+use crate::i18n;
 use crate::scan::walker;
 
-pub const LINK_INSIDE: &str = "contém um link (junção ou simbólico) e fica no lugar";
-pub const COPY_MISMATCH: &str = "a cópia não confere com a origem";
+// Chaves dos motivos nos arquivos de idioma.
+pub const LINK_INSIDE: &str = "quarantine_op.link_inside";
+pub const COPY_MISMATCH: &str = "quarantine_op.copy_mismatch";
+
+/// Motivo com o caminho: `{why}: {path}`.
+fn at(key: &str, path: &Path) -> String {
+    i18n::t_with("quarantine_op.at_path", &[("why", &i18n::t(key)), ("path", &path.display())])
+}
+
+fn io_at(key: &str, err: &io::Error, path: &Path) -> String {
+    i18n::t_with(key, &[("err", err), ("path", &path.display())])
+}
 
 /// Copia um arquivo sem nunca sobrescrever o destino (substituído nos testes para simular falhas).
 pub trait FileCopier {
@@ -119,30 +130,30 @@ fn copy_tree(source: &Path, stored: &Path, copier: &dyn FileCopier, plan: &mut C
         Ok(meta) => meta,
         // Sumiu depois da conferência: não há o que copiar nem apagar.
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(()),
-        Err(err) => return Err(format!("não foi possível ler ({err}): {}", source.display())),
+        Err(err) => return Err(io_at("quarantine_op.read_failed", &err, source)),
     };
     if walker::is_link(source) {
-        return Err(format!("{LINK_INSIDE}: {}", source.display()));
+        return Err(at(LINK_INSIDE, source));
     }
     if meta.is_dir() {
-        fs::create_dir_all(stored).map_err(|err| format!("não foi possível criar a pasta no destino ({err}): {}", stored.display()))?;
+        fs::create_dir_all(stored).map_err(|err| io_at("quarantine_op.create_dir_failed", &err, stored))?;
         plan.dirs.push(source.to_path_buf());
-        let children = walker::read_dir(source).map_err(|err| format!("não foi possível ler ({err}): {}", source.display()))?;
+        let children = walker::read_dir(source).map_err(|err| io_at("quarantine_op.read_failed", &err, source))?;
         for child in children {
             let (child_source, child_stored) = (source.join(&child.name), stored.join(&child.name));
             if child.is_link() {
-                return Err(format!("{LINK_INSIDE}: {}", child_source.display()));
+                return Err(at(LINK_INSIDE, &child_source));
             }
             copy_tree(&child_source, &child_stored, copier, plan)?;
         }
         return Ok(());
     }
     if let Some(parent) = stored.parent() {
-        fs::create_dir_all(parent).map_err(|err| format!("não foi possível criar a pasta no destino ({err}): {}", parent.display()))?;
+        fs::create_dir_all(parent).map_err(|err| io_at("quarantine_op.create_dir_failed", &err, parent))?;
     }
     let len = copier
         .copy_new(source, stored)
-        .map_err(|err| format!("não foi possível copiar ({err}): {}", source.display()))?;
+        .map_err(|err| io_at("quarantine_op.copy_failed", &err, source))?;
     plan.files.push(CopiedFile { source: source.to_path_buf(), len, stored: stored.to_path_buf() });
     Ok(())
 }
@@ -155,7 +166,7 @@ pub fn discard_copy(item_dir: &Path) -> Option<String> {
 fn source_intact(item_dir: &Path, reason: String) -> MoveFailure {
     match discard_copy(item_dir) {
         None => MoveFailure::SourceIntact(reason),
-        Some(left) => MoveFailure::SourceIntact(format!("{reason}; a cópia parcial não pôde ser removida ({left})")),
+        Some(left) => MoveFailure::SourceIntact(i18n::t_with("quarantine_op.partial_copy_left", &[("reason", &reason), ("left", &left)])),
     }
 }
 
@@ -178,17 +189,17 @@ pub fn roll_back(entries: &[StoredEntry], item_dir: &Path, copier: &dyn FileCopi
     if result.failures.is_empty() && result.conflicts.is_empty() {
         return match discard_copy(item_dir) {
             None => Ok(()),
-            Some(left) => Err(format!("a cópia não pôde ser removida do destino ({left})")),
+            Some(left) => Err(i18n::t_with("quarantine_op.copy_not_removed", &[("left", &left)])),
         };
     }
     let left = result.failures.len() + result.conflicts.len();
     let first = result
         .failures
         .first()
-        .map(|(path, why)| format!("{why}: {}", path.display()))
-        .or_else(|| result.conflicts.first().map(|path| format!("a origem mudou: {}", path.display())))
+        .map(|(path, why)| i18n::t_with("quarantine_op.at_path", &[("why", why), ("path", &path.display())]))
+        .or_else(|| result.conflicts.first().map(|path| at("quarantine_op.source_changed", path)))
         .unwrap_or_default();
-    Err(format!("{left} arquivos não voltaram para a origem ({first})"))
+    Err(i18n::t_with("quarantine_op.files_not_back", &[("left", &left), ("first", &first)]))
 }
 
 /// Copia, confere e apaga a origem das entradas, gravando cada passo com `step` antes de executá-lo.
@@ -200,7 +211,7 @@ pub fn move_entries(
 ) -> Result<MovedItem, MoveFailure> {
     step(MoveStep::Copying).map_err(MoveFailure::Journal)?;
     if item_dir.exists() {
-        return Err(MoveFailure::SourceIntact(format!("a pasta de destino já existe: {}", item_dir.display())));
+        return Err(MoveFailure::SourceIntact(at("quarantine_op.target_exists", item_dir)));
     }
     let mut plan = CopyPlan::default();
     for entry in entries {
@@ -216,8 +227,8 @@ pub fn move_entries(
     for file in &plan.files {
         match same_content(&file.source, &file.stored) {
             Ok(true) => {}
-            Ok(false) => return Err(source_intact(item_dir, format!("{COPY_MISMATCH}: {}", file.source.display()))),
-            Err(err) => return Err(source_intact(item_dir, format!("não foi possível conferir a cópia ({err}): {}", file.source.display()))),
+            Ok(false) => return Err(source_intact(item_dir, at(COPY_MISMATCH, &file.source))),
+            Err(err) => return Err(source_intact(item_dir, io_at("quarantine_op.verify_failed", &err, &file.source))),
         }
     }
 
@@ -230,11 +241,11 @@ pub fn move_entries(
         let mut removal = Removal::default();
         actions::remove_entry(&file.source, &mut removal);
         if let Some(reason) = removal.reason() {
-            let reason = format!("não deu para apagar a origem ({reason})");
+            let reason = i18n::t_with("quarantine_op.source_delete_failed", &[("reason", &reason)]);
             return Err(match roll_back(entries, item_dir, copier) {
-                Ok(()) => MoveFailure::RolledBack(format!("{reason}; o que já tinha saído voltou para o lugar")),
+                Ok(()) => MoveFailure::RolledBack(i18n::t_with("quarantine_op.rolled_back", &[("reason", &reason)])),
                 Err(left) => MoveFailure::Held {
-                    reason: format!("{reason}; {left} e a cópia ficou na quarentena, sem expirar"),
+                    reason: i18n::t_with("quarantine_op.held", &[("reason", &reason), ("left", &left)]),
                     moved: MovedItem { entries: entries.to_vec(), size_bytes: stored_size(entries), note: None },
                 },
             });
@@ -242,6 +253,6 @@ pub fn move_entries(
     }
     // Pastas da origem, das mais fundas para as mais rasas; uma que ganhou arquivo novo fica.
     let kept_dirs = plan.dirs.iter().rev().filter(|dir| fs::remove_dir(dir).is_err() && dir.exists()).count();
-    let note = (kept_dirs > 0).then(|| format!("{kept_dirs} pastas ficaram na origem com arquivos novos"));
+    let note = (kept_dirs > 0).then(|| i18n::t_with("quarantine_op.dirs_kept", &[("count", &kept_dirs)]));
     Ok(MovedItem { entries: entries.to_vec(), size_bytes, note })
 }

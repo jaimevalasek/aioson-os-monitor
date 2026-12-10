@@ -2,6 +2,7 @@
 // AC-PG-25, AC-PG-28, AC-PG-32): o estado de cada degrau, as ações dele, o aviso à sessão e o que
 // cada modal diz antes de agir (RULE-15).
 import { formatClock } from './format';
+import { t } from './i18n.svelte';
 import {
   cliLabel,
   formatGb,
@@ -12,6 +13,7 @@ import {
   outsideLabel,
   secondsLeft,
   targetName,
+  type EmergencyKill,
   type EmergencyTarget,
   type PauseProposal,
   type PressureView,
@@ -57,11 +59,16 @@ type StepState = Pick<LadderStep, 'status' | 'chip' | 'state' | 'action' | 'seco
 
 const idle = (state: string): StepState => ({ status: 'idle', chip: null, state, action: null });
 
+/** Joins names with the language's "e"/"and". */
+function joinAnd(items: string[]): string {
+  return items.join(t('ladder.join_and'));
+}
+
 /** O aviso à sessão de uma árvore, se houver: "aviso para Claude Code · aguardando o próximo comando da sessão". */
 export function sessionNote(view: PressureView, treeId: string): SessionNote | null {
   const notice = noticeFor(view, treeId);
   if (!notice) return null;
-  return { meta: `aviso para ${cliLabel(notice.cli)} · ${noticeStateText(notice)}`, text: notice.text };
+  return { meta: t('ladder.session_note', { cli: cliLabel(notice.cli), state: noticeStateText(notice) }), text: notice.text };
 }
 
 /** `mm:ss` até o teto da pausa. */
@@ -80,49 +87,51 @@ function brakeStep(view: PressureView): StepState {
   const step = view.ladder.brake;
   const tree = step.tree;
   if (step.status === 'applied' && tree) {
-    const since = step.atMs !== null ? ` desde ${formatClock(step.atMs)}` : '';
+    const name = treeName(tree);
+    const state =
+      step.atMs !== null
+        ? t('ladder.brake.applied_since', { name, clock: formatClock(step.atMs) })
+        : t('ladder.brake.applied', { name });
     const by =
       step.decidedBy === 'owner'
-        ? 'Freado por você. Fica até você soltar.'
+        ? t('ladder.brake.by_owner')
         : step.decidedBy === 'ai'
-          ? 'Sugerido pela IA. Volta sozinho quando a pressão passar.'
-          : 'Volta sozinho quando a pressão passar.';
+          ? t('ladder.brake.by_ai')
+          : t('ladder.brake.by_rule');
     return {
       status: 'done',
-      chip: { text: 'aplicado', tone: 'ok' },
-      state: `Em ${treeName(tree)}${since}. ${by}`,
-      action: { kind: 'release', label: 'Desfazer', treeId: tree.id },
+      chip: { text: t('ladder.chip.applied'), tone: 'ok' },
+      state: `${state} ${by}`,
+      action: { kind: 'release', label: t('ladder.action.undo'), treeId: tree.id },
     };
   }
   if (step.status === 'undone' && tree) {
-    const at = step.atMs !== null ? ` às ${formatClock(step.atMs)}` : '';
     return {
       status: 'waiting',
-      chip: { text: 'desfeito por você', tone: 'warn' },
-      state: `Você tirou o freio de ${tree.label}${at}. O app não volta a frear sozinho neste episódio.`,
-      action: { kind: 'brake', label: 'Frear de novo', treeId: tree.id },
+      chip: { text: t('ladder.chip.undone'), tone: 'warn' },
+      state:
+        step.atMs !== null
+          ? t('ladder.brake.undone_at', { label: tree.label, clock: formatClock(step.atMs) })
+          : t('ladder.brake.undone', { label: tree.label }),
+      action: { kind: 'brake', label: t('ladder.action.brake_again'), treeId: tree.id },
     };
   }
   if (step.status === 'refused' && tree) {
     return {
       status: 'waiting',
-      chip: { text: 'recusado', tone: 'crit' },
-      state: `Não deu para frear ${treeName(tree)}: ${step.reason ?? 'o Windows recusou'}. A escada segue.`,
+      chip: { text: t('ladder.chip.refused'), tone: 'crit' },
+      state: t('ladder.brake.refused', { name: treeName(tree), reason: step.reason ?? t('ladder.brake.windows_refused') }),
       action: null,
     };
   }
-  return idle(
-    view.ladder.preventiveOn
-      ? 'Nada a frear agora. O freio preventivo mantém os compiladores do Play em prioridade abaixo do normal.'
-      : 'Nada a frear agora.',
-  );
+  return idle(view.ladder.preventiveOn ? t('ladder.brake.idle_preventive') : t('ladder.brake.idle'));
 }
 
 const RESUME_CAUSE: Record<ResumeCause, (view: PressureView) => string> = {
-  otherFinished: () => 'o outro trabalho terminou',
-  memoryCalm: (view) => `a memória caiu abaixo de ${formatPct(view.thresholds.attentionPct)}%`,
-  owner: () => 'você retomou',
-  ceiling: () => 'chegou à pausa máxima',
+  otherFinished: () => t('ladder.resume_cause.other_finished'),
+  memoryCalm: (view) => t('ladder.resume_cause.memory_calm', { pct: formatPct(view.thresholds.attentionPct) }),
+  owner: () => t('ladder.resume_cause.owner'),
+  ceiling: () => t('ladder.resume_cause.ceiling'),
 };
 
 /** O degrau 2: pausado (com a contagem até o teto), proposta pedindo o dono, retomado ou parado (AC-PG-13). */
@@ -132,54 +141,62 @@ function pauseStep(view: PressureView, nowMs: number): StepState {
   if (pause.paused) {
     const p = pause.paused;
     const until = [
-      `Retoma em ${formatCountdown(p.untilMs - nowMs)}`,
-      p.other ? `quando ${p.other.label} terminar` : null,
-      p.resumeOnMemory ? `quando a memória cair abaixo de ${formatPct(view.thresholds.attentionPct)}%` : null,
+      t('ladder.pause.resumes_in', { countdown: formatCountdown(p.untilMs - nowMs) }),
+      p.other ? t('ladder.pause.when_other', { label: p.other.label }) : null,
+      p.resumeOnMemory ? t('ladder.pause.when_memory', { pct: formatPct(view.thresholds.attentionPct) }) : null,
     ]
       .filter(Boolean)
-      .join(', ou ');
+      .join(t('ladder.join_or_comma'));
     return {
       status: 'active',
-      chip: { text: 'pausado', tone: 'zinco' },
-      state: `${treeName(p.tree)} pausado às ${formatClock(p.atMs)}. ${until}.`,
-      action: { kind: 'resume', label: 'Retomar agora', treeId: p.tree.id },
+      chip: { text: t('ladder.chip.paused'), tone: 'zinco' },
+      state: t('ladder.pause.paused', { name: treeName(p.tree), clock: formatClock(p.atMs), until }),
+      action: { kind: 'resume', label: t('ladder.action.resume_now'), treeId: p.tree.id },
       note: sessionNote(view, p.tree.id),
     };
   }
   if (pause.proposal) {
-    const list = heavy.map((tree) => `${tree.label} (${tree.project})`).join(' e ');
+    const list = joinAnd(heavy.map((tree) => `${tree.label} (${tree.project})`));
     return {
       status: 'waiting',
-      chip: { text: 'pede você', tone: 'warn' },
-      state: `${heavy.length} trabalhos pesados: ${list}. Pausar o mais novo deixa o outro terminar.`,
-      action: { kind: 'ask-pause', label: `Pausar ${pause.proposal.tree.label}…`, proposal: pause.proposal },
+      chip: { text: t('ladder.chip.needs_you'), tone: 'warn' },
+      state: t('ladder.pause.proposal', { count: heavy.length, list }),
+      action: { kind: 'ask-pause', label: t('ladder.action.pause_tree', { label: pause.proposal.tree.label }), proposal: pause.proposal },
     };
   }
   if (pause.resumed) {
     const r = pause.resumed;
-    return idle(`${treeName(r.tree)} retomado às ${formatClock(r.atMs)}: ${RESUME_CAUSE[r.cause](view)}. Não volta a ser pausado neste episódio.`);
+    return idle(
+      t('ladder.pause.resumed', { name: treeName(r.tree), clock: formatClock(r.atMs), cause: RESUME_CAUSE[r.cause](view) }),
+    );
   }
   if (heavy.length >= 2) {
-    return idle(isPressured(view) ? `${heavy.length} trabalhos pesados sob pressão.` : `${heavy.length} trabalhos pesados, mas sem pressão: nada a pausar.`);
+    return idle(
+      isPressured(view)
+        ? t('ladder.pause.heavy_pressured', { count: heavy.length })
+        : t('ladder.pause.heavy_calm', { count: heavy.length }),
+    );
   }
-  return idle(heavy.length === 1 ? 'Só um trabalho pesado rodando: pausar não ajudaria.' : 'Nenhum trabalho pesado rodando.');
+  return idle(heavy.length === 1 ? t('ladder.pause.one_heavy') : t('ladder.pause.no_heavy'));
 }
 
 function killLabel(candidates: StaleCandidate[]): string {
-  return candidates.length === 1 ? `Encerrar ${candidates[0].tree.label}…` : `Encerrar os ${candidates.length}…`;
+  return candidates.length === 1
+    ? t('ladder.action.kill_tree', { label: candidates[0].tree.label })
+    : t('ladder.action.kill_n', { count: candidates.length });
 }
 
 /** O degrau 3: feito no episódio, candidatos sob pressão pedindo o dono, guardados ou nenhum (AC-PG-14). */
 function staleStep(view: PressureView): StepState {
   const { candidates, done } = view.ladder.stale;
   if (done) {
-    const names = done.trees.map(treeName).join(' e ');
-    const count = done.trees.length === 1 ? '1 encerrado' : `${done.trees.length} encerrados`;
+    const names = joinAnd(done.trees.map(treeName));
+    const count = t('ladder.killed_count', { count: done.trees.length });
     const noted = done.trees.map((tree) => sessionNote(view, tree.id)).find(Boolean) ?? null;
     return {
       status: 'done',
-      chip: { text: 'feito', tone: 'ok' },
-      state: `${count} às ${formatClock(done.atMs)}: ${names}. ${formatGb(done.freedBytes)} devolvidos.`,
+      chip: { text: t('ladder.chip.done'), tone: 'ok' },
+      state: t('ladder.stale.done', { count, clock: formatClock(done.atMs), names, gb: formatGb(done.freedBytes) }),
       action: null,
       note: noted,
     };
@@ -188,23 +205,40 @@ function staleStep(view: PressureView): StepState {
   if (candidates.length > 0 && isPressured(view)) {
     return {
       status: 'waiting',
-      chip: { text: 'pede você', tone: 'warn' },
-      state: `${candidates.map((c) => treeName(c.tree)).join(' e ')}: ${formatGb(bytes)} sem dono vivo no Play.`,
+      chip: { text: t('ladder.chip.needs_you'), tone: 'warn' },
+      state: t('ladder.stale.candidates', { names: joinAnd(candidates.map((c) => treeName(c.tree))), gb: formatGb(bytes) }),
       action: { kind: 'ask-kill-stale', label: killLabel(candidates), candidates },
     };
   }
   if (candidates.length > 0) {
-    const noun = candidates.length === 1 ? 'candidato guardado' : 'candidatos guardados';
-    return idle(`${candidates.length} ${noun} (${formatGb(bytes)}). Só age sob pressão.`);
+    return idle(t('ladder.stale.kept', { count: candidates.length, gb: formatGb(bytes) }));
   }
-  return idle('Nenhum órfão, esquecido ou duplicado.');
+  return idle(t('ladder.stale.none'));
 }
 
 /** Por que esse é o alvo: o que mais cresce, o maior ou o processo em laço sob o teto. */
 function targetWhy(target: EmergencyTarget): string {
-  if (target.process) return 'Ocupa sozinho um núcleo há 10 min sem ler nem gravar em disco, sob o teto de 50% da CPU.';
-  if (target.growthMbPerMin > 1) return `É o que mais cresce: +${Math.round(target.growthMbPerMin)} MB/min.`;
-  return `É o trabalho pesado que mais usa memória (${formatGb(target.memoryBytes)}).`;
+  if (target.process) return t('ladder.target_why.process');
+  if (target.growthMbPerMin > 1) return t('ladder.target_why.growth', { growth: Math.round(target.growthMbPerMin) });
+  return t('ladder.target_why.largest', { gb: formatGb(target.memoryBytes) });
+}
+
+/** Step 4 after an emergency kill: the target, memory returned, memory before/after and the episode limit. */
+function killedState(view: PressureView, k: EmergencyKill): StepState {
+  const memory =
+    k.memoryBeforePct !== null && k.memoryAfterPct !== null
+      ? ` ${t('ladder.emergency.memory_change', { before: formatPct(k.memoryBeforePct), after: formatPct(k.memoryAfterPct) })}`
+      : '';
+  const freed = k.target.memoryBytes > 0 ? ` ${t('ladder.emergency.freed', { gb: formatGb(k.target.memoryBytes) })}` : '';
+  const limit = view.emergency.limitReached ? ` ${t('ladder.emergency.limit')}` : '';
+  const killed = t('ladder.emergency.killed', { name: targetName(k.target), project: k.target.tree.project, clock: formatClock(k.atMs) });
+  return {
+    status: 'done',
+    chip: { text: t('ladder.chip.done'), tone: 'ok' },
+    state: `${killed}${freed}${memory}${limit}`,
+    action: null,
+    note: sessionNote(view, k.target.tree.id),
+  };
 }
 
 /**
@@ -214,78 +248,70 @@ function targetWhy(target: EmergencyTarget): string {
  */
 function emergencyStep(view: PressureView, nowMs: number): StepState {
   const e = view.emergency;
-  const t = view.thresholds;
+  const limits = view.thresholds;
   if (e.countdown) {
     const c = e.countdown;
     return {
       status: 'firing',
-      chip: { text: 'disparada', tone: 'crit' },
-      state: `Encerrando ${targetName(c.target)} · ${c.target.tree.project} em ${secondsLeft(c, nowMs)} s. ${targetWhy(c.target)}`,
-      action: { kind: 'cancel-emergency', label: 'Cancelar' },
-      secondary: { kind: 'kill-now', label: 'Encerrar agora' },
+      chip: { text: t('ladder.chip.firing'), tone: 'crit' },
+      state: t('ladder.emergency.countdown', {
+        name: targetName(c.target),
+        project: c.target.tree.project,
+        seconds: secondsLeft(c, nowMs),
+        why: targetWhy(c.target),
+      }),
+      action: { kind: 'cancel-emergency', label: t('ladder.action.cancel') },
+      secondary: { kind: 'kill-now', label: t('ladder.action.kill_now') },
     };
   }
   if (e.refused && e.kind) {
     return {
       status: 'waiting',
-      chip: { text: 'recusado', tone: 'crit' },
-      state: `Não deu para encerrar ${treeName(e.refused.target)}: ${e.refused.reason}. O app não troca de alvo.`,
+      chip: { text: t('ladder.chip.refused'), tone: 'crit' },
+      state: t('ladder.emergency.refused', { name: treeName(e.refused.target), reason: e.refused.reason }),
       action: null,
     };
   }
-  if (e.lastKill) {
-    const k = e.lastKill;
-    const memory =
-      k.memoryBeforePct !== null && k.memoryAfterPct !== null
-        ? ` A memória foi de ${formatPct(k.memoryBeforePct)}% para ${formatPct(k.memoryAfterPct)}%.`
-        : '';
-    const freed = k.target.memoryBytes > 0 ? ` ${formatGb(k.target.memoryBytes)} devolvidos.` : '';
-    const limit = e.limitReached ? ' Foram 3 encerramentos neste episódio: o app parou de encerrar.' : '';
-    return {
-      status: 'done',
-      chip: { text: 'feito', tone: 'ok' },
-      state: `${targetName(k.target)} · ${k.target.tree.project} encerrado às ${formatClock(k.atMs)}.${freed}${memory}${limit}`,
-      action: null,
-      note: sessionNote(view, k.target.tree.id),
-    };
-  }
+  if (e.lastKill) return killedState(view, e.lastKill);
   if (e.nothingToKill) {
-    const outside = e.outsideTop ? ` O que mais usa memória está fora do Play: ${outsideLabel(e.outsideTop)} (${formatGb(e.outsideTop.memoryBytes)}).` : '';
+    const outside = e.outsideTop
+      ? ` ${t('ladder.emergency.outside_top', { label: outsideLabel(e.outsideTop), gb: formatGb(e.outsideTop.memoryBytes) })}`
+      : '';
     return {
       status: 'waiting',
-      chip: { text: 'nada a encerrar', tone: 'warn' },
-      state: `Emergência, mas nada que o app possa encerrar: nenhum trabalho pesado do Play fora do "nunca tocar".${outside}`,
+      chip: { text: t('ladder.chip.nothing_to_kill'), tone: 'warn' },
+      state: `${t('ladder.emergency.nothing_to_kill')}${outside}`,
       action: null,
     };
   }
   if (e.cap) {
     return {
       status: 'active',
-      chip: { text: 'teto de CPU', tone: 'zinco' },
-      state: `${treeName(e.cap.tree)} limitado a 50% da CPU desde ${formatClock(e.cap.atMs)}. Sai quando a CPU ficar 60 s fora da saturação.`,
-      action: { kind: 'uncap', label: 'Desfazer', treeId: e.cap.tree.id },
+      chip: { text: t('ladder.chip.cpu_cap'), tone: 'zinco' },
+      state: t('ladder.emergency.cap', { name: treeName(e.cap.tree), clock: formatClock(e.cap.atMs) }),
+      action: { kind: 'uncap', label: t('ladder.action.undo'), treeId: e.cap.tree.id },
     };
   }
   if (e.cancelled && nowMs < e.cancelled.rearmAtMs) {
     return {
       status: 'waiting',
-      chip: { text: 'cancelada', tone: 'warn' },
-      state: `Emergência cancelada por você às ${formatClock(e.cancelled.atMs)}. Arma de novo às ${formatClock(e.cancelled.rearmAtMs)} se continuar.`,
+      chip: { text: t('ladder.chip.cancelled'), tone: 'warn' },
+      state: t('ladder.emergency.cancelled', { clock: formatClock(e.cancelled.atMs), rearm: formatClock(e.cancelled.rearmAtMs) }),
       action: null,
     };
   }
   if (isPressured(view)) {
     const culprit = e.culprit;
-    const target = culprit ? `${targetName(culprit)} · ${culprit.tree.project}` : 'nenhum';
-    const skipped = e.skipped ? ` Não encerrou às ${formatClock(e.skipped.atMs)}: ${e.skipped.reason}.` : '';
+    const target = culprit ? `${targetName(culprit)} · ${culprit.tree.project}` : t('ladder.emergency.no_target');
+    const skipped = e.skipped ? ` ${t('ladder.emergency.skipped', { clock: formatClock(e.skipped.atMs), reason: e.skipped.reason })}` : '';
     return {
       status: 'armed',
-      chip: { text: 'armada', tone: 'crit' },
-      state: `Dispara com ${formatPct(t.emergencyPct)}% por 10 s, ou se a escada acabar e a memória continuar subindo. Alvo agora: ${target}.${skipped}`,
+      chip: { text: t('ladder.chip.armed'), tone: 'crit' },
+      state: `${t('ladder.emergency.armed', { pct: formatPct(limits.emergencyPct), target })}${skipped}`,
       action: null,
     };
   }
-  return idle(`Desarmada: memória abaixo de ${formatPct(t.criticalPct)}%.`);
+  return idle(t('ladder.emergency.disarmed', { pct: formatPct(limits.criticalPct) }));
 }
 
 /**
@@ -294,38 +320,34 @@ function emergencyStep(view: PressureView, nowMs: number): StepState {
  */
 export function ladderSteps(view: PressureView, nowMs: number = view.readAtMs): LadderStep[] {
   const stopped = view.sampleError !== null || view.processesError !== null;
-  const stoppedText = view.sampleError
-    ? 'Parada: sem leitura de memória e CPU, nada é feito.'
-    : 'Parada até a próxima leitura boa dos processos.';
+  const stoppedText = view.sampleError ? t('ladder.stopped.no_sample') : t('ladder.stopped.no_processes');
   const stoppedState = idle(stoppedText);
   const pause = pauseStep(view, nowMs);
   const maxMins = view.ladder.pause.maxMins;
   return [
     {
       n: 1,
-      title: 'Freio',
-      what: 'Prioridade abaixo do normal e Efficiency mode na árvore que mais pesa. Não perde trabalho.',
+      title: t('ladder.step1.title'),
+      what: t('ladder.step1.what'),
       ...(stopped && view.ladder.brake.status === 'idle' ? stoppedState : brakeStep(view)),
     },
     {
       n: 2,
-      title: 'Pausa',
-      what: `Com dois trabalhos pesados ao mesmo tempo, congela o mais novo até o outro terminar. No máximo ${maxMins} min.`,
+      title: t('ladder.step2.title'),
+      what: t('ladder.step2.what', { max: maxMins }),
       ...(stopped && pause.status !== 'active' ? stoppedState : pause),
     },
     {
       n: 3,
-      title: 'Órfãos e esquecidos',
-      what: 'Encerra processos do Play sem dono vivo: órfãos, dev servers esquecidos e cópias duplicadas.',
+      title: t('ladder.step3.title'),
+      what: t('ladder.step3.what'),
       ...(stopped ? stoppedState : staleStep(view)),
     },
     {
       n: 4,
-      title: 'Emergência',
-      what: view.awayMode
-        ? 'Encerra o trabalho que está travando a máquina e avisa a sessão que o iniciou. No modo ausente, na hora.'
-        : 'Encerra o trabalho que está travando a máquina e avisa a sessão que o iniciou. Com você no PC, há 15 s para cancelar.',
-      ...(view.sampleError ? idle('Desarmada: sem leitura de memória e CPU.') : emergencyStep(view, nowMs)),
+      title: t('ladder.step4.title'),
+      what: view.awayMode ? t('ladder.step4.what_away') : t('ladder.step4.what_present'),
+      ...(view.sampleError ? idle(t('ladder.emergency.disarmed_no_sample')) : emergencyStep(view, nowMs)),
     },
   ];
 }
@@ -365,21 +387,23 @@ export interface ModalText {
 /** "Pausar {comando} em {projeto}?": até quando, o teto e que o agente vê o comando parado (AC-PG-13). */
 export function pauseModalText(request: PauseRequest, view: PressureView): ModalText {
   const until = [
-    request.other ? `${request.other.label} em ${request.other.project} terminar` : 'você retomar',
-    request.resumeOnMemory ? `a memória cair abaixo de ${formatPct(view.thresholds.attentionPct)}%` : null,
+    request.other
+      ? t('ladder.pause_modal.until_other', { label: request.other.label, project: request.other.project })
+      : t('ladder.pause_modal.until_you'),
+    request.resumeOnMemory ? t('ladder.pause_modal.until_memory', { pct: formatPct(view.thresholds.attentionPct) }) : null,
   ]
     .filter(Boolean)
-    .join(' ou ');
+    .join(t('ladder.join_or'));
   const growth = Math.round(request.growthMbPerMin);
   return {
-    title: `Pausar ${request.tree.label} em ${request.tree.project}?`,
-    consequence: `Fica congelado até ${until}, por no máximo ${view.ladder.pause.maxMins} min. Nesse tempo, o agente que rodou o comando vê o comando parado.`,
-    confirmLabel: 'Pausar',
+    title: t('ladder.pause_modal.title', { label: request.tree.label, project: request.tree.project }),
+    consequence: t('ladder.pause_modal.consequence', { until, max: view.ladder.pause.maxMins }),
+    confirmLabel: t('ladder.action.pause'),
     rows: [
-      { label: 'Memória agora', value: view.sample ? `${formatPct(view.sample.memoryPct)}%` : '—' },
+      { label: t('ladder.pause_modal.memory_now'), value: view.sample ? `${formatPct(view.sample.memoryPct)}%` : '—' },
       {
-        label: 'Na hora, libera',
-        value: growth > 0 ? `0 GB: só para o crescimento de +${growth} MB/min` : '0 GB: só para a CPU e o crescimento',
+        label: t('ladder.pause_modal.frees_now'),
+        value: growth > 0 ? t('ladder.pause_modal.frees_growth', { growth }) : t('ladder.pause_modal.frees_cpu'),
         tone: 'quar',
       },
     ],
@@ -392,9 +416,9 @@ export function killStaleModalText(candidates: StaleCandidate[]): ModalText {
   const bytes = candidates.reduce((sum, c) => sum + c.memoryBytes, 0);
   const n = candidates.length;
   return {
-    title: n === 1 ? 'Encerrar 1 processo sem dono vivo?' : `Encerrar ${n} processos sem dono vivo?`,
-    consequence: `Não dá para desfazer. ${n === 1 ? 'Ele não tem' : 'Nenhum deles tem'} terminal vivo do Play. Devolve ${formatGb(bytes)}.`,
-    confirmLabel: n === 1 ? 'Encerrar' : `Encerrar os ${n}`,
+    title: t('ladder.kill_stale_modal.title', { count: n }),
+    consequence: t('ladder.kill_stale_modal.consequence', { count: n, gb: formatGb(bytes) }),
+    confirmLabel: n === 1 ? t('ladder.action.kill') : t('ladder.action.kill_n_confirm', { count: n }),
     rows: [],
     list: candidates.map((c) => `${treeName(c.tree)} · ${formatGb(c.memoryBytes)} · ${c.mark.reason}`),
   };
@@ -402,17 +426,23 @@ export function killStaleModalText(candidates: StaleCandidate[]): ModalText {
 
 /** "Encerrar {comando} em {projeto}?" do detalhe: em trabalho de agente, o passo falha (AC-PG-16). */
 export function killTreeModalText(tree: WorkTree): ModalText {
-  const isAgentWork = tree.origin !== null && tree.origin.includes('sessão');
+  const isAgentWork = tree.originKind === 'agent';
   const consequence = tree.stale
-    ? `Não dá para desfazer. ${tree.stale.reason.charAt(0).toUpperCase()}${tree.stale.reason.slice(1)}.`
+    ? t('ladder.kill_modal.stale', { reason: `${tree.stale.reason.charAt(0).toUpperCase()}${tree.stale.reason.slice(1)}` })
     : isAgentWork
-      ? `É trabalho ativo de um agente: o passo dele vai falhar. O app avisa ${tree.origin} com o motivo.`
-      : 'Não dá para desfazer. É trabalho ativo: o comando para no meio.';
+      ? t('ladder.kill_modal.agent', { origin: tree.origin ?? '' })
+      : t('ladder.kill_modal.active');
   return {
-    title: `Encerrar ${tree.label} em ${tree.project}?`,
+    title: t('ladder.kill_modal.title', { label: tree.label, project: tree.project }),
     consequence,
-    confirmLabel: 'Encerrar',
-    rows: [{ label: 'Devolve', value: `${formatGb(tree.memoryBytes)} · ${tree.processCount} processos`, tone: 'kill' }],
+    confirmLabel: t('ladder.action.kill'),
+    rows: [
+      {
+        label: t('ladder.kill_modal.returns'),
+        value: t('ladder.kill_modal.returns_value', { gb: formatGb(tree.memoryBytes), count: tree.processCount }),
+        tone: 'kill',
+      },
+    ],
     list: [],
   };
 }

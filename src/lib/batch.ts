@@ -2,6 +2,7 @@
 // Funções puras, testadas em `batch.test.ts`.
 import type { BatchItemView, BatchStatus, BatchView, ItemStep, ScanTrigger } from './api';
 import { displayPath, formatBytes } from './format';
+import { t } from './i18n.svelte';
 
 /** Caminho do item como a tela mostra (com o recorte dos itens agregados). */
 export function batchItemTitle(item: BatchItemView): string {
@@ -10,13 +11,13 @@ export function batchItemTitle(item: BatchItemView): string {
 }
 
 const STEP_TEXT: Record<ItemStep, (item: BatchItemView) => string> = {
-  revalidating: () => 'conferindo de novo',
-  deleting: () => 'apagando',
-  command: (item) => `rodando ${item.via ?? 'o comando'}`,
-  elevating: () => 'pedindo permissão de administrador',
-  copying: () => 'copiando para o D:',
-  verifying: () => 'verificando a cópia',
-  deletingSource: () => 'apagando a origem',
+  revalidating: () => t('batch.step.revalidating'),
+  deleting: () => t('batch.step.deleting'),
+  command: (item) => (item.via ? t('batch.step.command', { via: item.via }) : t('batch.step.command_unknown')),
+  elevating: () => t('batch.step.elevating'),
+  copying: () => t('batch.step.copying'),
+  verifying: () => t('batch.step.verifying'),
+  deletingSource: () => t('batch.step.deleting_source'),
 };
 
 /** Posição de cada passo em `itemSteps` (conferir é 0). */
@@ -34,27 +35,28 @@ const STEP_INDEX: Record<ItemStep, number> = {
 export function itemStatusText(item: BatchItemView): string {
   switch (item.status) {
     case 'waiting':
-      return 'na fila';
+      return t('batch.status.waiting');
     case 'running':
-      return item.step ? STEP_TEXT[item.step](item) : 'conferindo de novo';
+      return item.step ? STEP_TEXT[item.step](item) : t('batch.step.revalidating');
     case 'done':
-      if (item.action === 'command') return `limpo por ${item.via ?? 'comando'}`;
-      return item.action === 'quarantine' ? 'na quarentena' : 'apagado';
+      if (item.action === 'command') return item.via ? t('batch.status.done_command', { via: item.via }) : t('batch.status.done_command_unknown');
+      return t(item.action === 'quarantine' ? 'batch.status.quarantined' : 'batch.status.deleted');
     case 'skipped':
-      return `pulado: ${item.reason ?? ''}`;
+      return t('batch.status.skipped', { reason: item.reason ?? '' });
     case 'failed':
-      return `falhou: ${item.reason ?? ''}`;
+      return t('batch.status.failed', { reason: item.reason ?? '' });
     case 'notProcessed':
-      return `não processado: ${item.reason ?? ''}`;
+      return t('batch.status.not_processed', { reason: item.reason ?? '' });
   }
 }
 
 /** Passos mostrados sob o item: conferir e a ação. */
 export function itemSteps(item: BatchItemView): string[] {
-  if (item.action === 'command') return ['conferir', item.via ?? 'comando'];
-  if (item.action === 'elevated') return ['conferir', 'UAC', 'apagar'];
-  if (item.action === 'quarantine') return ['conferir', 'copiar', 'verificar', 'apagar origem'];
-  return ['conferir', 'apagar'];
+  const check = t('batch.steps.check');
+  if (item.action === 'command') return [check, item.via ?? t('batch.steps.command')];
+  if (item.action === 'elevated') return [check, 'UAC', t('batch.steps.delete')];
+  if (item.action === 'quarantine') return [check, t('batch.steps.copy'), t('batch.steps.verify'), t('batch.steps.delete_source')];
+  return [check, t('batch.steps.delete')];
 }
 
 /** Índice do passo atual em `itemSteps` (todos feitos quando o item terminou). */
@@ -67,21 +69,22 @@ export function itemStepIndex(item: BatchItemView): number {
 /** Tamanho do item: o medido quando terminou; antes disso, a estimativa (AC-27). */
 export function itemSizeText(item: BatchItemView): string {
   if (item.status === 'done' && item.freedBytes !== null) return formatBytes(item.freedBytes);
-  if (item.action === 'command') return `até ${formatBytes(item.estimatedBytes)}`;
+  if (item.action === 'command') return t('batch.size_up_to', { size: formatBytes(item.estimatedBytes) });
   return formatBytes(item.estimatedBytes);
 }
 
 /** Linha do item no modal: o que acontece com ele e, no item por comando, a linha de comando (AC-23). */
 export function proposalLine(item: BatchItemView): string {
+  const title = batchItemTitle(item);
   switch (item.action) {
     case 'command':
-      return `comando · ${item.commandLine ?? item.via ?? ''} · até ${formatBytes(item.estimatedBytes)} (estimativa)`;
+      return t('batch.proposal.command', { command: item.commandLine ?? item.via ?? '', size: formatBytes(item.estimatedBytes) });
     case 'elevated':
-      return `apagar com permissão de administrador · ${batchItemTitle(item)}`;
+      return t('batch.proposal.elevated', { title });
     case 'quarantine':
-      return `${item.demotedByAi ? 'quarentena (rebaixado pela IA)' : 'quarentena'} · ${batchItemTitle(item)}`;
+      return t(item.demotedByAi ? 'batch.proposal.quarantine_demoted' : 'batch.proposal.quarantine', { title });
     default:
-      return `apagar · ${batchItemTitle(item)}`;
+      return t('batch.proposal.delete', { title });
   }
 }
 
@@ -116,28 +119,30 @@ export function leftCount(counts: BatchCounts): number {
   return counts.skipped + counts.failed + counts.notProcessed;
 }
 
+/** Gatilho do lote no Histórico, no idioma em uso (getters: acompanham a troca). */
 export const TRIGGER_LABEL: Record<ScanTrigger, string> = {
-  manual: 'análise pedida por você · confirmada por você',
-  warning: 'análise automática no aviso · confirmada por você',
-  critical: 'análise automática no crítico · confirmada por você',
+  get manual() {
+    return t('batch.trigger.manual');
+  },
+  get warning() {
+    return t('batch.trigger.warning');
+  },
+  get critical() {
+    return t('batch.trigger.critical');
+  },
 };
 
 /** Rótulo do resultado do lote. */
 export function batchOutcomeLabel(view: BatchView): string {
-  const statusLabel: Partial<Record<BatchStatus, string>> = {
-    cancelled: 'cancelada por você',
-    interrupted: 'interrompida',
+  const statusKey: Partial<Record<BatchStatus, string>> = {
+    cancelled: 'batch.outcome.cancelled',
+    interrupted: 'batch.outcome.interrupted',
   };
-  const label = statusLabel[view.status];
-  if (label) return label;
-  return leftCount(batchCounts(view)) > 0 ? 'concluída com itens pulados' : 'concluída';
+  const key = statusKey[view.status];
+  if (key) return t(key);
+  return t(leftCount(batchCounts(view)) > 0 ? 'batch.outcome.done_with_skipped' : 'batch.outcome.done');
 }
 
 export function isBatchRunning(view: BatchView | null): boolean {
   return view?.status === 'running';
-}
-
-/** Plural simples dos textos da tela: `1 item`, `3 itens`. */
-export function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
 }

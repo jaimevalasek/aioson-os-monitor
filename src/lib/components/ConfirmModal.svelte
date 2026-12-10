@@ -3,6 +3,7 @@
   // consequência que diz se dá para desfazer, botão com o verbo e "Cancelar". O foco fica preso,
   // começa no "Cancelar" e volta ao controle de origem; Esc e o clique fora cancelam.
   import { onMount, type Snippet } from 'svelte';
+  import { t } from '$lib/i18n.svelte';
 
   interface Props {
     title: string;
@@ -36,7 +37,7 @@
     isBusy = false,
     isConfirmDisabled = false,
     dataId = 'confirm-modal',
-    cancelLabel = 'Cancelar',
+    cancelLabel,
     isCancelHidden = false,
     onConfirm,
     onCancel,
@@ -106,7 +107,7 @@
       {#if secondary}{@render secondary()}{:else}<span class="intent-line voice-human">{intent}</span>{/if}
       <div class="right">
         {#if !isCancelHidden}
-          <button class="btn" type="button" data-aioson-id="confirm-cancel" bind:this={cancelButton} onclick={onCancel}>{cancelLabel}</button>
+          <button class="btn" type="button" data-aioson-id="confirm-cancel" bind:this={cancelButton} onclick={onCancel}>{cancelLabel ?? t('confirm.cancel')}</button>
         {/if}
         <button
           class="btn {tone}"

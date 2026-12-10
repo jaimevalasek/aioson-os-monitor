@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
+use crate::i18n;
 use crate::scan::Candidate;
 use crate::scan::catalog::Category;
 use crate::settings::AiProvider;
@@ -150,20 +151,20 @@ pub struct ReviewRequest<'a> {
 pub fn failure_text(provider: AiProvider, failure: &ProviderFailure, timeout: Duration) -> String {
     let name = provider_name(provider);
     match failure {
-        ProviderFailure::NotInstalled => format!("o {name} não está instalado"),
-        ProviderFailure::TimedOut => format!("o {name} passou de {} s sem responder", timeout.as_secs()),
-        ProviderFailure::Cancelled => "uma análise nova substituiu esta revisão".to_string(),
-        ProviderFailure::Failed(detail) if detail.is_empty() => format!("o {name} falhou"),
-        ProviderFailure::Failed(detail) => format!("o {name} falhou ({detail})"),
+        ProviderFailure::NotInstalled => i18n::t_with("ai.failure.not_installed", &[("name", &name)]),
+        ProviderFailure::TimedOut => i18n::t_with("ai.failure.timed_out", &[("name", &name), ("secs", &timeout.as_secs())]),
+        ProviderFailure::Cancelled => i18n::t("ai.failure.cancelled"),
+        ProviderFailure::Failed(detail) if detail.is_empty() => i18n::t_with("ai.failure.failed", &[("name", &name)]),
+        ProviderFailure::Failed(detail) => i18n::t_with("ai.failure.failed_detail", &[("name", &name), ("detail", detail)]),
     }
 }
 
 pub fn response_failure_text(provider: AiProvider, error: &ResponseError) -> String {
     let name = provider_name(provider);
     match error {
-        ResponseError::ToolCall(_) => format!("a resposta do {name} registrou chamada de ferramenta e foi descartada"),
-        ResponseError::Cli(detail) => format!("o {name} devolveu um erro ({detail})"),
-        ResponseError::Unreadable | ResponseError::Schema(_) => format!("a resposta do {name} não passou no schema"),
+        ResponseError::ToolCall(_) => i18n::t_with("ai.failure.tool_call", &[("name", &name)]),
+        ResponseError::Cli(detail) => i18n::t_with("ai.failure.cli_error", &[("name", &name), ("detail", detail)]),
+        ResponseError::Unreadable | ResponseError::Schema(_) => i18n::t_with("ai.failure.schema", &[("name", &name)]),
     }
 }
 
@@ -171,9 +172,9 @@ pub fn response_failure_text(provider: AiProvider, error: &ResponseError) -> Str
 pub fn unavailable_reason(attempts: &[Attempt]) -> String {
     let parts: Vec<&str> = attempts.iter().filter_map(|a| a.failure.as_deref()).collect();
     let sentence = match parts.as_slice() {
-        [] => "Nenhum provedor respondeu".to_string(),
+        [] => i18n::t("ai.failure.none_answered"),
         [only] => (*only).to_string(),
-        [first @ .., last] => format!("{} e {last}", first.join(", ")),
+        [first @ .., last] => i18n::t_with("ai.failure.join", &[("list", &first.join(", ")), ("last", last)]),
     };
     let mut chars = sentence.chars();
     let capitalized = chars.next().map(|c| c.to_uppercase().collect::<String>() + chars.as_str()).unwrap_or_default();

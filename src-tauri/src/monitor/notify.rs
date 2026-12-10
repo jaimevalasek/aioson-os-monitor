@@ -10,6 +10,7 @@ use super::tray;
 use crate::app_state::AppState;
 use crate::batch::BatchOrigin;
 use crate::history;
+use crate::i18n::{decimal, t, t_count, t_with, threshold};
 use crate::pressure::service::PressureState;
 use crate::scan::ScanReport;
 
@@ -19,9 +20,6 @@ pub const LATER_ACTION: &str = "later";
 const AUTO_CLEAN_TYPE: &str = "auto-clean";
 pub const HISTORY_ACTION: &str = "history";
 const HISTORY_ROUTE: &str = "/history";
-/// O fim da frase da notificação de crítico, com a limpeza automática desligada e ligada.
-pub const NOTHING_WITHOUT_YOU: &str = "Nada é apagado sem você.";
-pub const ONLY_REGENERABLE_ALONE: &str = "Só o regenerável que nada está usando sai sozinho; o resto espera você.";
 /// Clique no corpo da notificação, como o plugin informa.
 const TAP_ACTION: &str = "tap";
 const REVIEW_ROUTE: &str = "/review";
@@ -49,41 +47,35 @@ impl ListState {
     }
 }
 
-/// GB com uma casa e vírgula decimal ("3,8"); limites inteiros sem casa ("5").
-pub fn gb_text(value_gb: f64) -> String {
-    if value_gb.fract() == 0.0 {
-        format!("{value_gb:.0}")
-    } else {
-        format!("{value_gb:.1}").replace('.', ",")
-    }
+/// GB com uma casa no formato do idioma ("3,8" / "3.8").
+fn gb_of_bytes(bytes: u64) -> String {
+    decimal(bytes as f64 / BYTES_PER_GB, 1)
 }
 
 /// Título e texto da notificação (AC-02); `auto_clean` é a limpeza automática ligada (AC-PG-54).
 pub fn critical_message(free_bytes: u64, critical_gb: f64, list: ListState, auto_clean: bool) -> (String, String) {
-    let title = format!("C: abaixo de {} GB", gb_text(critical_gb));
-    let free = format!("{:.1}", free_bytes as f64 / BYTES_PER_GB).replace('.', ",");
+    let title = t_with("notify.critical.title", &[("gb", &threshold(critical_gb))]);
+    let free = gb_of_bytes(free_bytes);
     let list_line = match list {
-        ListState::Scanning => "A análise está rodando e a lista de limpeza fica pronta em instantes.".to_string(),
-        ListState::Ready { count: 0, .. } => "A lista de limpeza está pronta, sem itens pré-marcados.".to_string(),
+        ListState::Scanning => t("notify.critical.list_scanning"),
+        ListState::Ready { count: 0, .. } => t("notify.critical.list_empty"),
         ListState::Ready { count, bytes } => {
-            let items = if count == 1 { "1 item".to_string() } else { format!("{count} itens") };
-            let gb = format!("{:.1}", bytes as f64 / BYTES_PER_GB).replace('.', ",");
-            format!("A lista de limpeza está pronta: {gb} GB em {items}.")
+            let items = t_count("notify.critical.items", count as u64, &[]);
+            let gb = gb_of_bytes(bytes);
+            t_with("notify.critical.list_ready", &[("gb", &gb), ("items", &items)])
         }
-        ListState::Missing => "Abra a revisão para analisar o C:.".to_string(),
+        ListState::Missing => t("notify.critical.list_missing"),
     };
-    let safety = if auto_clean { ONLY_REGENERABLE_ALONE } else { NOTHING_WITHOUT_YOU };
-    (title, format!("{free} GB livres. {list_line} {safety}"))
+    let safety =
+        t(if auto_clean { "notify.critical.only_regenerable_alone" } else { "notify.critical.nothing_without_you" });
+    (title, t_with("notify.critical.body", &[("free", &free), ("list", &list_line), ("safety", &safety)]))
 }
 
 /// Título e texto do fim de um lote automático (AC-PG-45).
 pub fn auto_clean_message(freed_bytes: u64, done_count: usize) -> (String, String) {
-    let gb = format!("{:.1}", freed_bytes as f64 / BYTES_PER_GB).replace('.', ",");
-    let items = if done_count == 1 { "1 item regenerável saiu".to_string() } else { format!("{done_count} itens regeneráveis saíram") };
-    (
-        format!("Limpeza automática: {gb} GB liberados"),
-        format!("{items} do C: sem confirmação. Incertos e protegidos continuam com você."),
-    )
+    let gb = gb_of_bytes(freed_bytes);
+    let items = t_count("notify.auto_clean.items", done_count as u64, &[]);
+    (t_with("notify.auto_clean.title", &[("gb", &gb)]), t_with("notify.auto_clean.body", &[("items", &items)]))
 }
 
 /// A rota do Histórico filtrada no último lote automático (o "Ver no Histórico" da notificação).
@@ -94,20 +86,26 @@ pub fn last_auto_clean_route(batches: &[crate::batch::BatchView]) -> String {
     }
 }
 
-/// Registra os botões e o que cada um faz. Precisa rodar antes da primeira notificação.
-pub fn init(app: &AppHandle) -> tauri_plugin_notification::Result<()> {
-    let notification = app.notification();
-    notification.register_action_types(vec![
+/// Os botões no idioma em uso. Registrar de novo substitui os anteriores: as notificações novas saem
+/// com os rótulos novos e os ids (o que cada botão faz) não mudam (AC-app-i18n-05).
+pub fn register_actions(app: &AppHandle) {
+    let _ = app.notification().register_action_types(vec![
         ActionType::builder(ACTION_TYPE)
             .actions(vec![
-                Action::builder(REVIEW_ACTION, "Revisar").build(),
-                Action::builder(LATER_ACTION, "Depois").build(),
+                Action::builder(REVIEW_ACTION, t("notify.critical.action_review")).build(),
+                Action::builder(LATER_ACTION, t("notify.critical.action_later")).build(),
             ])
             .build(),
         ActionType::builder(AUTO_CLEAN_TYPE)
-            .actions(vec![Action::builder(HISTORY_ACTION, "Ver no Histórico").build()])
+            .actions(vec![Action::builder(HISTORY_ACTION, t("notify.auto_clean.action_history")).build()])
             .build(),
-    ])?;
+    ]);
+}
+
+/// Registra os botões e o que cada um faz. Precisa rodar antes da primeira notificação.
+pub fn init(app: &AppHandle) -> tauri_plugin_notification::Result<()> {
+    register_actions(app);
+    let notification = app.notification();
     let handle = app.clone();
     notification.on_action(move |performed| {
         // "Depois" só fecha: o Windows já tirou a notificação da tela. Um clique no corpo só vale

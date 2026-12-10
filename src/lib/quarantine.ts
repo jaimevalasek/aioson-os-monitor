@@ -1,8 +1,11 @@
 // Textos e contas da quarentena (CAP-quarantine) para a tela Quarentena, o widget do Painel, o modal
 // do lote e o Histórico. Funções puras, testadas em `quarantine.test.ts`.
 import type { QuarantineEventKind, QuarantineItem, QuarantineView, RestoreReport } from './api';
-import { plural } from './batch';
 import { DAY_MS, displayPath, formatBytes } from './format';
+import { t } from './i18n.svelte';
+
+/** Data `11/12/2026` no formato do idioma (as telas da quarentena a importam daqui). */
+export { formatDate } from './format';
 
 /** Dia do calendário local de um instante, contado em dias (meia-noite em UTC, sem efeito de horário de verão). */
 function calendarDay(atMs: number): number {
@@ -18,11 +21,6 @@ export function daysLeft(expiresAtMs: number, nowMs: number): number {
   return Math.max(0, calendarDay(expiresAtMs) - calendarDay(nowMs));
 }
 
-/** Data `11/12/2026`. */
-export function formatDate(atMs: number): string {
-  return new Date(atMs).toLocaleDateString('pt-BR');
-}
-
 /** Letra do drive de uma pasta: `D:`. */
 export function driveLabel(dir: string): string {
   const match = /^([A-Za-z]):/.exec(dir);
@@ -31,10 +29,10 @@ export function driveLabel(dir: string): string {
 
 /** Chip da expiração: `em 6 dias`, `hoje`, `não expira` (item preso por falha). */
 export function expiryText(item: QuarantineItem, nowMs: number): string {
-  if (item.state === 'held') return 'não expira';
+  if (item.state === 'held') return t('quarantine.expiry.never');
   const days = daysLeft(item.expiresAtMs, nowMs);
-  if (days === 0) return item.isAvailable ? 'hoje' : `vencido · espera o ${driveLabel(item.root)}`;
-  return days === 1 ? 'em 1 dia' : `em ${days} dias`;
+  if (days === 0) return item.isAvailable ? t('format.today') : t('quarantine.expiry.overdue', { drive: driveLabel(item.root) });
+  return t('quarantine.expiry.in_days', { count: days });
 }
 
 /** Tom do chip: perto de expirar fica em alerta; item preso, em perigo. */
@@ -50,34 +48,30 @@ export function itemName(item: Pick<QuarantineItem, 'path'>): string {
 }
 
 export function restoreTitle(item: QuarantineItem): string {
-  return `Restaurar ${itemName(item)} para o C:?`;
+  return t('quarantine.restore_title', { name: itemName(item) });
 }
 
 export function restoreConsequence(item: QuarantineItem): string {
-  return `O item volta para ${displayPath(item.path)} e ocupa de novo ${formatBytes(item.sizeBytes)} no C:. Se já existir algo nesse caminho, nada é sobrescrito.`;
+  return t('quarantine.restore_consequence', { path: displayPath(item.path), size: formatBytes(item.sizeBytes) });
 }
 
 export function purgeTitle(item: QuarantineItem): string {
-  return `Apagar ${itemName(item)} de vez?`;
+  return t('quarantine.purge_title', { name: itemName(item) });
 }
 
 export function purgeConsequence(item: QuarantineItem, nowMs: number): string {
   const drive = driveLabel(item.root);
   const days = daysLeft(item.expiresAtMs, nowMs);
-  if (item.state === 'held' || days === 0) return `Sai do ${drive} agora. Não dá para desfazer.`;
-  return `Sai do ${drive} agora, sem esperar ${days === 1 ? 'o 1 dia que falta' : `os ${days} dias que faltam`}. Não dá para desfazer.`;
+  if (item.state === 'held' || days === 0) return t('quarantine.purge_now', { drive });
+  return t('quarantine.purge_early', { drive, count: days });
 }
 
 /** Aviso depois de "Restaurar": o que voltou, os conflitos e as falhas. */
 export function restoreMessage(report: RestoreReport): { message: string; tone: 'info' | 'alert' } {
-  if (report.isComplete && report.failures.length === 0) return { message: 'Restaurado para o caminho original.', tone: 'info' };
-  const parts = [`${plural(report.restoredFiles, 'arquivo voltou', 'arquivos voltaram')} para o lugar`];
-  if (report.conflicts.length > 0) {
-    parts.push(
-      `${plural(report.conflicts.length, 'conflito ficou', 'conflitos ficaram')} na quarentena porque já existe algo no caminho original`,
-    );
-  }
-  if (report.failures.length > 0) parts.push(`${plural(report.failures.length, 'falha', 'falhas')}: ${report.failures[0]}`);
+  if (report.isComplete && report.failures.length === 0) return { message: t('quarantine.restore.done'), tone: 'info' };
+  const parts = [t('quarantine.restore.files_back', { count: report.restoredFiles })];
+  if (report.conflicts.length > 0) parts.push(t('quarantine.restore.conflicts', { count: report.conflicts.length }));
+  if (report.failures.length > 0) parts.push(t('quarantine.restore.failures', { count: report.failures.length, first: report.failures[0] }));
   return { message: `${parts.join('; ')}.`, tone: 'alert' };
 }
 
@@ -92,17 +86,26 @@ export interface QuarantineSummary {
 export function quarantineSummary(view: QuarantineView | null, nowMs: number): QuarantineSummary {
   const items = view?.items ?? [];
   const bytes = items.reduce((total, item) => total + item.sizeBytes, 0);
-  if (items.length === 0) return { count: 0, bytes: 0, nextText: 'Vazia.' };
+  if (items.length === 0) return { count: 0, bytes: 0, nextText: t('quarantine.summary.empty') };
   const expiring = items.filter((item) => item.state === 'active');
-  if (expiring.length === 0) return { count: items.length, bytes, nextText: 'Nenhum item expira: a limpeza falhou no meio.' };
+  if (expiring.length === 0) return { count: items.length, bytes, nextText: t('quarantine.summary.none_expiring') };
   const next = Math.min(...expiring.map((item) => daysLeft(item.expiresAtMs, nowMs)));
-  const when = next === 0 ? 'hoje' : next === 1 ? 'em 1 dia' : `em ${next} dias`;
-  return { count: items.length, bytes, nextText: `O próximo expira ${when}.` };
+  const when = next === 0 ? t('format.today') : t('quarantine.expiry.in_days', { count: next });
+  return { count: items.length, bytes, nextText: t('quarantine.summary.next', { when }) };
 }
 
+/** Saída da quarentena no Histórico, no idioma em uso (getters: acompanham a troca). */
 export const QUARANTINE_EVENT_LABEL: Record<QuarantineEventKind, string> = {
-  restored: 'restaurado',
-  partlyRestored: 'restaurado em parte',
-  purged: 'apagado agora',
-  expired: 'expirou',
+  get restored() {
+    return t('quarantine.event.restored');
+  },
+  get partlyRestored() {
+    return t('quarantine.event.partly_restored');
+  },
+  get purged() {
+    return t('quarantine.event.purged');
+  },
+  get expired() {
+    return t('quarantine.event.expired');
+  },
 };
