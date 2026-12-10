@@ -6,7 +6,11 @@
   // árvore; "Pausar…" ou "Retomar" nos trabalhos pesados; "Encerrar…" (só abre o modal); "Nunca
   // tocar" ou "Tirar de nunca tocar" fora das protegidas por padrão. Na árvore protegida, pausar e
   // encerrar ficam desabilitados com o motivo.
-  import { formatAge, formatGb, formatGrowth, outsideLabel, treeWhy, type OutsideGroup, type TreeAction, type WorkTree } from '$lib/pressure';
+  // "fora do Play" lists only the heavy groups (≥ 1 GB); "Abrir Gerenciador de Tarefas" shows every
+  // process in Windows' own tool. Neither acts on a process outside the Play (RULE-03).
+  import { openTaskManager } from '$lib/api';
+  import { formatAge, formatGb, formatGrowth, heavyOutside, outsideLabel, treeWhy, type OutsideGroup, type TreeAction, type WorkTree } from '$lib/pressure';
+  import { showToast } from '$lib/toasts';
 
   interface Props {
     trees: WorkTree[];
@@ -21,11 +25,20 @@
   let expanded = $state<string | null>(null);
   const totalBytes = $derived(trees.reduce((sum, tree) => sum + tree.memoryBytes, 0));
   const isEmpty = $derived(trees.length === 0);
+  const heavyGroups = $derived(heavyOutside(outside));
 
   const STALE_CHIP = { orphan: 'órfão', forgotten: 'esquecido', duplicate: 'duplicado' } as const;
 
   function toggle(id: string) {
     expanded = expanded === id ? null : id;
+  }
+
+  async function onOpenTaskManager() {
+    try {
+      await openTaskManager();
+    } catch (error) {
+      showToast(String(error), { tone: 'alert' });
+    }
   }
 </script>
 
@@ -164,10 +177,15 @@
     </div>
   {/if}
   <div style="margin-top: var(--s-5)" data-aioson-id="outside-play">
-    <span class="eyebrow">fora do Play · só informação</span>
-    {#if outside.length > 0}
+    <div class="outside-head">
+      <span class="eyebrow">fora do Play · só informação</span>
+      <button class="btn sm ghost" type="button" data-aioson-id="open-task-manager" onclick={onOpenTaskManager}>
+        <svg class="i" aria-hidden="true"><use href="#i-list" /></svg>Abrir Gerenciador de Tarefas
+      </button>
+    </div>
+    {#if heavyGroups.length > 0}
       <div class="outside">
-        {#each outside as group (group.name)}
+        {#each heavyGroups as group (group.name)}
           <div><b>{formatGb(group.memoryBytes)}</b><span class="mono muted">{outsideLabel(group)}</span></div>
         {/each}
       </div>

@@ -201,12 +201,14 @@ describe('AC-PG-05 to AC-PG-09 Play work trees', () => {
     expect(screen.getByText(/Protegido por padrão \(CLI de agente\)/)).toBeTruthy();
   });
 
-  it('AC-PG-08 "fora do Play" lists name and memory without buttons', () => {
+  it('AC-PG-08 "fora do Play" lists only heavy groups by name and memory, with no per-process action', () => {
     pressureView.set(
       view({
         outside: [
           { name: 'vmmemwsl', memoryBytes: 6.1 * GB, count: 1 },
           { name: 'chrome.exe', memoryBytes: 2 * GB, count: 9 },
+          { name: 'logitune.exe', memoryBytes: 0.7 * GB, count: 9 },
+          { name: 'explorer.exe', memoryBytes: 0.3 * GB, count: 1 },
         ],
       }),
     );
@@ -215,7 +217,34 @@ describe('AC-PG-05 to AC-PG-09 Play work trees', () => {
     expect(within(outside).getByText('fora do Play · só informação')).toBeTruthy();
     expect(within(outside).getByText('chrome · 9 processos')).toBeTruthy();
     expect(within(outside).getByText('6,1 GB')).toBeTruthy();
-    expect(within(outside).queryAllByRole('button')).toHaveLength(0);
+    expect(within(outside).queryByText('logitune · 9 processos')).toBeNull();
+    expect(within(outside).queryByText('explorer')).toBeNull();
+    const buttons = within(outside).getAllByRole('button');
+    expect(buttons.map((b) => b.textContent?.trim())).toEqual(['Abrir Gerenciador de Tarefas']);
+  });
+
+  it('"fora do Play" says "Nada pesado fora do Play." when every outside group is under 1 GB', () => {
+    pressureView.set(view({ outside: [{ name: 'msedge.exe', memoryBytes: 0.4 * GB, count: 7 }] }));
+    render(HealthPage);
+    const outside = document.querySelector('[data-aioson-id="outside-play"]') as HTMLElement;
+    expect(within(outside).getByText('Nada pesado fora do Play.')).toBeTruthy();
+    expect(within(outside).queryByText('msedge · 7 processos')).toBeNull();
+  });
+
+  it('"Abrir Gerenciador de Tarefas" opens the Task Manager and shows the error when it fails', async () => {
+    pressureView.set(view());
+    toasts.set([]);
+    render(HealthPage);
+    const button = screen.getByRole('button', { name: 'Abrir Gerenciador de Tarefas' });
+    await fireEvent.click(button);
+    expect(invoke).toHaveBeenCalledWith('open_task_manager');
+    vi.mocked(invoke).mockRejectedValueOnce('Não foi possível abrir o Gerenciador de Tarefas (acesso negado).');
+    await fireEvent.click(button);
+    await vi.waitFor(() =>
+      expect(get(toasts)).toContainEqual(
+        expect.objectContaining({ message: 'Não foi possível abrir o Gerenciador de Tarefas (acesso negado).', tone: 'alert' }),
+      ),
+    );
   });
 });
 

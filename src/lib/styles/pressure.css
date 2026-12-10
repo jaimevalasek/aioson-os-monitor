@@ -73,6 +73,7 @@
 .t-box .cmdline { font: 400 var(--t-12)/1.5 var(--f-mono); color: var(--marfim-2); padding: var(--s-2) var(--s-3); border: 1px solid var(--linha); border-radius: var(--r-2); background: var(--superficie); word-break: break-all; }
 .t-box .procs { margin: 0; padding: 0; list-style: none; font: 400 var(--t-12)/1.7 var(--f-mono); color: var(--marfim-2); columns: 2; column-gap: var(--s-6); }
 .t-box .why { font-size: var(--t-12); color: var(--fumaca); display: flex; gap: 6px; align-items: center; }
+.outside-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
 .outside { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4); margin-top: var(--s-3); }
 .outside div { border-top: 1px solid var(--linha); padding-top: var(--s-2); }
 .outside b { display: block; font: 600 var(--t-16)/1.2 var(--f-mono); font-variant-numeric: tabular-nums; }

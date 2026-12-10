@@ -261,6 +261,11 @@ impl ElevatedSender for SystemElevation {
     }
 }
 
+/// "Abrir Gerenciador de Tarefas" in the Health screen: the full process list lives in Windows' own tool.
+pub fn open_task_manager() -> Result<(), String> {
+    sys::shell_open("taskmgr.exe").map_err(|err| format!("Não foi possível abrir o Gerenciador de Tarefas ({err})."))
+}
+
 impl ElevatedRunner for SystemElevation {
     fn run(&self, request: &ElevatedRequest) -> ElevatedOutcome {
         match self.send(request) {
@@ -283,6 +288,7 @@ mod sys {
     const SEE_MASK_NOASYNC: u32 = 0x0000_0100;
     const SEE_MASK_FLAG_NO_UI: u32 = 0x0000_0400;
     const SW_HIDE: i32 = 0;
+    const SW_SHOWNORMAL: i32 = 1;
     const INFINITE: u32 = 0xFFFF_FFFF;
     const ERROR_CANCELLED: i32 = 1223;
 
@@ -365,6 +371,38 @@ mod sys {
         }
         Launch::Exited
     }
+
+    /// Opens `file` the way Explorer does (verb `open`) without waiting. Programs whose manifest asks
+    /// for elevation, like `taskmgr.exe`, fail through CreateProcess (error 740) but start here.
+    /// A refused UAC prompt is not an error: the user chose not to open it.
+    pub fn shell_open(file: &str) -> io::Result<()> {
+        let verb = wide("open".as_ref());
+        let file = wide(file.as_ref());
+        let mut info = ShellExecuteInfo {
+            cb_size: std::mem::size_of::<ShellExecuteInfo>() as u32,
+            f_mask: SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
+            hwnd: 0,
+            lp_verb: verb.as_ptr(),
+            lp_file: file.as_ptr(),
+            lp_parameters: std::ptr::null(),
+            lp_directory: std::ptr::null(),
+            n_show: SW_SHOWNORMAL,
+            h_inst_app: 0,
+            lp_id_list: std::ptr::null_mut(),
+            lp_class: std::ptr::null(),
+            hkey_class: 0,
+            dw_hot_key: 0,
+            h_icon_or_monitor: 0,
+            h_process: 0,
+        };
+        // SAFETY: the struct has the right cbSize; the strings are NUL-terminated and outlive the call.
+        let ok = unsafe { ShellExecuteExW(&mut info) };
+        if ok == 0 {
+            let err = io::Error::last_os_error();
+            return if err.raw_os_error() == Some(ERROR_CANCELLED) { Ok(()) } else { Err(err) };
+        }
+        Ok(())
+    }
 }
 
 #[cfg(not(windows))]
@@ -380,5 +418,9 @@ mod sys {
 
     pub fn run_as_admin(_exe: &Path, _params: &str) -> Launch {
         Launch::Failed(io::Error::new(io::ErrorKind::Unsupported, "elevação só existe no Windows"))
+    }
+
+    pub fn shell_open(_file: &str) -> io::Result<()> {
+        Err(io::Error::new(io::ErrorKind::Unsupported, "o Gerenciador de Tarefas só existe no Windows"))
     }
 }

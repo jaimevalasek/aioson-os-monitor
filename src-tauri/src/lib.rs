@@ -232,6 +232,12 @@ fn open_docker_desktop(app: AppHandle) -> Result<(), String> {
     docker_service::open_desktop(&app)
 }
 
+/// "Abrir Gerenciador de Tarefas" in "fora do Play": every process, in Windows' own tool.
+#[tauri::command(async)]
+fn open_task_manager() -> Result<(), String> {
+    elevated::open_task_manager()
+}
+
 /// Saúde (AC-PG-32): a última leitura de pressão e os últimos 10 min do gravador de voo.
 #[tauri::command]
 fn get_pressure_snapshot(state: State<'_, PressureState>, away: State<'_, AwayState>) -> PressureSnapshot {
@@ -508,6 +514,7 @@ pub fn run() {
             compact_docker_disk,
             start_docker,
             open_docker_desktop,
+            open_task_manager,
             get_pressure_snapshot,
             refresh_pressure,
             brake_tree,

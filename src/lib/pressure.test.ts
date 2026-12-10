@@ -22,6 +22,7 @@ import {
   formatGrowth,
   memoryNote,
   memorySourceText,
+  heavyOutside,
   outsideLabel,
   pressureHistory,
   pressureView,
@@ -188,6 +189,17 @@ describe('state copy', () => {
   it('AC-PG-08 labels outside-the-Play groups with name and count only', () => {
     expect(outsideLabel({ name: 'chrome.exe', memoryBytes: 2 * GB, count: 9 })).toBe('chrome · 9 processos');
     expect(outsideLabel({ name: 'avp.exe', memoryBytes: GB, count: 1 })).toBe('avp');
+  });
+
+  it('keeps only outside groups of 1 GB or more, in the order received', () => {
+    const groups = [
+      { name: 'chrome.exe', memoryBytes: 3.9 * GB, count: 27 },
+      { name: 'node.exe', memoryBytes: GB, count: 24 },
+      { name: 'logitune.exe', memoryBytes: GB - 1, count: 9 },
+      { name: 'explorer.exe', memoryBytes: 0.3 * GB, count: 1 },
+    ];
+    expect(heavyOutside(groups).map((g) => g.name)).toEqual(['chrome.exe', 'node.exe']);
+    expect(heavyOutside([])).toEqual([]);
   });
 
   it('AC-PG-06 AC-PG-07 explains protection, mark reason and session of origin', () => {

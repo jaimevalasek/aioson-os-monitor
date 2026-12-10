@@ -612,6 +612,11 @@ export function openDockerDesktop(): Promise<void> {
   return invoke<void>('open_docker_desktop');
 }
 
+/** "Abrir Gerenciador de Tarefas" in "fora do Play": the full process list, in Windows' own tool. */
+export function openTaskManager(): Promise<void> {
+  return invoke<void>('open_task_manager');
+}
+
 /** Uma etapa do Docker começou ou terminou (nesta janela ou noutra). */
 export function onDockerUpdated(handler: () => void): Promise<UnlistenFn> {
   return listen('docker-updated', () => handler());

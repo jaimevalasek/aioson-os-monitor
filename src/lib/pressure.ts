@@ -553,6 +553,14 @@ export function outsideLabel(group: OutsideGroup): string {
   return group.count > 1 ? `${name} · ${group.count} processos` : name;
 }
 
+/** An outside group is heavy from 1 GB: the same line as the Rust `HEAVY_BYTES` ("trabalho pesado"). */
+export const HEAVY_OUTSIDE_BYTES = 1024 ** 3;
+
+/** "fora do Play" lists only the heavy groups; the full list stays in the Task Manager. */
+export function heavyOutside(groups: OutsideGroup[]): OutsideGroup[] {
+  return groups.filter((group) => group.memoryBytes >= HEAVY_OUTSIDE_BYTES);
+}
+
 /** Motivo de proteção e de origem no detalhe da árvore. */
 export function treeWhy(tree: WorkTree): string | null {
   if (tree.guard) return `Protegido por padrão (${tree.guard}): nunca é pausado nem encerrado, nem na emergência. Só o freio é permitido.`;
