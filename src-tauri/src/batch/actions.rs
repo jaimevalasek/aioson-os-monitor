@@ -6,7 +6,7 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::scan::catalog;
+use crate::scan::{catalog, catalog_extended};
 use crate::scan::walker::{self, ATTR_DIRECTORY, ATTR_REPARSE_POINT};
 
 const ERROR_ACCESS_DENIED: i32 = 5;
@@ -173,12 +173,20 @@ impl ToolCommand {
     }
 }
 
-/// Comando oficial de uma regra (RULE-10): o store do pnpm sai por `pnpm store prune`.
-pub fn tool_command(rule: &str, path: &str) -> Option<ToolCommand> {
-    (rule == catalog::PNPM_STORE).then(|| ToolCommand {
-        program: "pnpm".to_string(),
-        args: ["store", "prune", "--store-dir", path].iter().map(|s| s.to_string()).collect(),
-    })
+/// Comando oficial de uma regra (RULE-10): o store do pnpm sai por `pnpm store prune`, e o cache
+/// de cada gerenciador de pacotes pelo comando fixo dele (`via` só escolhe entre os da tabela).
+pub fn tool_command(rule: &str, path: &str, via: Option<&str>) -> Option<ToolCommand> {
+    if rule == catalog::PNPM_STORE {
+        return Some(ToolCommand {
+            program: "pnpm".to_string(),
+            args: ["store", "prune", "--store-dir", path].iter().map(|s| s.to_string()).collect(),
+        });
+    }
+    if rule != catalog_extended::PACKAGE_MANAGER_CACHES {
+        return None;
+    }
+    let pm = catalog_extended::package_manager_by_via(via?)?;
+    Some(ToolCommand { program: pm.program.to_string(), args: pm.args.iter().map(|s| s.to_string()).collect() })
 }
 
 /// Executa os comandos das ferramentas (substituído nos testes).
@@ -192,8 +200,13 @@ pub struct SystemTools;
 fn resolve_program(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     std::env::split_paths(&path)
-        .flat_map(|dir| ["exe", "cmd"].map(|ext| dir.join(format!("{name}.{ext}"))))
+        .flat_map(|dir| ["exe", "cmd", "bat"].map(|ext| dir.join(format!("{name}.{ext}"))))
         .find(|candidate| candidate.is_file())
+}
+
+/// A ferramenta está no PATH (a varredura só oferece o comando de quem está instalado).
+pub fn is_on_path(name: &str) -> bool {
+    resolve_program(name).is_some()
 }
 
 /// Últimas linhas do erro do comando, para o motivo do item.

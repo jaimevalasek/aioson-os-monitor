@@ -95,7 +95,7 @@ impl BatchItem {
     fn from_candidate(candidate: &Candidate) -> Self {
         let action = ItemAction::for_candidate(candidate);
         let command_line = (action == ItemAction::Command)
-            .then(|| actions::tool_command(candidate.rule, &candidate.path))
+            .then(|| actions::tool_command(candidate.rule, &candidate.path, candidate.via))
             .flatten()
             .map(|command| command.display());
         Self {

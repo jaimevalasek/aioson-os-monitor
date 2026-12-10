@@ -1,6 +1,7 @@
 //! Varredura por regras (CAP-scan): percorre as raízes (`C:\dev` por padrão) e os locais do
 //! catálogo, e devolve os candidatos com tamanho, idade, regra, categoria, projeto e sinal de ativo.
 pub mod catalog;
+pub mod catalog_extended;
 pub mod locations;
 pub mod project;
 pub mod protect;
@@ -271,11 +272,12 @@ impl Work<'_> {
 /// RULE-14: raiz no C:, fora das pastas do Windows, de programas, de dados de apps e dos locais
 /// do catálogo, sem sobrepor outra raiz. As recusadas aparecem como não lidas, com o motivo.
 pub fn validate_roots(roots: &[String], locations: &Locations) -> (Vec<PathBuf>, Vec<UnreadLocation>) {
-    let forbidden: Vec<String> = locations
+    let mut forbidden: Vec<String> = locations
         .forbidden_root_dirs()
         .iter()
         .map(|d| protect::normalize(&d.to_string_lossy()))
         .collect();
+    forbidden.extend(locations.forbidden_extended_dirs().iter().map(|d| protect::normalize(&d.to_string_lossy())));
     let mut accepted: Vec<(String, PathBuf)> = Vec::new();
     let mut refused = Vec::new();
     for raw in roots {
@@ -396,7 +398,7 @@ pub fn run_scan(context: &ScanContext, observer: &mut dyn ScanObserver) -> ScanR
         .iter()
         .filter_map(|root| work.list(root).map(|entries| (root.clone(), entries)))
         .collect();
-    const LOCATION_UNITS: usize = 8;
+    const LOCATION_UNITS: usize = 9;
     let root_units: usize = listings
         .iter()
         .map(|(_, entries)| entries.iter().filter(|e| e.is_dir() && !e.is_link()).count())
@@ -446,6 +448,8 @@ pub fn run_scan(context: &ScanContext, observer: &mut dyn ScanObserver) -> ScanR
     candidates.extend(locations::codex_sessions(&mut work, locations));
     step(&mut work, &locations.claude_home);
     candidates.extend(locations::claude_transcripts(&mut work, locations));
+    step(&mut work, &locations.local_app_data);
+    candidates.extend(catalog_extended::collect(&mut work, locations));
     step(&mut work, &locations.app_data.join("Docker"));
     let docker_disk = locations::docker_disk(locations);
     work.observer.unit(unit_total, unit_total, "");
@@ -468,7 +472,7 @@ pub fn run_scan(context: &ScanContext, observer: &mut dyn ScanObserver) -> ScanR
         candidates,
         unread: work.unread,
         docker_disk,
-        rules: catalog::RULES,
+        rules: catalog::all_rules(),
         active_project_days: context.active_project_days,
         ai: AiReviewState::default(),
     }

@@ -200,7 +200,7 @@ impl Run<'_> {
     }
 
     fn run_command(&mut self, index: usize, item: &BatchItem) -> Result<ItemOutcome, String> {
-        let Some(command) = actions::tool_command(&item.rule, &item.path) else {
+        let Some(command) = actions::tool_command(&item.rule, &item.path, item.via.as_deref()) else {
             return Ok(ItemOutcome::failed("a regra não tem comando oficial", None));
         };
         self.begin_step(index, ItemStep::Command)?;

@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use super::catalog::{self, PROTECTED_PATH};
+use super::catalog_extended::ExtendedLocations;
 use super::project::DAY_MS;
 use super::walker::{self, DirEntry, Measure, is_real_dir};
 use super::{Candidate, Work};
@@ -30,6 +31,8 @@ pub struct Locations {
     pub user_temp: PathBuf,
     /// `BasePath` da distro `docker-desktop` no registro `Lxss` (só em `from_env`).
     pub docker_distro_base: Option<PathBuf>,
+    /// Locais do catálogo ampliado (caches de pacotes, Hugging Face, raiz do drive).
+    pub extended: ExtendedLocations,
 }
 
 impl Locations {
@@ -50,6 +53,7 @@ impl Locations {
             playwright_dir: local_app_data.join("ms-playwright"),
             user_temp: local_app_data.join("Temp"),
             docker_distro_base: None,
+            extended: ExtendedLocations::new(&user_profile, &local_app_data, &windows_dir),
             user_profile,
             local_app_data,
             app_data,
@@ -87,6 +91,7 @@ impl Locations {
         if let Some(dir) = var("PLAYWRIGHT_BROWSERS_PATH").filter(|d| d.as_os_str() != "0") {
             locations.playwright_dir = dir;
         }
+        locations.extended.apply_env(&var, crate::batch::actions::is_on_path);
         locations.docker_distro_base = wsl::docker_distro_base(&registry::wsl_distros());
         Ok(locations)
     }
@@ -105,6 +110,11 @@ impl Locations {
             &self.user_temp,
         ]);
         dirs
+    }
+
+    /// Pastas do catálogo ampliado fora do AppData que uma raiz extra não pode conter.
+    pub fn forbidden_extended_dirs(&self) -> Vec<PathBuf> {
+        self.extended.forbidden_root_dirs(&self.user_profile)
     }
 }
 

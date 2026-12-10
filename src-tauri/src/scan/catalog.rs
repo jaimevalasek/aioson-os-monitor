@@ -53,7 +53,7 @@ pub const DOCKER_VHDX_COMPACT: &str = "docker-vhdx-compact";
 /// Caminho protegido embutido listado na revisão (ex.: `memory\` do Claude Code).
 pub const PROTECTED_PATH: &str = "protected-path";
 
-const QUARANTINE_ACTION: &str = "Vai para a quarentena e volta enquanto não expirar.";
+pub const QUARANTINE_ACTION: &str = "Vai para a quarentena e volta enquanto não expirar.";
 const HISTORY_COST: &str = "Não se regenera. Na quarentena, volta enquanto não expirar.";
 
 pub const RULES: &[RuleInfo] = &[
@@ -219,8 +219,14 @@ pub const RULES: &[RuleInfo] = &[
     },
 ];
 
+/// Regras do briefing seguidas das regras do catálogo ampliado pela pesquisa.
+pub fn all_rules() -> &'static [RuleInfo] {
+    static ALL: std::sync::OnceLock<Vec<RuleInfo>> = std::sync::OnceLock::new();
+    ALL.get_or_init(|| RULES.iter().chain(super::catalog_extended::EXTENDED_RULES).copied().collect())
+}
+
 pub fn rule(id: &str) -> &'static RuleInfo {
-    RULES
+    all_rules()
         .iter()
         .find(|rule| rule.id == id)
         .unwrap_or_else(|| panic!("unknown catalog rule {id}"))

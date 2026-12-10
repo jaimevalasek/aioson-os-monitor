@@ -162,6 +162,35 @@ fn ac_pg_44_only_idle_regenerable_items_reviewed_by_the_ai_and_without_play_proc
     assert_eq!(at(&m.report, &m.demoted).unwrap().category, Category::Uncertain, "the AI demotion turns it uncertain");
 }
 
+/// RULE-06 com o catálogo estendido (decisão do dono, 2026-12-08): caches de navegador, editor,
+/// gerenciador de pacote e dumps são regeneráveis, mas só saem confirmados na Revisão.
+#[test]
+fn rule_06_regenerable_items_of_the_extended_catalog_never_leave_alone() {
+    let fx = Fixture::new("auto-extended");
+    let idle = idle_node(&fx, "idle");
+    let local = r"Users\dev\AppData\Local";
+    fx.file(&format!(r"{local}\Google\Chrome\User Data\Default\Cache\Cache_Data\data_1"), 4096);
+    fx.file(r"Users\dev\AppData\Roaming\Code\Cache\Cache_Data\f_000001", 1000);
+    fx.file(&format!(r"{local}\npm-cache\_cacache\index-v5\aa\bb"), 2000);
+    fx.file(&format!(r"{local}\CrashDumps\app.exe.1234.dmp"), 3000);
+    let report = fx.scan();
+    let extended: Vec<_> = report.candidates.iter().filter(|c| extended_rule(c.rule)).collect();
+    let mut rules: Vec<_> = extended.iter().map(|c| c.rule).collect();
+    rules.sort();
+    assert_eq!(rules, vec!["browser-disk-caches", "package-manager-caches", "vscode-family-caches", "windows-crash-dumps"]);
+    let selection = autoclean::select(&report, &usage(&[], Vec::new(), 0));
+    for candidate in &extended {
+        assert_eq!(candidate.category, Category::Regenerable, "{} is regenerable", candidate.rule);
+        assert!(!autoclean::is_eligible(candidate), "{} must wait for the owner", candidate.rule);
+        assert!(!selection.ids.contains(&candidate.id));
+    }
+    assert_eq!(selection.ids, vec![id_of(&report, &idle)], "the idle node_modules still leaves alone");
+}
+
+fn extended_rule(rule: &str) -> bool {
+    aioson_os_monitor_lib::scan::catalog_extended::EXTENDED_RULES.iter().any(|info| info.id == rule)
+}
+
 /// AC-PG-44: sem processo do Play no projeto, o target também sai.
 #[test]
 fn ac_pg_44_a_project_without_play_processes_is_selected() {

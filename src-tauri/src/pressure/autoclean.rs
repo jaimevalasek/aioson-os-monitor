@@ -5,8 +5,9 @@
 //!   cruzamento e a revisão da IA; com memória ou CPU acima do normal, espera, salvo com o disco no
 //!   crítico (BR-11); sem leitura de memória, CPU ou processos, espera (RULE-13).
 //! - `select`: só o regenerável depois da IA, sem proteção, de projeto inativo, apagado de vez ou
-//!   pelo comando oficial, sem elevação (BR-13); fora o item de projeto com processo do Play
-//!   (BR-12) e o cache compartilhado com a ferramenta rodando.
+//!   pelo comando oficial, sem elevação (BR-13), fora do catálogo estendido da
+//!   `c-drive-space-guard`; fora o item de projeto com processo do Play (BR-12) e o cache
+//!   compartilhado com a ferramenta rodando.
 //! - `guard`: as mesmas exclusões conferidas de novo em cada item, na hora de sair, com a leitura
 //!   de processos mais recente (AC-PG-45).
 use serde::Serialize;
@@ -17,6 +18,7 @@ use super::processes::ProcessTable;
 use super::trees::WorkTree;
 use crate::ai::AiStatus;
 use crate::scan::catalog::{self, Category};
+use crate::scan::catalog_extended;
 use crate::scan::{Candidate, ScanReport, protect};
 
 /// A leitura de processos usada na hora de sair vale por até 3 leituras do laço.
@@ -156,8 +158,9 @@ pub fn guard(rule: &str, project_root: Option<&str>, enabled: bool, usage: Optio
 }
 
 /// O item entra na RULE-06 antes das exclusões por processo: regenerável depois da IA (o
-/// rebaixado virou incerto), sem proteção, de projeto inativo, que a IA não mandou manter, e sem
-/// elevação (o temp do Windows pede administrador, RULE-11).
+/// rebaixado virou incerto), sem proteção, de projeto inativo, que a IA não mandou manter, sem
+/// elevação (o temp do Windows pede administrador, RULE-11) e fora do catálogo estendido (caches
+/// de programas que podem estar abertos; só saem confirmados na Revisão).
 pub fn is_eligible(candidate: &Candidate) -> bool {
     candidate.category == Category::Regenerable
         && candidate.rule_category == Category::Regenerable
@@ -165,6 +168,7 @@ pub fn is_eligible(candidate: &Candidate) -> bool {
         && !candidate.is_active
         && !candidate.is_kept_by_ai()
         && candidate.rule != catalog::WINDOWS_TEMP
+        && !catalog_extended::is_extended(candidate.rule)
         && candidate.size_bytes > 0
 }
 
