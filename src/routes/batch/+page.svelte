@@ -6,6 +6,8 @@
   import { batchView, diskStatus } from '$lib/app-state';
   import {
     batchCounts,
+    batchReadings,
+    observedSpace,
     batchItemTitle,
     batchOutcomeLabel,
     itemSizeText,
@@ -103,7 +105,8 @@
       <span class="eyebrow">{batchOutcomeLabel(view)} · {formatDateTime(view.finishedAtMs ?? view.confirmedAtMs)}</span>
       <div class="result-head" style="margin-top: 12px">
         <div>
-          <div class="big" data-aioson-id="batch-freed">{formatBytes(view.freedBytes)}</div>
+          <div class="big" class:decrease={view.freeAfterBytes != null && view.freeBeforeBytes != null && view.freeAfterBytes < view.freeBeforeBytes}
+            class:unknown={view.freeAfterBytes == null || view.freeBeforeBytes == null} data-aioson-id="batch-freed">{observedSpace(view)}</div>
           <span class="mono muted">{t('batch.result.freed')}</span>
         </div>
         {#if view.quarantinedBytes > 0}
@@ -120,6 +123,7 @@
           <span class="chip {STATE_CHIP[$diskStatus.state]}"><span class="dot"></span>{STATE_LABEL[$diskStatus.state]}</span>
         {/if}
       </div>
+      <p class="muted" data-aioson-id="batch-readings">{batchReadings(view)}</p>
       {#if leftCount(counts) > 0}
         <div class="banner warn" style="margin-top: 16px" role="alert" data-state="error" data-aioson-id="batch-partial">
           <svg class="i lg" aria-hidden="true"><use href="#i-alert" /></svg>
@@ -184,4 +188,6 @@
     gap: 12px;
     flex-wrap: wrap;
   }
+  .big.decrease { color: var(--cobre-ink); }
+  .big.unknown { color: var(--fumaca); }
 </style>

@@ -640,8 +640,17 @@ fn started_at_s(pid: u32) -> u64 {
 }
 
 #[test]
+#[cfg(windows)]
 fn ac_pg_11_windows_control_brakes_a_real_process_and_checks_its_creation_time() {
-    let mut child = std::process::Command::new("ping").args(["-n", "30", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn().unwrap();
+    use std::os::windows::process::CommandExt;
+
+    const NORMAL_PRIORITY_CLASS: u32 = 0x20;
+    let mut child = std::process::Command::new("ping")
+        .args(["-n", "30", "127.0.0.1"])
+        .creation_flags(NORMAL_PRIORITY_CLASS)
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
     let key = ProcessKey { pid: child.id(), started_at_s: started_at_s(child.id()) };
     let control = WindowsControl;
     assert_eq!(control.priority(key), Ok(Priority::Normal));
@@ -691,6 +700,117 @@ fn journal_rewrites_only_what_is_applied_and_removes_the_file_when_empty() {
     assert!(!Path::new(&dir.join("pressure-actions.jsonl.tmp")).exists());
 }
 
+// AC-SR-01 AC-SR-03 AC-SR-05 AC-SR-31
+#[test]
+fn early_brake_preserves_undo_and_protection_without_starting_critical_policy() {
+    use aioson_os_monitor_lib::pressure::recovery::Recovery;
+    let mut h = Harness::new("early");
+    h.config.preventive_brake = false;
+    h.config.extra_relief = Some(true);
+    h.config.never_touch.push(NeverTouchItem { exe: Some("rustc.exe".into()), folder: None });
+    let mut recovery = Recovery::default();
+    let mut view = pressure_view(82.0, MemoryState::Attention, CpuState::Normal);
+    view.trees = vec![cargo(), playwright(), agent()];
+    view.process_bytes = Some(32 * GB);
+    for time in (0..=30_000).step_by(2000) {
+        view.read_at_ms = T0 + time;
+        if time == 30_000 {
+            let sample = view.sample.as_mut().unwrap();
+            sample.memory_pct = 83.0;
+            sample.physical_pct = 79.0;
+            sample.commit_pct = 83.0;
+        }
+        let input = TickInput { now_ms: T0 + time, config: &h.config, processes_ok: true,
+            classification: Some(classification(MemoryState::Attention, CpuState::Normal, None)), away_mode: false };
+        recovery.prepare(time, &view, &input, &mut h.ladder);
+        let mut events = h.ladder.tick(&input, &mut view.trees);
+        recovery.finish(time, &mut view, &h.config, &h.ladder, &mut events, || None);
+        assert_eq!(braked_tree(&events).is_some(), time == 30_000);
+        assert!(!h.ladder.has_brake());
+        assert!(!h.ladder.is_exhausted(false));
+        assert_eq!(h.ladder.step1_at_ms(), None);
+    }
+    assert_eq!(h.fake.priority_of(100), Priority::Normal);
+    assert_eq!(h.fake.priority_of(200), Priority::BelowNormal);
+    let id = view.trees[1].id.clone();
+    h.ladder.release(&id, T0 + 31_000, &h.config).unwrap();
+    h.tick(T0 + 32_000, critical(T0 + 32_000), &mut view.trees);
+    assert_eq!(h.fake.priority_of(200), Priority::Normal);
+    assert_eq!(h.ladder.early_undo(), Some(id.as_str()));
+}
+
+// AC-SR-02 AC-SR-03 AC-SR-05 AC-SR-06 AC-SR-07 AC-SR-31
+#[test]
+fn recovery_observes_one_attempt_across_emergency_and_requires_sixty_normal_seconds() {
+    use aioson_os_monitor_lib::pressure::recovery::Recovery;
+    let mut h = Harness::new("recovery");
+    let mut recovery = Recovery::default();
+    let mut read = |at, state, processes_ok| {
+        let pct = match state {
+            MemoryState::Emergency => 97.0,
+            MemoryState::Normal => 68.0,
+            _ => 90.0,
+        };
+        let mut view = pressure_view(pct, state, CpuState::Normal);
+        view.read_at_ms = T0 + at;
+        if processes_ok {
+            view.trees = (0..7).map(|n| tree(200+n, "node server", "local", TreeKind::Work, 1.0, 0.0, false, &[])).collect();
+            view.trees.push(agent());
+            view.process_bytes = Some(20 * GB);
+        } else {
+            view.processes_error = Some("missing".into());
+        }
+        let episode = (state != MemoryState::Normal).then_some(T0);
+        let input = TickInput { now_ms: T0 + at, config: &h.config, processes_ok,
+            classification: Some(classification(state, CpuState::Normal, episode)), away_mode: false };
+        recovery.prepare(at, &view, &input, &mut h.ladder);
+        let mut events = h.ladder.tick(&input, &mut view.trees);
+        recovery.finish(at, &mut view, &h.config, &h.ladder, &mut events, || None);
+        view.recovery.episode.unwrap()
+    };
+    let start = read(0,MemoryState::Critical,true);
+    assert!(start.attempts.is_empty() && start.early_target.is_none());
+    let groups = start.trigger.groups.unwrap();
+    assert_eq!((groups.eligible,groups.protected,groups.outside),(7*GB,9*GB,4*GB));
+    let next = read(2000, MemoryState::Critical, true);
+    assert_eq!(next.attempts[0].action, "unsupported");
+    let partial = read(4000, MemoryState::Emergency, false);
+    assert_eq!(partial.status, "emergency");
+    assert_eq!(partial.attempts[0].first.as_ref().unwrap().groups, None);
+    for at in (6000..=64000).step_by(2000) {
+        let e = read(at,MemoryState::Normal,true);
+        assert!(e.ended_at_ms.is_none());
+    }
+    let resumed = read(66000, MemoryState::Critical, true);
+    assert_eq!(resumed.trigger.at_ms,T0);
+    assert_eq!(resumed.attempts.len(),1);
+    assert_eq!(resumed.attempts[0].after.as_ref().unwrap().at_ms,T0+62000);
+    for at in (68000..128000).step_by(2000) {
+        assert!(read(at,MemoryState::Normal,true).ended_at_ms.is_none());
+    }
+    assert_eq!(read(128000,MemoryState::Normal,true).ended_at_ms,Some(T0+128000));
+    let fresh = read(130000, MemoryState::Critical,true);
+    assert!(fresh.attempts.is_empty());
+    assert_eq!(fresh.trigger.at_ms,T0+130000);
+}
+
+// AC-SR-02 AC-SR-03
+#[test]
+fn cache_offer_requires_same_idle_root_and_no_protection() {
+    use aioson_os_monitor_lib::pressure::cooperative::candidate;
+    let mut job = tree(100,"python job","preview",TreeKind::Work,1.0,0.0,false,&[]);
+    let mut config = PressureConfig::default();
+    assert_eq!(candidate(&job,&config), Some(job.members[0].key));
+    job.members[0].key.started_at_s += 1;
+    assert!(candidate(&job,&config).is_none());
+    job.members[0].key.started_at_s -= 1;
+    job.members[0].disk_bytes = 65536;
+    assert!(candidate(&job,&config).is_none());
+    job.members[0].disk_bytes = 0;
+    config.never_touch.push(NeverTouchItem { exe: Some("python.exe".into()), folder: None });
+    assert!(candidate(&job,&config).is_none());
+}
+
 fn pressure_view(memory_pct: f64, memory: MemoryState, cpu: CpuState) -> aioson_os_monitor_lib::pressure::service::PressureView {
     use aioson_os_monitor_lib::pressure::ladder::LadderView;
     use aioson_os_monitor_lib::pressure::service::{PressureView, SampleView};
@@ -724,6 +844,8 @@ fn pressure_view(memory_pct: f64, memory: MemoryState, cpu: CpuState) -> aioson_
         notices: Vec::new(),
         advisor: Default::default(),
         auto_clean: Default::default(),
+        recovery: Default::default(),
+        process_bytes: None,
     }
 }
 

@@ -6,7 +6,6 @@ mod common;
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
-use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -27,8 +26,6 @@ use aioson_os_monitor_lib::scan::protect::Protector;
 use aioson_os_monitor_lib::scan::{Candidate, ScanReport};
 use aioson_os_monitor_lib::settings::{LoadedSettings, Settings};
 use common::{Fixture, age_tree, junction, missing_drive_dir};
-
-const FILE_SHARE_READ: u32 = 1;
 
 fn now_ms() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as i64
@@ -247,10 +244,9 @@ fn ac28_source_locked_midway_is_put_back_from_the_verified_copy() {
     let item = only(&report, catalog::STRAY_PATH_DIRS);
     let h = Harness::new(&fx);
     // Leitura liberada (a cópia funciona), remoção bloqueada: `a.txt` sai antes, `b.txt` trava.
-    let held = OpenOptions::new().read(true).share_mode(FILE_SHARE_READ).open(stray.join("b.txt")).unwrap();
-
-    let view = h.run(&report, &[item.id]);
-    drop(held);
+    let mut lock = common::LockOnStep { path: stray.join("b.txt"), step: ItemStep::DeletingSource, held: None };
+    let view = executor::run(h.confirm(&report, &[item.id], now_ms()), &h.env(), &mut lock);
+    assert!(lock.held.take().is_some());
     let result = &view.items[0];
     assert_eq!(result.status, ItemStatus::Failed);
     let reason = result.reason.clone().unwrap_or_default();
@@ -272,10 +268,9 @@ fn rule06_item_that_could_not_be_put_back_is_held_and_never_expires() {
     let item = only(&report, catalog::STRAY_PATH_DIRS);
     let mut h = Harness::new(&fx);
     h.copier = Box::new(NoWayBackCopier { quarantine_root: h.target.dir.clone() });
-    let held = OpenOptions::new().read(true).share_mode(FILE_SHARE_READ).open(stray.join("b.txt")).unwrap();
-
-    let view = h.run(&report, &[item.id]);
-    drop(held);
+    let mut lock = common::LockOnStep { path: stray.join("b.txt"), step: ItemStep::DeletingSource, held: None };
+    let view = executor::run(h.confirm(&report, &[item.id], now_ms()), &h.env(), &mut lock);
+    assert!(lock.held.take().is_some());
     assert_eq!(view.items[0].status, ItemStatus::Failed);
     assert!(view.items[0].reason.as_deref().is_some_and(|r| r.contains("sem expirar")), "{:?}", view.items[0].reason);
     assert!(!stray.join("a.txt").exists(), "a.txt could not go back");

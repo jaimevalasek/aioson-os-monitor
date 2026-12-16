@@ -59,6 +59,9 @@ pub const EXTENDED_RULES: &[RuleInfo] = &[
     uncertain(USER_ROOT_TEMP_DIRS),
     uncertain(VSCODE_EXTENSION_OLD_VERSIONS),
     uncertain(HUGGINGFACE_CACHE),
+    uncertain(super::residues::NPM),
+    uncertain(super::residues::RUSTUP),
+    uncertain(super::residues::FIREFOX),
 ];
 
 /// Gerenciador de pacotes com o comando oficial de limpeza (RULE-10).
@@ -541,13 +544,13 @@ pub fn extension_old_versions(names: &[String], in_use: &[String]) -> Vec<String
 }
 
 /// `relativeLocation` de cada extensão registrada no `extensions.json` do editor.
-fn extensions_in_use(dir: &Path) -> Vec<String> {
-    let Ok(text) = fs::read_to_string(dir.join("extensions.json")) else { return Vec::new() };
-    let Ok(serde_json::Value::Array(items)) = serde_json::from_str::<serde_json::Value>(&text) else { return Vec::new() };
-    items
-        .iter()
+pub(crate) fn extensions_in_use(dir: &Path) -> std::io::Result<Vec<String>> {
+    let path = dir.join("extensions.json");
+    if !path.try_exists()? { return Ok(Vec::new()); }
+    let items: Vec<serde_json::Value> = serde_json::from_slice(&fs::read(path)?)?;
+    Ok(items.iter()
         .filter_map(|item| item.get("relativeLocation").and_then(|v| v.as_str()).map(str::to_string))
-        .collect()
+        .collect())
 }
 
 pub fn vscode_extension_old_versions(work: &mut Work<'_>, locations: &Locations) -> Vec<Candidate> {
@@ -556,7 +559,8 @@ pub fn vscode_extension_old_versions(work: &mut Work<'_>, locations: &Locations)
         let dir = locations.user_profile.join(home).join("extensions");
         let entries = real_subdirs(work, &dir);
         let names: Vec<String> = entries.iter().filter_map(|e| e.name_str().map(str::to_string)).collect();
-        let old = extension_old_versions(&names, &extensions_in_use(&dir));
+        let Ok(active) = extensions_in_use(&dir) else { continue };
+        let old = extension_old_versions(&names, &active);
         let mut picks = Picks::default();
         for entry in entries.iter().filter(|e| e.name_str().is_some_and(|n| old.iter().any(|o| o == n))) {
             picks.take(work, &dir, entry);

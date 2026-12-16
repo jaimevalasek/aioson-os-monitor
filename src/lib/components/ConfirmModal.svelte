@@ -22,6 +22,7 @@
     cancelLabel?: string;
     /** Só o botão de confirmar ("Entendi" no guia da IA): não há o que cancelar; Esc ainda fecha. */
     isCancelHidden?: boolean;
+    returnFocus?: HTMLElement;
     onConfirm: () => void;
     onCancel: () => void;
     children?: Snippet;
@@ -39,6 +40,7 @@
     dataId = 'confirm-modal',
     cancelLabel,
     isCancelHidden = false,
+    returnFocus,
     onConfirm,
     onCancel,
     children,
@@ -51,7 +53,7 @@
   let confirmButton = $state<HTMLButtonElement>();
 
   onMount(() => {
-    const origin = document.activeElement;
+    const origin = returnFocus ?? document.activeElement;
     (isCancelHidden ? confirmButton : cancelButton)?.focus();
     return () => {
       if (origin instanceof HTMLElement && document.body.contains(origin)) origin.focus();
@@ -69,7 +71,7 @@
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      onCancel();
+      if (!isBusy) onCancel();
       return;
     }
     if (event.key !== 'Tab') return;
@@ -90,7 +92,7 @@
 
 <!-- O clique fora do modal é atalho de "Cancelar"; pelo teclado, Esc faz o mesmo. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="scrim" onclick={(event) => event.target === event.currentTarget && onCancel()}>
+<div class="scrim" onclick={(event) => event.target === event.currentTarget && !isBusy && onCancel()}>
   <div
     class="modal"
     role="dialog"
@@ -107,7 +109,7 @@
       {#if secondary}{@render secondary()}{:else}<span class="intent-line voice-human">{intent}</span>{/if}
       <div class="right">
         {#if !isCancelHidden}
-          <button class="btn" type="button" data-aioson-id="confirm-cancel" bind:this={cancelButton} onclick={onCancel}>{cancelLabel ?? t('confirm.cancel')}</button>
+          <button class="btn" type="button" data-aioson-id="confirm-cancel" bind:this={cancelButton} disabled={isBusy} onclick={onCancel}>{cancelLabel ?? t('confirm.cancel')}</button>
         {/if}
         <button
           class="btn {tone}"

@@ -2,9 +2,11 @@
 //! catálogo, e devolve os candidatos com tamanho, idade, regra, categoria, projeto e sinal de ativo.
 pub mod catalog;
 pub mod catalog_extended;
+pub mod evidence;
 pub mod locations;
 pub mod project;
 pub mod protect;
+pub mod residues;
 pub mod service;
 pub mod walker;
 
@@ -38,6 +40,8 @@ pub struct Candidate {
     /// Caminhos que a execução do lote vai tratar (só as entradas desta varredura, RULE-05).
     #[serde(skip)]
     pub entries: Vec<PathBuf>,
+    #[serde(skip)]
+    pub(crate) entry_stamps: Vec<Option<walker::EntryStamp>>,
     pub entry_count: usize,
     pub size_bytes: u64,
     /// Tamanho total do local, quando o item libera só parte dele (store do pnpm).
@@ -58,6 +62,7 @@ pub struct Candidate {
     pub via: Option<&'static str>,
     /// Revisão da IA (`None` sem IA, antes da resposta ou fora do limite por chamada).
     pub review: Option<AiReview>,
+    pub residue: Option<residues::Residue>,
 }
 
 /// Id estável do item (FNV-1a de regra e caminho).
@@ -90,6 +95,7 @@ impl Candidate {
             path: path_text,
             label: None,
             entry_count: entries.len(),
+            entry_stamps: entries.iter().map(|path| walker::entry_stamp(path)).collect(),
             entries,
             size_bytes: measure.bytes,
             total_bytes: None,
@@ -104,6 +110,7 @@ impl Candidate {
             unread_count: measure.unread,
             via: info.via,
             review: None,
+            residue: None,
         }
     }
 
@@ -150,6 +157,7 @@ pub fn apply_protection(candidates: &mut [Candidate], user_paths: &[String]) {
         };
         candidate.is_recommended = candidate.protection.is_none()
             && candidate.rule_category == Category::Regenerable
+            && !residues::is_residue(candidate.rule)
             && !candidate.is_active
             && !candidate.is_kept_by_ai();
     }
@@ -462,6 +470,7 @@ pub fn run_scan(context: &ScanContext, observer: &mut dyn ScanObserver) -> ScanR
     }
     // Item vazio não libera nada; a pasta criada por engano e o protegido aparecem mesmo assim.
     candidates.retain(|c| c.size_bytes > 0 || c.rule_category != Category::Regenerable);
+    residues::collect(&mut work, locations, context.active_project_days, &mut candidates);
     apply_protection(&mut candidates, &context.protected_paths);
     candidates.sort_by(|a, b| b.size_bytes.cmp(&a.size_bytes).then_with(|| a.path.cmp(&b.path)));
 

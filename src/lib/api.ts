@@ -16,6 +16,14 @@ export interface DiskStatus {
 }
 
 export type AiProvider = 'claude' | 'codex' | 'none';
+export type ModelProvider = Exclude<AiProvider, 'none'>;
+export interface AiModel {
+  id: string;
+  name: string;
+  efforts: string[];
+}
+export type ModelPreference = { model: string | null; effort: string | null };
+export type AiModels = Record<ModelProvider, ModelPreference>;
 export type Theme = 'dark' | 'light';
 
 export interface Settings {
@@ -24,6 +32,7 @@ export interface Settings {
   criticalGb: number;
   readIntervalSecs: number;
   aiProvider: AiProvider;
+  aiModels?: AiModels;
   aiFallback: boolean;
   aiTimeoutSecs: number;
   quarantineDir: string;
@@ -106,7 +115,11 @@ export interface AiReviewState {
 }
 
 /** "Chamada que o app faz" em Configurações. */
-export type AiCalls = Record<AiProvider, string>;
+export interface AiCall {
+  provider: ModelProvider;
+  blocked: 'explicitRequired' | 'missing' | null;
+  command: string | null;
+}
 
 export interface Candidate {
   id: string;
@@ -127,6 +140,7 @@ export interface Candidate {
   /** Protegido só por caminho do usuário (removível); as proteções embutidas não saem. */
   isUserProtected: boolean;
   isRecommended: boolean;
+  residue?: { verified: boolean; cutoffMs: number } | null;
   unreadCount: number;
   via: string | null;
   /** Revisão da IA; `null` sem IA, antes da resposta ou fora do limite por chamada. */
@@ -393,8 +407,16 @@ export function retryAiReview(reportStartedAtMs: number): Promise<void> {
 }
 
 /** O argv real de cada provedor, para "chamada que o app faz". */
-export function getAiCalls(): Promise<AiCalls> {
-  return invoke<AiCalls>('get_ai_calls');
+export function getAiCalls(provider: AiProvider, fallback: boolean, models: AiModels): Promise<AiCall[]> {
+  return invoke<AiCall[]>('get_ai_calls', { provider, fallback, models });
+}
+
+export function listAiModels(provider: ModelProvider, requestId: string): Promise<AiModel[]> {
+  return invoke<AiModel[]>('list_ai_models', { provider, requestId });
+}
+
+export function cancelAiCatalog(provider: ModelProvider, requestId: string): Promise<void> {
+  return invoke<void>('cancel_ai_catalog', { provider, requestId });
 }
 
 /** A resposta da IA (ou a falha) chegou para a lista `report.startedAtMs`. */
@@ -640,4 +662,41 @@ export function getTourDone(): Promise<boolean> {
 
 export function markTourDone(): Promise<void> {
   return invoke<void>('mark_tour_done');
+}
+
+export type ChatScope = 'review' | 'health';
+export interface ChatAnswer {
+  answer: string;
+  provider: ModelProvider;
+  preference: ModelPreference;
+  fallback: string | null;
+  total: number;
+  covered: number;
+  readAt: number | null;
+  findings: Array<{
+    id: string;
+    token: string;
+    reason: string;
+    destination: 'keep' | 'delete' | 'quarantine';
+    why: string;
+    signals: { active: boolean; usage_known: boolean; changed: boolean; manifest: boolean; locked_by: string | null; lockfile: string | null; shared: boolean; rotated: boolean };
+  }>;
+  trace: Array<{
+    round: number; op: string; count: number; split: [number, number] | null;
+    available: boolean; tokens: string[];
+    pressure: { readAt: number; sample: { physicalPct: number; commitPct: number } | null } | null;
+  }>;
+}
+
+export function askMonitor(question: { scope: ChatScope; requestId: number; revision: number; stamp: number | null; ids: string[]; text: string }) {
+  return invoke<ChatAnswer>('ask_monitor', { question });
+}
+export function cancelMonitor(scope: ChatScope, requestId: number) {
+  return invoke<void>('cancel_monitor', { scope, requestId });
+}
+export function clearMonitor(scope: ChatScope) {
+  return invoke<void>('clear_monitor', { scope });
+}
+export function checkComparison(requestId: number, revision: number, stamp: number, undo: boolean) {
+  return invoke<string[]>('check_comparison', { requestId, revision, stamp, undo });
 }

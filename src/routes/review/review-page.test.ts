@@ -90,7 +90,10 @@ function setDisk() {
 }
 
 describe('review page', () => {
-  it("AC-13 with no candidates shows 'Nada a limpar agora.' with the free space and the unread locations", () => {
+  it.each([
+    [false, 'Nada a limpar agora.'],
+    [true, 'Análise incompleta'],
+  ] as const)('AC-13 AC-SR-09 distinguishes an empty scan with unread locations (%s)', (incomplete, heading) => {
     setDisk();
     applyScanSnapshot({
       status: 'idle',
@@ -102,7 +105,7 @@ describe('review page', () => {
         durationMs: 1200,
         roots: ['C:\dev'],
         candidates: [],
-        unread: [{ path: 'C:\dev\locked', reason: 'sem permissão de leitura' }],
+        unread: incomplete ? [{ path: 'C:\\dev\\locked', reason: 'sem permissão de leitura' }] : [],
         dockerDisk: null,
         rules: [],
         activeProjectDays: 14,
@@ -110,10 +113,13 @@ describe('review page', () => {
       },
     });
     render(ReviewPage);
-    expect(screen.getByText('Nada a limpar agora.')).toBeTruthy();
+    expect(screen.getByText(heading)).toBeTruthy();
     const text = document.body.textContent ?? '';
     expect(text).toContain('O C: está com 12,4 GB livres.');
-    expect(text).toContain('C:\dev\locked · sem permissão de leitura');
+    if (incomplete) {
+      expect(text).toContain('C:\\dev\\locked · sem permissão de leitura');
+      expect(text).not.toContain('Nada a limpar agora.');
+    }
     expect(screen.getByRole('button', { name: 'Analisar de novo' })).toBeTruthy();
   });
 

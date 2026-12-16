@@ -3,6 +3,7 @@
   // data de entrada e a expiração fixada na confirmação do lote (AC-34); "Restaurar" e "Apagar
   // agora" passam pelo modal (AC-35, AC-36, AC-56); com o destino inacessível, restaurar e expirar
   // ficam pausados (AC-37); com um lote em execução, as ações ficam desabilitadas com o motivo (RULE-15).
+  import { page } from '$app/state';
   import { onMount } from 'svelte';
   import { purgeQuarantineItem, restoreQuarantineItem, type QuarantineItem } from '$lib/api';
   import { applyQuarantine, isBatchActive, now, quarantine, refreshQuarantine } from '$lib/app-state';
@@ -25,7 +26,8 @@
   onMount(refreshQuarantine);
 
   const view = $derived($quarantine);
-  const items = $derived(view?.items ?? []);
+  const copyId = $derived(page.url.searchParams.get('copy'));
+  const items = $derived(view?.items.filter(item => !copyId || item.id === copyId) ?? []);
   const totalBytes = $derived(items.reduce((total, item) => total + item.sizeBytes, 0));
   const drive = $derived(view ? driveLabel(view.dir) : 'D:');
   const blocked = $derived(view?.blocked ?? ($isBatchActive ? t('quarantine.batch_running') : null));
@@ -70,6 +72,13 @@
   <span class="mono muted" data-aioson-id="quarantine-total">{t('common.items', { count: items.length })} · {formatBytes(totalBytes)}</span>
 </div>
 
+{#if copyId}
+  <div class="copy-filter">
+    <a class="btn ghost sm" href="/quarantine">{t('quarantine.all')}</a>
+    <a class="btn ghost sm" href="/history">{t('batch.result.open_history')}</a>
+  </div>
+{/if}
+
 {#if view?.unavailableDrive}
   <div class="banner err" role="alert" data-state="error" style="margin-bottom: 16px" data-aioson-id="d-unavailable">
     <svg class="i lg" aria-hidden="true"><use href="#i-alert" /></svg>
@@ -93,6 +102,8 @@
     <span class="skel" style="width: 220px"></span>
     <span class="skel" style="width: 140px"></span>
   </section>
+{:else if copyId && items.length === 0}
+  <section class="panel empty-state" role="status">{t('quarantine.copy_gone')}</section>
 {:else if items.length === 0}
   <section class="panel empty-state" data-state="empty" data-aioson-id="quarantine-empty">
     <h2 class="voice-human">{t('quarantine.empty.heading')}</h2>
@@ -187,6 +198,11 @@
 {/if}
 
 <style>
+  .copy-filter {
+    display: flex;
+    gap: var(--s-2);
+    margin-bottom: var(--s-3);
+  }
   .q-note {
     margin-top: 4px;
     font: 400 var(--t-12) / 1.4 var(--f-sans);

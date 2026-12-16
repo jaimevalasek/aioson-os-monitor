@@ -3,7 +3,7 @@
   // fixo da regra), o destino com o rebaixamento da IA, a recomendação e o projeto; ações de
   // marcar, "Ignorar nesta varredura" e "Ignorar sempre" (AC-22).
   import type { AiStatus, Candidate, RuleInfo } from '$lib/api';
-  import { formatAge, formatBytes, formatDaysAgo } from '$lib/format';
+  import { formatAge, formatBytes, formatDateTime, formatDaysAgo } from '$lib/format';
   import { t } from '$lib/i18n.svelte';
   import { CATEGORY_VIEW, PROVIDER_NAME, RISK_VIEW, aiDecisionNote, candidateTitle, isSelectable, recommendationText } from '$lib/review';
 
@@ -83,9 +83,15 @@
       </span>
     </div>
 
+    {#if candidate.residue && candidate.newestMs !== null}
+      <h3>{candidate.residue.verified ? rule?.sourceLabel : t('candidate.unknown')}</h3>
+      <p>{t('candidate.cutoff', { modified: formatDateTime(candidate.newestMs), days: activeProjectDays, cutoff: formatDateTime(candidate.residue.cutoffMs) })}</p>
+      {#if candidate.residue.verified && (isProtected || candidate.review || aiStatus === 'pending')}<p>{rule?.explanation}</p>{/if}
+    {/if}
     {#if isProtected}
       <h3>{t('candidate.detail.why_protected')}</h3>
       <p data-aioson-id="detail-protection">{candidate.protection}</p>
+      <p>{t('chat.protected')}</p>
       <h3>{t('candidate.detail.how_release')}</h3>
       <p>{t(candidate.isUserProtected ? 'candidate.detail.release_user' : 'candidate.detail.release_builtin')}</p>
     {:else if aiStatus === 'pending'}

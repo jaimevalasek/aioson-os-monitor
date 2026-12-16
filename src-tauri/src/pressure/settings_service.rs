@@ -10,7 +10,6 @@ use super::service::{self, PressureState};
 use crate::ai;
 use crate::app_state::AppState;
 use crate::i18n::{t, t_with};
-use crate::settings::AiProvider;
 use crate::settings::service::SaveError;
 
 /// Um item embutido do "nunca tocar": sem "Remover".
@@ -47,11 +46,17 @@ pub struct PressureSettingsView {
 }
 
 /// A ordem em que a IA conselheira tenta os provedores, terminando em "só regras".
-pub fn ai_chain(provider: AiProvider, fallback: bool) -> String {
-    let mut names: Vec<&str> = ai::provider_order(provider, fallback).into_iter().map(ai::provider_name).collect();
+pub fn ai_chain(selection: &ai::selection::Selection) -> String {
+    let mut names: Vec<&str> = selection.eligible().map(ai::provider_name).collect();
     let rules_only = t("pressure_be.ai_chain.rules_only");
     names.push(&rules_only);
     names.join(&t("pressure_be.ai_chain.then"))
+}
+
+pub fn set_extra_relief(app: &AppHandle, on: bool) -> Result<PressureSettingsView, String> {
+    let mut next = app.state::<PressureState>().config();
+    next.extra_relief = Some(on);
+    store(app, next)
 }
 
 pub fn view(app: &AppHandle) -> PressureSettingsView {
@@ -65,13 +70,14 @@ pub fn view(app: &AppHandle) -> PressureSettingsView {
         path: config::config_path(&data_dir).display().to_string(),
         ai_chain: {
             let settings = app.state::<AppState>().settings();
-            ai_chain(settings.ai_provider, settings.ai_fallback)
+            ai_chain(&ai::selection::Selection::from_settings(&settings, &app.state::<ai::catalog::CatalogState>()))
         },
     }
 }
 
 /// Grava, aplica e acorda o laço para a próxima leitura já usar o novo.
-fn store(app: &AppHandle, next: PressureConfig) -> Result<PressureSettingsView, String> {
+fn store(app: &AppHandle, mut next: PressureConfig) -> Result<PressureSettingsView, String> {
+    next.resolve_extra();
     let data_dir = app.state::<AppState>().data_dir().to_path_buf();
     config::save(&data_dir, &next)
         .map_err(|err| t_with("pressure_be.config.save_failed", &[("file", &config::CONFIG_FILE), ("err", &err)]))?;
@@ -94,6 +100,7 @@ pub fn save(app: &AppHandle, draft: &PressureDraft) -> Result<PressureSettingsVi
 /// Freio preventivo: vale na hora e mantém o estado depois de reabrir o app (AC-PG-51).
 pub fn set_preventive_brake(app: &AppHandle, on: bool) -> Result<PressureSettingsView, String> {
     let mut next = app.state::<PressureState>().config();
+    next.resolve_extra();
     next.preventive_brake = on;
     store(app, next)
 }
@@ -103,7 +110,9 @@ pub fn set_preventive_brake(app: &AppHandle, on: bool) -> Result<PressureSetting
 pub fn set_ai_advisor(app: &AppHandle, on: bool) -> Result<PressureSettingsView, String> {
     let mut next = app.state::<PressureState>().config();
     next.ai_advisor = on;
-    store(app, next)
+    let saved = store(app, next)?;
+    if !on { service::cancel_advisor(app); }
+    Ok(saved)
 }
 
 /// Limpeza automática do regenerável: vale na hora (um lote automático em curso pula os itens

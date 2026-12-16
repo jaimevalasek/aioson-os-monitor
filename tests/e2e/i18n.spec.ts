@@ -263,8 +263,8 @@ test.describe('app-i18n release binary', () => {
       trigger: 'manual',
       confirmedAtMs: finishedAt - 60_000,
       finishedAtMs: finishedAt,
-      freeBeforeBytes: null,
-      freeAfterBytes: null,
+      freeBeforeBytes: 10 * 1024 ** 3,
+      freeAfterBytes: Math.round(13.9 * 1024 ** 3),
       freedBytes: Math.round(3.9 * 1024 ** 3),
       quarantinedBytes: 0,
       cancelRequested: false,
@@ -292,7 +292,7 @@ test.describe('app-i18n release binary', () => {
       await mainNav(main).getByRole('link', { name: 'History', exact: true }).click();
       const row = main.locator('[data-aioson-id="history-table"] tbody tr.clickable').first();
       await expect(row).toContainText('12/09/2026 2:05 PM');
-      await expect(row).toContainText('3.9 GB');
+      await expect(row).toContainText('+3.9 GB');
 
       // Saúde: a hora da última leitura de pressão com segundos e AM/PM.
       await mainNav(main).getByRole('link', { name: 'Health', exact: true }).click();

@@ -1,9 +1,7 @@
-// Árvore falsa do AIOSON Play para os smokes de pressão: cópias do node.exe com os nomes do Play,
-// numa pasta temporária, para o app vigiar (e, nas próximas fases, frear e pausar) sem tocar nos
-// agentes reais do dono. O app só olha para ela com AIOSON_OS_MONITOR_PLAY_ROOT_PID apontando para a raiz.
+// The fixture lives outside the real Play process tree. The monitor under test selects it by PID.
 //
-//   aioson-play.exe (raiz)  →  claude.exe (CLI de agente)  →  cmd.exe (shell)  →  cargo.exe fake-build
-//                           →  launcher.exe  →  vite.exe            (com `lost: true`)
+//   monitor-e2e-play.exe → claude.exe → cmd.exe → cargo.exe fake-build
+//                        → launcher.exe → vite.exe (with `lost: true`)
 //
 // O `cargo.exe fake-build --token=<segredo>` segura `workMb` de memória e fica vivo até o fim; com
 // `growMbPerSec`, cresce a cada segundo até `growMaxMb` a mais. Com `builds: 2`, o agente sobe um
@@ -11,21 +9,55 @@
 // solto e sai quando o teste chama `releaseLauncher()`: o vite fica com o pai morto, depois de o app
 // tê-lo visto dentro do Play. `runHookAsAgent()` faz o `claude.exe` falso rodar um comando de hook no
 // Git Bash, como o Claude Code: o hook fica com a CLI falsa como ancestral.
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const PLAY_SCRIPT = `
+const START_ROOT = `
 const { spawn } = require('node:child_process');
+const [executable, ...args] = process.argv.slice(1);
+const root = spawn(executable, args, { detached: true, stdio: 'ignore', windowsHide: true });
+root.once('spawn', () => {
+  process.stdout.write(String(root.pid));
+  root.unref();
+});
+`;
+
+const STOP_WITH_TEST = `
+const ownerPid = Number(process.env.FAKE_PLAY_OWNER_PID);
+setInterval(() => {
+  try {
+    process.kill(ownerPid, 0);
+  } catch (error) {
+    if (error.code === 'ESRCH') process.exit(0);
+  }
+}, 1000).unref();
+`;
+
+const PLAY_SCRIPT = `
+${STOP_WITH_TEST}
+const { spawn } = require('node:child_process');
+const { existsSync } = require('node:fs');
+const { join } = require('node:path');
 const [claude, agentScript, project] = process.argv.slice(2);
-spawn(claude, [agentScript], { cwd: project, stdio: 'ignore', windowsHide: true });
-const lost = process.env.FAKE_PLAY_LOST && JSON.parse(process.env.FAKE_PLAY_LOST);
-if (lost) spawn(lost.launcher, [lost.launcherScript], { cwd: project, stdio: 'ignore', windowsHide: true });
-setInterval(() => {}, 60_000);
+const start = join(process.env.FAKE_PLAY_PIDS, 'start');
+const deadline = Date.now() + 20_000;
+const gate = setInterval(() => {
+  if (!existsSync(start)) {
+    if (Date.now() >= deadline) process.exit(1);
+    return;
+  }
+  clearInterval(gate);
+  spawn(claude, [agentScript], { cwd: project, stdio: 'ignore', windowsHide: true });
+  const lost = process.env.FAKE_PLAY_LOST && JSON.parse(process.env.FAKE_PLAY_LOST);
+  if (lost) spawn(lost.launcher, [lost.launcherScript], { cwd: project, stdio: 'ignore', windowsHide: true });
+  setInterval(() => {}, 60_000);
+}, 50);
 `;
 
 const AGENT_SCRIPT = `
+${STOP_WITH_TEST}
 const { spawn } = require('node:child_process');
 const { existsSync, readdirSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
@@ -62,6 +94,7 @@ setInterval(() => {}, 60_000);
 
 // Sobe o vite solto (o libuv só solta o filho do job do pai com detached) e sai quando o teste pede.
 const LAUNCHER_SCRIPT = `
+${STOP_WITH_TEST}
 const { spawn } = require('node:child_process');
 const { existsSync } = require('node:fs');
 const { join } = require('node:path');
@@ -71,6 +104,7 @@ setInterval(() => { if (existsSync(join(process.env.FAKE_PLAY_PIDS, 'release-lau
 `;
 
 const VITE_SCRIPT = `
+${STOP_WITH_TEST}
 const { writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 writeFileSync(join(process.env.FAKE_PLAY_PIDS, 'lost.pid'), String(process.pid));
@@ -79,6 +113,7 @@ setInterval(() => {}, 60_000);
 
 // O "build": segura memória de verdade (páginas tocadas) e grava o próprio PID.
 const BUILD_SCRIPT = `
+${STOP_WITH_TEST}
 const { writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const held = Buffer.alloc(Number(process.env.FAKE_PLAY_WORK_MB) * 1024 * 1024, 1);
@@ -124,7 +159,7 @@ export async function startFakePlayTree({ secret, workMb = 256, builds = 1, lost
   if (!projectDir) mkdirSync(join(project, '.git'), { recursive: true });
 
   const exe = {
-    play: join(dirs.play, 'aioson-play.exe'),
+    play: join(dirs.play, 'monitor-e2e-play.exe'),
     claude: join(dirs.bin, 'claude.exe'),
     cargo: join(dirs.bin, 'cargo.exe'),
     ...(lost ? { launcher: join(dirs.bin, 'launcher.exe'), vite: join(dirs.bin, 'vite.exe') } : {}),
@@ -144,42 +179,47 @@ export async function startFakePlayTree({ secret, workMb = 256, builds = 1, lost
     ? { FAKE_PLAY_LOST: JSON.stringify({ launcher: exe.launcher, launcherScript: join(dirs.scripts, 'launcher.cjs'), vite: exe.vite, viteScript: join(dirs.scripts, 'vite.cjs') }) }
     : {};
 
-  const root = spawn(exe.play, [join(dirs.scripts, 'play.cjs'), exe.claude, join(dirs.scripts, 'agent.cjs'), project], {
-    stdio: 'ignore',
-    windowsHide: true,
-    env: {
-      ...process.env,
-      FAKE_PLAY_AGENT: JSON.stringify({ cargo: exe.cargo, secret, builds, bash: GIT_BASH }),
-      FAKE_PLAY_GROW_MB: String(growMbPerSec),
-      FAKE_PLAY_GROW_MAX_MB: String(growMaxMb),
-      ...lostEnv,
-      FAKE_PLAY_WORK_MB: String(workMb),
-      FAKE_PLAY_PIDS: dirs.pids,
-    },
-  });
-
   /** @type {number[]} */
   const workPids = [];
   /** @type {number | null} */
   let lostPid = null;
+  /** @type {number | undefined} */
+  let rootPid;
   try {
+    // Wait for the intermediary to exit before creating work. A live Play then has no
+    // parent chain to the fixture and cannot apply its own brake to the same process.
+    rootPid = Number(execFileSync(process.execPath, [
+      '--input-type=commonjs', '-e', START_ROOT,
+      exe.play, join(dirs.scripts, 'play.cjs'), exe.claude, join(dirs.scripts, 'agent.cjs'), project,
+    ], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 10_000,
+      env: {
+        ...process.env,
+        FAKE_PLAY_AGENT: JSON.stringify({ cargo: exe.cargo, secret, builds, bash: GIT_BASH }),
+        FAKE_PLAY_GROW_MB: String(growMbPerSec),
+        FAKE_PLAY_GROW_MAX_MB: String(growMaxMb),
+        ...lostEnv,
+        FAKE_PLAY_WORK_MB: String(workMb),
+        FAKE_PLAY_PIDS: dirs.pids,
+        FAKE_PLAY_OWNER_PID: String(process.pid),
+      },
+    }));
+    if (!Number.isSafeInteger(rootPid) || rootPid <= 0) throw new Error('Invalid test root PID');
+    writeFileSync(join(dirs.pids, 'start'), '');
     for (let index = 0; index < builds; index++) {
       workPids.push(await waitForPid(join(dirs.pids, index === 0 ? 'work.pid' : `work-${index}.pid`), `o cargo.exe ${index + 1}`));
     }
     lostPid = lost ? await waitForPid(join(dirs.pids, 'lost.pid'), 'o vite.exe') : null;
   } catch (err) {
-    // A árvore que não subiu inteira não fica viva segurando as pastas do teste.
-    try {
-      execFileSync('taskkill', ['/PID', String(root.pid), '/T', '/F'], { stdio: 'ignore' });
-    } catch {
-      // já encerrada
-    }
+    if (rootPid && Number.isSafeInteger(rootPid) && rootPid > 0) stopTree(rootPid);
     throw err;
   }
   let hookRuns = 0;
 
   return {
-    rootPid: root.pid,
+    rootPid,
     workPid: workPids[0],
     /** Do mais antigo ao mais novo. */
     workPids,
@@ -209,19 +249,18 @@ export async function startFakePlayTree({ secret, workMb = 256, builds = 1, lost
       return { ...JSON.parse(readFileSync(out, 'utf8')), ms: Date.now() - started };
     },
     stop() {
-      try {
-        execFileSync('taskkill', ['/PID', String(root.pid), '/T', '/F'], { stdio: 'ignore' });
-      } catch {
-        // já encerrada
-      }
-      for (const pid of [...workPids, ...(lostPid ? [lostPid] : [])]) {
-        try {
-          execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
-        } catch {
-          // já encerrado
-        }
-      }
+      stopTree(rootPid);
+      for (const pid of [...workPids, ...(lostPid ? [lostPid] : [])]) stopTree(pid);
       rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
     },
   };
+}
+
+/** @param {number} pid */
+function stopTree(pid) {
+  try {
+    execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
+  } catch {
+    // The process may have already exited.
+  }
 }

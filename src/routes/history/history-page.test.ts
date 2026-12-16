@@ -60,7 +60,7 @@ describe('history page in English', () => {
 
     expect(screen.getByRole('heading', { name: 'Previous cleanups' })).toBeTruthy();
     const table = screen.getByRole('table', { name: 'Cleanup batches' });
-    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['When', 'Trigger', 'Items', 'Skipped', 'Freed']);
+    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['When', 'Trigger', 'Items', 'Skipped', 'Change on C:']);
     const trigger = document.querySelector('[data-aioson-id="hist-trigger-auto-1"]')?.textContent?.replace(/\s+/g, ' ').trim();
     expect(trigger).toBe('analysis requested by you · confirmed by you · cancelled');
     expect(table.textContent).toContain('2 (1 deleted, 0 quarantine)');

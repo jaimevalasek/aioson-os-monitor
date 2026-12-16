@@ -245,3 +245,11 @@ describe('pressure settings screen "Configurações de pressão"', () => {
     expect(calls).toContainEqual(['remove_never_touch', { label: 'redis-server.exe' }]);
   });
 });
+
+it('AC-MS-10 shows only the saved eligible providers in the pressure advisor help', async () => {
+  serve({ ...view(), aiChain: 'Codex, depois só regras' });
+  await renderPage();
+  const help = document.querySelector('[data-aioson-id="ai-advisor-help"]');
+  expect(help?.textContent).toContain('Codex, depois só regras');
+  expect(help?.textContent).not.toContain('Claude Code');
+});

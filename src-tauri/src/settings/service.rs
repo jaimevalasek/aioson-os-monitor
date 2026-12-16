@@ -105,7 +105,8 @@ pub fn check_quarantine_dir(state: &AppState, path: &str) -> Result<u64, String>
 pub fn save(app: &AppHandle, draft: &SettingsDraft) -> Result<SettingsView, SaveError> {
     let state = app.state::<AppState>();
     let current = state.settings();
-    let fields = validate::validate_draft(draft, &current.scan_roots);
+    let mut fields = validate::validate_draft(draft, &current.scan_roots);
+    fields.extend(draft.model_errors(&current, &app.state::<crate::ai::catalog::CatalogState>()));
     if !fields.is_empty() {
         return Err(SaveError { message: t("settings.error.fix_fields"), fields });
     }
@@ -115,6 +116,12 @@ pub fn save(app: &AppHandle, draft: &SettingsDraft) -> Result<SettingsView, Save
         return Err(SaveError { message: message.clone(), fields: vec![FieldError { field: "quarantineDir", message }] });
     }
     let saved = state.update_settings(|settings| draft.apply_to(settings)).map_err(SaveError::general)?;
+    if saved.ai_provider != current.ai_provider || saved.ai_models != current.ai_models || saved.ai_fallback != current.ai_fallback {
+        app.state::<crate::ai::chat::Session>().reset();
+    }
+    if saved.ai_provider == super::AiProvider::None && current.ai_provider != saved.ai_provider {
+        crate::pressure::service::cancel_advisor(app);
+    }
     let thresholds_changed = saved.warning_gb != current.warning_gb || saved.critical_gb != current.critical_gb;
     if saved.quarantine_dir != current.quarantine_dir {
         // Lotes novos vão para o destino novo; os itens antigos ficam onde estão (RULE-16).

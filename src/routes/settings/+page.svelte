@@ -1,4 +1,10 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
+  let chatReturn = $state('');
+  onMount(() => {
+    const from = new URLSearchParams(location.search).get('from');
+    if (from === 'review' || from === 'health') chatReturn = '/' + from + '#monitor';
+  });
   // Configurações (AC-44, AC-45, AC-46): campos com máscara e validação ao sair do campo e ao
   // salvar; "Salvar configurações" grava em %APPDATA% e aplica sem reiniciar; raízes, caminhos
   // protegidos, tema e idioma gravam na hora (o idioma troca todas as janelas, AC-app-i18n-04). A regra de segurança nomeia a exceção da limpeza automática
@@ -6,17 +12,16 @@
   import { onMount, tick } from 'svelte';
   import {
     checkQuarantineDir,
-    getAiCalls,
     getSettings,
     saveSettings,
     setLanguage,
     setTheme,
-    type AiCalls,
     type SaveSettingsError,
     type Theme,
   } from '$lib/api';
   import { settingsView } from '$lib/app-state';
   import { autoCleanOn, settingsSafety } from '$lib/auto-clean';
+  import AiPreferences from '$lib/components/AiPreferences.svelte';
   import ProtectedPathsSection from '$lib/components/ProtectedPathsSection.svelte';
   import ScanScopeSection from '$lib/components/ScanScopeSection.svelte';
   import SettingsField from '$lib/components/SettingsField.svelte';
@@ -37,11 +42,6 @@
   } from '$lib/settings-validation';
   import { showToast } from '$lib/toasts';
 
-  const PROVIDERS = $derived([
-    { id: 'claude', title: 'Claude Code', detail: t('settings.ai.claude_detail') },
-    { id: 'codex', title: 'Codex', detail: t('settings.ai.codex_detail') },
-    { id: 'none', title: t('settings.ai.none_title'), detail: t('settings.ai.none_detail') },
-  ] as const);
   const SECTIONS = $derived([
     ['limites', t('settings.toc.limits')],
     ['ia', t('settings.toc.ai')],
@@ -58,16 +58,15 @@
   let quarantineChecking = $state<string | null>(null);
   let savedNote = $state('');
   let isSaving = $state(false);
-  // A chamada mostrada é o argv que o backend usa de fato (AC-16).
-  let aiCalls = $state<AiCalls | null>(null);
-  const call = $derived(form && aiCalls ? aiCalls[form.aiProvider] : '');
+  let modelError = $state('');
+  let modelErrorField = $state('');
+  let resetCount = $state(0);
 
   onMount(() => {
     getSettings().then((loaded) => {
       settingsView.set(loaded);
       form = formFromSettings(loaded.settings);
     });
-    getAiCalls().then((calls) => (aiCalls = calls), () => undefined);
   });
 
   function setError(id: FieldId, message: string | null) {
@@ -114,18 +113,30 @@
   async function save(event: SubmitEvent) {
     event.preventDefault();
     if (!form) return;
+    if (isSaving) return;
+    modelError = '';
     errors = validateForm(form);
     if (Object.keys(errors).length > 0) return focusFirstError();
     isSaving = true;
+    savedNote = '';
     try {
       const saved = await saveSettings(draftFromForm(form));
       settingsView.set(saved);
       form = formFromSettings(saved.settings);
+      resetCount++;
       savedNote = t('settings.saved_note', { time: formatClock(Date.now()) });
       showToast(t('settings.saved_toast'));
+      if (chatReturn) await goto(chatReturn);
     } catch (reason) {
       const refusal = reason as SaveSettingsError;
       if (refusal?.fields?.length) {
+        const issue = refusal.fields.find((field) => field.field.endsWith('Model'));
+        if (issue) {
+          modelError = issue.message;
+          modelErrorField = issue.field;
+          await tick();
+          (document.getElementById(issue.field) ?? document.getElementById('ai-model-error'))?.focus();
+        }
         errors = Object.fromEntries(refusal.fields.map((f) => [f.field, f.message]));
         focusFirstError();
       } else {
@@ -138,6 +149,8 @@
 
   function resetToDefaults() {
     if (!view) return;
+    modelError = '';
+    resetCount++;
     form = formFromSettings(view.defaults);
     errors = {};
     quarantineOk = null;
@@ -187,6 +200,7 @@
     <p class="page-ctx">{t('settings.context')}</p>
     <p data-aioson-id="settings-safety">{settingsSafety($autoCleanOn)}</p>
   </div>
+  {#if chatReturn}<a class="btn sm" href={chatReturn}>{t('chat.back')}</a>{/if}
   <a class="btn sm" href="/settings/pressure" data-aioson-id="link-pressure-settings">
     <svg class="i" aria-hidden="true"><use href="#i-pulse" /></svg>{t('settings.link_pressure')}
   </a>
@@ -206,27 +220,10 @@
           <SettingsField {...fieldProps('readIntervalSecs')} label={t('settings.field.interval')} unit="s" help={t('settings.field.interval_help')} inputmode="numeric" />
         </div>
       </section>
-      <section class="cfg-sec" id="sec-ia">
-        <h2>{t('settings.ai.heading')}</h2>
-        <p>{t('settings.ai.intro')}</p>
-        <div class="radio-cards" role="radiogroup" aria-label={t('settings.ai.provider_aria')}>
-          {#each PROVIDERS as provider (provider.id)}
-            {@const isChecked = form.aiProvider === provider.id}
-            <button type="button" class="rc" role="radio" aria-checked={isChecked} data-aioson-id="provider-{provider.id}" onclick={() => form && (form.aiProvider = provider.id)}>
-              <span class="t">{provider.title}{#if isChecked}<svg class="i" aria-hidden="true"><use href="#i-check" /></svg>{/if}</span>
-              <span class="d">{provider.detail}</span>
-            </button>
-          {/each}
-        </div>
-        <div class="toggle-row" style="margin-top:16px">
-          <div><b style="font-weight:500">{t('settings.ai.fallback')}</b><div class="help muted" style="font-size:12px">{t('settings.ai.fallback_chain')}</div></div>
-          <button class="switch" type="button" role="switch" aria-checked={form.aiFallback} aria-label={t('settings.ai.fallback')} onclick={() => form && (form.aiFallback = !form.aiFallback)}></button>
-        </div>
-        <div class="fields" style="margin-top:8px">
-          <SettingsField {...fieldProps('aiTimeoutSecs')} label={t('settings.field.ai_timeout')} unit="s" help={t('settings.field.ai_timeout_help')} inputmode="numeric" />
-        </div>
-        <div style="margin-top:16px"><span class="cmd-label">{t('settings.ai.call_label')}</span><div class="cmd" style="margin-top:8px" data-aioson-id="provider-call">{call}</div></div>
-      </section>
+      <AiPreferences bind:provider={form.aiProvider} bind:fallback={form.aiFallback} bind:models={form.aiModels}
+        bind:modelError {modelErrorField} {resetCount} timeout={form.aiTimeoutSecs} timeoutError={errors.aiTimeoutSecs}>
+        <SettingsField {...fieldProps('aiTimeoutSecs')} label={t('settings.field.ai_timeout')} unit="s" help={t('settings.ai.timeoutHelp')} inputmode="numeric" />
+      </AiPreferences>
       <ScanScopeSection {view} />
       <ProtectedPathsSection {view} />
       <section class="cfg-sec" id="sec-quarentena">

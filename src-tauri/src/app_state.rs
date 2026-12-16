@@ -281,6 +281,10 @@ impl AppState {
         *lock(&self.proposal) = Some(proposal);
     }
 
+    pub fn take_shown_proposal(&self, id: &str) -> Option<BatchProposal> {
+        lock(&self.proposal).take_if(|proposal| proposal.id() == id)
+    }
+
     pub fn take_proposal(&self) -> Option<BatchProposal> {
         lock(&self.proposal).take()
     }

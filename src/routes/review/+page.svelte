@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
+  import MonitorChat from '$lib/components/MonitorChat.svelte';
+  import { resetUndo } from '$lib/selection-comparison';
+  let chatOpen = $state(false);
   // Revisão (CAP-review): estado varrendo com progresso, lista agrupada por categoria, filtros,
   // busca, seleção com projeção na Régua, detalhe, "Ignorar" e "Ignorar sempre" com "Desfazer",
   // e "Revisar e confirmar" com o modal do lote (AC-23). Uma lista nova não troca a seleção em uso
@@ -36,6 +40,8 @@
     now,
     pendingSnapshot,
     reviewFilter,
+    reviewSelection,
+    reviewRevision,
     scanSnapshot,
     selectRecommended,
     selectedIds,
@@ -50,12 +56,8 @@
     PROVIDER_NAME,
     aiMetaText,
     categoryCounts,
-    filterCandidates,
     findRule,
     groupByCategory,
-    isSelectable,
-    selectionTotals,
-    visibleCandidates,
     type CategoryFilter,
   } from '$lib/review';
   import { showToast } from '$lib/toasts';
@@ -66,11 +68,11 @@
   // Com a seleção em uso ou o modal aberto, a lista fica na tela enquanto a análise roda.
   const isListHeld = $derived(report !== null && ($isSelectionTouched || $isConfirmOpen));
   const showProgress = $derived(isScanning && !isListHeld);
-  const visible = $derived(report ? visibleCandidates(report.candidates, $ignoredIds) : []);
-  const list = $derived(report ? filterCandidates(report, visible, $reviewFilter) : []);
+  const visible = $derived($reviewSelection.visible);
+  const list = $derived($reviewSelection.list);
   const groups = $derived(groupByCategory(list));
   const counts = $derived(categoryCounts(visible));
-  const totals = $derived(selectionTotals(visible, $selectedIds));
+  const totals = $derived($reviewSelection.totals);
   const protectedCount = $derived(visible.filter((c) => c.category === 'protected').length);
   const sourceLabel = $derived(
     report && $reviewFilter.source ? (report.rules.find((r) => r.sourceKey === $reviewFilter.source)?.sourceLabel ?? $reviewFilter.source) : null,
@@ -98,6 +100,12 @@
   const current = $derived(visible.find((c) => c.id === currentId) ?? null);
 
   let proposal = $state<BatchProposal | null>(null);
+  let disposed = false;
+  onDestroy(() => {
+    disposed = true;
+    if (proposal && !isConfirming) closeConfirm();
+  });
+  let reviewButton = $state<HTMLButtonElement>();
   let isPreparing = $state(false);
   let isConfirming = $state(false);
   const confirmBlocker = $derived(
@@ -112,11 +120,18 @@
 
   /** "Revisar e confirmar": o backend monta o lote a partir desta lista e o modal o mostra (AC-23). */
   async function openConfirm() {
-    if (!report || confirmBlocker || isPreparing) return;
-    const ids = visible.filter((c) => $selectedIds.has(c.id) && isSelectable(c)).map((c) => c.id);
+    if (!report || confirmBlocker || isPreparing || proposal || isConfirming) return;
+    const revision = $reviewRevision;
+    const ids = $reviewSelection.items.map(c => c.id);
     isPreparing = true;
     try {
-      proposal = await prepareBatch(report.startedAtMs, ids);
+      const prepared = await prepareBatch(report.startedAtMs, ids);
+      if (disposed || revision !== $reviewRevision) {
+        await discardBatchProposal(prepared.id);
+        if (!disposed) showToast(t('batch_exec.error.proposal_mismatch'), { tone: 'alert' });
+        return;
+      }
+      proposal = prepared;
       isConfirmOpen.set(true);
     } catch (error) {
       showToast(String(error), { tone: 'alert' });
@@ -125,10 +140,17 @@
     }
   }
 
-  function closeConfirm() {
-    if (proposal) discardBatchProposal(proposal.id).catch(() => undefined);
+  async function closeConfirm() {
+    if (isConfirming) return;
+    const id = proposal?.id;
     proposal = null;
     isConfirmOpen.set(false);
+    if (!id) return;
+    try {
+      await discardBatchProposal(id);
+    } catch (error) {
+      if (!disposed) showToast(String(error), { tone: 'alert' });
+    }
   }
 
   /** "Limpar X GB": só o lote mostrado é executado (AC-24); a execução abre na tela do lote. */
@@ -136,7 +158,10 @@
     if (!proposal || isConfirming) return;
     isConfirming = true;
     try {
-      batchView.set(await confirmBatch(proposal.id));
+      const started = await confirmBatch(proposal.id);
+      // Progress and completion events may arrive before the command returns.
+      batchView.update(current => current?.id === started.id ? current : started);
+      resetUndo();
       proposal = null;
       isConfirmOpen.set(false);
       await goto('/batch');
@@ -154,6 +179,7 @@
   }
 
   function openDetail(id: string) {
+    chatOpen = false;
     currentId = id;
     isDetailOpen = true;
   }
@@ -212,10 +238,10 @@
   {#if showProgress}
     <div class="scan-meta"><span>{t('review.meta.scanning')}</span></div>
   {:else if report}
-    <div class="scan-meta" data-aioson-id="scan-meta">
+    <div class="scan-meta review-meta" data-aioson-id="scan-meta">
       <span>{t('review.meta.scan', { time: formatClock(report.startedAtMs), duration: formatDuration(report.durationMs) })}</span>
       <span>{t('review.meta.counts', { candidates: visible.length - protectedCount, protected: protectedCount })}</span>
-      <span data-aioson-id="ai-meta">{aiMetaText(report.ai)}</span>
+      <span class="ai-result" data-aioson-id="ai-meta" role="status">{aiMetaText(report.ai)}</span>
     </div>
   {/if}
 </div>
@@ -225,7 +251,7 @@
     <DiskRuler
       compact
       {projection}
-      projectedGainGb={bytesToGb(totals.bytes)}
+      projectedGainGb={bytesToGb(totals.deleteBytes)}
       freeGb={bytesToGb($diskStatus.freeBytes)}
       totalGb={bytesToGb($diskStatus.totalBytes)}
       warningGb={$diskStatus.warningGb}
@@ -252,6 +278,8 @@
   {/if}
 {/snippet}
 
+<MonitorChat scope="review" bind:open={chatOpen} items={$reviewSelection.items} excluded={$reviewSelection.excluded}
+  report={report?.startedAtMs ?? null} reviewVersion={$reviewRevision} blocked={isPreparing || $isConfirmOpen}>
 {#if showProgress}
   {@render ruler(false)}
   <section class="panel scan-panel" style="margin-top: 16px" data-state="loading" aria-busy="true" data-aioson-id="scan-progress">
@@ -289,9 +317,9 @@
 {:else if report.candidates.length === 0}
   {@render ruler(true)}
   <section class="panel empty-state" style="margin-top: 16px" data-state="empty" data-aioson-id="review-empty">
-    <h2 class="voice-human">{t('review.clean.heading')}</h2>
+    <h2 class="voice-human">{t(report.unread.length ? 'review.incomplete' : 'review.clean.heading')}</h2>
     <p>
-      {t('review.clean.no_junk', { roots: report.roots.map(displayPath).join(', ') || t('review.clean.no_root') })}
+      {report.unread.length ? t('review.incomplete_empty') : t('review.clean.no_junk', { roots: report.roots.map(displayPath).join(', ') || t('review.clean.no_root') })}
       {#if $diskStatus}{t('review.clean.free', { size: formatBytes($diskStatus.freeBytes) })}{/if}
     </p>
     {@render unreadBanner()}
@@ -440,6 +468,7 @@
               quarantine_size: formatBytes(totals.quarantineBytes),
             })}</span
           >
+          {#if totals.quarantineCount}<span class="split">{t('comparison.held')}</span>{/if}
         </div>
         <span class="intent voice-human">{t('review.gate.intent')}</span>
         <button
@@ -448,12 +477,14 @@
           disabled={confirmBlocker !== null || isPreparing}
           aria-busy={isPreparing}
           title={confirmBlocker ?? undefined}
+          bind:this={reviewButton}
           data-aioson-id="action-review-confirm"
           onclick={openConfirm}>{t('review.gate.confirm')}</button
         >
         {#if confirmBlocker && totals.count > 0}<span class="mono muted scan-reason">{confirmBlocker}</span>{/if}
       </div>
     </div>
+    {#if !chatOpen}
     <CandidateDetail
       candidate={current}
       rule={current ? findRule(report, current.rule) : undefined}
@@ -469,15 +500,18 @@
       onIgnoreAlways={ignoreAlways}
       onClose={() => (isDetailOpen = false)}
     />
+    {/if}
   </div>
 {/if}
 
+</MonitorChat>
 {#if proposal}
   <ConfirmModal
     title={t('review.modal.title', { items: t('common.items', { count: proposal.items.length }), size: formatBytes(proposal.totalBytes) })}
     consequence={t('review.modal.consequence')}
     confirmLabel={t('review.modal.confirm', { size: formatBytes(proposal.totalBytes) })}
     intent={t('review.modal.intent')}
+    returnFocus={reviewButton}
     isBusy={isConfirming}
     onConfirm={runConfirmed}
     onCancel={closeConfirm}
@@ -485,3 +519,11 @@
     <BatchSummary {proposal} />
   </ConfirmModal>
 {/if}
+
+<style>
+  .gate > button.gate { position: static; }
+  @media (max-width: 860px) {
+    .scan-meta.review-meta { display: flex; min-width: 0; }
+    .review-meta > span:not(.ai-result) { display: none; }
+  }
+</style>

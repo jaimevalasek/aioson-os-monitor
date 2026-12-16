@@ -37,6 +37,7 @@ pub enum JournalLine {
     Step { index: usize, step: ItemStep, at_ms: i64 },
     #[serde(rename_all = "camelCase")]
     Result { index: usize, outcome: ItemOutcome },
+    Eligible { index: usize, positions: Vec<usize> },
     #[serde(rename_all = "camelCase")]
     End { status: BatchStatus },
 }
@@ -151,6 +152,17 @@ pub fn read(data_dir: &Path) -> Option<JournalState> {
             JournalLine::Step { index, step, at_ms } if index < state.items.len() => {
                 state.in_progress = Some((index, step));
                 state.last_at_ms = Some(at_ms);
+            }
+            JournalLine::Eligible { index, positions } if index < state.items.len() => {
+                let item = &mut state.items[index];
+                let entries = std::mem::take(&mut item.entries);
+                let stamps = std::mem::take(&mut item.entry_stamps);
+                for position in positions {
+                    if let Some(path) = entries.get(position) {
+                        item.entries.push(path.clone());
+                        item.entry_stamps.push(stamps.get(position).copied().flatten());
+                    }
+                }
             }
             JournalLine::Result { index, outcome } if index < state.items.len() => {
                 state.outcomes[index] = Some(outcome);

@@ -53,12 +53,14 @@ export function findRule(report: ScanReport, ruleId: string): RuleInfo | undefin
 
 /** Só o que não está protegido pode ser marcado (AC-10). */
 export function isSelectable(candidate: Candidate): boolean {
+  if (candidate.protection) return false;
+  if (candidate.residue && !candidate.residue.verified) return false;
   return candidate.category === 'regenerable' || candidate.category === 'uncertain';
 }
 
 /** Pré-seleção (AC-21): só o regenerável de projeto inativo, nunca protegido. */
 export function recommendedIds(candidates: Candidate[]): Set<string> {
-  return new Set(candidates.filter((c) => c.isRecommended && isSelectable(c)).map((c) => c.id));
+  return new Set(candidates.filter((c) => !c.residue && c.isRecommended && isSelectable(c)).map((c) => c.id));
 }
 
 /** Tira da lista o que o usuário ignorou nesta análise. */
@@ -122,8 +124,11 @@ export interface SelectionTotals {
 /** "N itens · X GB" do gate, separando apagar de vez e quarentena (AC-21). */
 export function selectionTotals(visible: Candidate[], selected: ReadonlySet<string>): SelectionTotals {
   const totals: SelectionTotals = { count: 0, bytes: 0, deleteCount: 0, deleteBytes: 0, quarantineCount: 0, quarantineBytes: 0 };
+  // sizeBytes already excludes shared hard links and referenced store files in the scanner.
+  const seen = new Set<string>();
   for (const c of visible) {
-    if (!selected.has(c.id) || !isSelectable(c)) continue;
+    if (!selected.has(c.id) || !isSelectable(c) || seen.has(c.id)) continue;
+    seen.add(c.id);
     totals.count += 1;
     totals.bytes += c.sizeBytes;
     if (c.category === 'regenerable') {
@@ -241,8 +246,14 @@ export function aiMetaText(ai: AiReviewState): string {
   switch (ai.status) {
     case 'pending':
       return t('review.ai_meta.pending');
-    case 'done':
-      return t('review.ai_meta.done', { provider: PROVIDER_NAME[ai.provider ?? 'claude'], duration: seconds(ai.durationMs) });
+    case 'done': {
+      if (!ai.provider) return t('review.ai_meta.empty');
+      const provider = PROVIDER_NAME[ai.provider];
+      const duration = seconds(ai.durationMs);
+      return ai.reason
+        ? t('review.ai_meta.backup', { provider, duration, reason: ai.reason })
+        : t('review.ai_meta.done', { provider, duration });
+    }
     case 'unavailable':
       return t('review.ai_meta.unavailable');
     default:
@@ -256,7 +267,7 @@ export function aiSummaryText(ai: AiReviewState): string {
     case 'pending':
       return t('review.ai_summary.pending', { provider: PROVIDER_NAME[ai.provider ?? 'claude'] });
     case 'done':
-      return `${PROVIDER_NAME[ai.provider ?? 'claude']} · ${seconds(ai.durationMs)}`;
+      return ai.provider ? `${PROVIDER_NAME[ai.provider]} · ${seconds(ai.durationMs)}` : t('review.ai_meta.empty');
     case 'unavailable':
       return t('review.ai_summary.unavailable');
     default:

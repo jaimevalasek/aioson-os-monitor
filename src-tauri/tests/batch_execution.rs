@@ -4,8 +4,7 @@
 mod common;
 
 use std::cell::RefCell;
-use std::fs::{self, OpenOptions};
-use std::os::windows::fs::OpenOptionsExt;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -343,11 +342,11 @@ fn ac30_file_in_use_fails_only_its_item_and_the_batch_goes_on() {
     let node = idle_project(&fx, "idle");
     let target = rust_project(&fx, "rusty");
     let report = fx.scan();
-    let held = OpenOptions::new().read(true).write(true).share_mode(0).open(target.join(r"debug\app.exe")).unwrap();
+    let mut lock = common::LockOnStep { path: target.join(r"debug\app.exe"), step: ItemStep::Deleting, held: None };
     let h = Harness::new(&fx);
 
-    let view = h.run(&report, &[id_of(&report, &target), id_of(&report, &node)]);
-    drop(held);
+    let view = h.run_with(&report, &[id_of(&report, &target), id_of(&report, &node)], &mut lock);
+    assert!(lock.held.take().is_some());
     let failed = item(&view, &target);
     assert_eq!(failed.status, ItemStatus::Failed);
     assert!(failed.reason.as_deref().is_some_and(|r| r.starts_with("arquivo em uso: ")), "{:?}", failed.reason);

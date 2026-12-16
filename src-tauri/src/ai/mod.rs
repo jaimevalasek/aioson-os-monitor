@@ -1,10 +1,18 @@
 //! Revisão por IA (CAP-ai-review): o Claude Code ou o Codex lê só os metadados dos candidatos
 //! (RULE-07) e devolve risco, explicação, custo de regenerar e recomendação de cada item. A IA só
 //! rebaixa (apagar → quarentena → manter) e nunca promove nem executa nada (RULE-02).
+pub mod assessment;
+pub mod chat;
+pub mod chat_payload;
+pub mod comparison;
+pub mod consult;
+pub mod catalog;
+mod catalog_process;
 pub mod payload;
 pub mod provider;
 pub mod response;
 pub mod service;
+pub mod selection;
 
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
@@ -85,7 +93,7 @@ pub struct AiReviewState {
     pub status: AiStatus,
     /// O provedor que respondeu ou, enquanto analisa, o que está sendo chamado.
     pub provider: Option<AiProvider>,
-    /// Por que a revisão não veio, para o aviso da tela.
+    /// Why a backup answered or only local rules were used.
     pub reason: Option<String>,
     pub duration_ms: Option<u64>,
     /// Itens enviados à IA e itens com revisão válida.
@@ -141,11 +149,24 @@ pub struct ReviewOutcome {
 /// O que a revisão precisa saber, sem ler o ambiente: os testes montam o seu.
 pub struct ReviewRequest<'a> {
     pub candidates: &'a [Candidate],
-    pub provider: AiProvider,
-    pub fallback: bool,
-    /// "Desistir da IA após": vale para a análise inteira, somando as tentativas.
-    pub timeout: Duration,
+    pub selection: selection::Selection,
     pub now_ms: i64,
+}
+
+fn cli_failure(provider: AiProvider, detail: &str) -> String {
+    let message = detail.to_lowercase();
+    let key = if ["not logged in", "sem login", "unauthorized", "invalid api key", "authentication"].iter().any(|s| message.contains(s)) {
+        "ai.failure.login"
+    } else if ["weekly limit", "usage limit", "hit your limit", "rate limit", "rate_limit", "quota", "too many requests"]
+        .iter().any(|s| message.contains(s))
+    {
+        "ai.failure.limited"
+    } else if message.contains("model") || message.contains("effort") {
+        "ai.failure.rejected"
+    } else {
+        "ai.failure.failed"
+    };
+    i18n::t_with(key, &[("name", &provider_name(provider))])
 }
 
 pub fn failure_text(provider: AiProvider, failure: &ProviderFailure, timeout: Duration) -> String {
@@ -154,8 +175,7 @@ pub fn failure_text(provider: AiProvider, failure: &ProviderFailure, timeout: Du
         ProviderFailure::NotInstalled => i18n::t_with("ai.failure.not_installed", &[("name", &name)]),
         ProviderFailure::TimedOut => i18n::t_with("ai.failure.timed_out", &[("name", &name), ("secs", &timeout.as_secs())]),
         ProviderFailure::Cancelled => i18n::t("ai.failure.cancelled"),
-        ProviderFailure::Failed(detail) if detail.is_empty() => i18n::t_with("ai.failure.failed", &[("name", &name)]),
-        ProviderFailure::Failed(detail) => i18n::t_with("ai.failure.failed_detail", &[("name", &name), ("detail", detail)]),
+        ProviderFailure::Failed(detail) => cli_failure(provider, detail),
     }
 }
 
@@ -163,14 +183,18 @@ pub fn response_failure_text(provider: AiProvider, error: &ResponseError) -> Str
     let name = provider_name(provider);
     match error {
         ResponseError::ToolCall(_) => i18n::t_with("ai.failure.tool_call", &[("name", &name)]),
-        ResponseError::Cli(detail) => i18n::t_with("ai.failure.cli_error", &[("name", &name), ("detail", detail)]),
+        ResponseError::Cli(detail) => cli_failure(provider, detail),
         ResponseError::Unreadable | ResponseError::Schema(_) => i18n::t_with("ai.failure.schema", &[("name", &name)]),
     }
 }
 
 /// "O Claude Code passou de 120 s sem responder e o Codex não está instalado."
 pub fn unavailable_reason(attempts: &[Attempt]) -> String {
-    let parts: Vec<&str> = attempts.iter().filter_map(|a| a.failure.as_deref()).collect();
+    format_reasons(&attempts.iter().filter_map(|a| a.failure.clone()).collect::<Vec<_>>())
+}
+
+fn format_reasons(messages: &[String]) -> String {
+    let parts: Vec<_> = messages.iter().map(String::as_str).collect();
     let sentence = match parts.as_slice() {
         [] => i18n::t("ai.failure.none_answered"),
         [only] => (*only).to_string(),
@@ -185,69 +209,31 @@ pub fn unavailable_reason(attempts: &[Attempt]) -> String {
 /// a RULE-02 na resposta aceita. Nunca falha: sem resposta válida, o estado é `Unavailable`.
 pub fn run_review(request: &ReviewRequest<'_>, runner: &dyn AiRunner, cancel: &AtomicBool) -> ReviewOutcome {
     let started = Instant::now();
-    let deadline = started + request.timeout;
     let payload = payload::build(request.candidates, request.now_ms);
     let mut state = AiReviewState { sent_count: payload.sent_count, not_sent_count: payload.not_sent_count, ..AiReviewState::default() };
-    let order = provider_order(request.provider, request.fallback);
-    if order.is_empty() {
+    if request.selection.targets.is_empty() {
         return ReviewOutcome { state, reviews: HashMap::new(), attempts: Vec::new() };
     }
     if payload.sent_count == 0 {
         state.status = AiStatus::Done;
-        state.provider = order.first().copied();
+        // No call was made, so there is no responding provider.
         return ReviewOutcome { state, reviews: HashMap::new(), attempts: Vec::new() };
     }
     let prompt = payload::prompt(&payload, request.now_ms);
-    let mut attempts = Vec::new();
-    for provider in order {
-        let attempt_started = Instant::now();
-        let result = if Instant::now() >= deadline {
-            Err(ProviderFailure::TimedOut)
-        } else {
-            runner.run(provider, &prompt, deadline, cancel)
-        };
-        let mut attempt = Attempt { provider, duration_ms: 0, usage: None, tool_calls: 0, failure: None };
-        let reviews = match result {
-            Err(failure) => {
-                attempt.failure = Some(failure_text(provider, &failure, request.timeout));
-                None
-            }
-            Ok(stdout) => match response::parse(provider, &stdout) {
-                Err(error) => {
-                    if let ResponseError::ToolCall(count) = error {
-                        attempt.tool_calls = count;
-                    }
-                    attempt.failure = Some(response_failure_text(provider, &error));
-                    None
-                }
-                Ok(parsed) => {
-                    attempt.usage = Some(parsed.usage.clone());
-                    match response::validate(&parsed.structured) {
-                        Err(error) => {
-                            attempt.failure = Some(response_failure_text(provider, &error));
-                            None
-                        }
-                        Ok(entries) => Some(response::resolve(provider, &entries, &payload, request.candidates)),
-                    }
-                }
-            },
-        };
-        attempt.duration_ms = attempt_started.elapsed().as_millis() as u64;
-        let cancelled = attempt.failure.is_some() && cancel.load(std::sync::atomic::Ordering::SeqCst);
-        attempts.push(attempt);
-        if let Some(reviews) = reviews {
-            state.status = AiStatus::Done;
-            state.provider = Some(provider);
-            state.duration_ms = Some(started.elapsed().as_millis() as u64);
-            state.reviewed_count = reviews.len();
-            return ReviewOutcome { state, reviews, attempts };
-        }
-        if cancelled {
-            break;
-        }
-    }
-    state.status = AiStatus::Unavailable;
+    let result = request.selection.execute(started, runner, &prompt, cancel, |provider, value| {
+        let entries = response::validate(value)?;
+        Ok(response::resolve(provider, &entries, &payload, request.candidates))
+    });
     state.duration_ms = Some(started.elapsed().as_millis() as u64);
-    state.reason = Some(unavailable_reason(&attempts));
-    ReviewOutcome { state, reviews: HashMap::new(), attempts }
+    state.reason = result.reason;
+    let reviews = if let Some((provider, reviews)) = result.answer {
+        state.provider = Some(provider);
+        state.status = AiStatus::Done;
+        state.reviewed_count = reviews.len();
+        reviews
+    } else {
+        state.status = AiStatus::Unavailable;
+        HashMap::new()
+    };
+    ReviewOutcome { state, reviews, attempts: result.attempts }
 }

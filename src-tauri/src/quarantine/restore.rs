@@ -156,9 +156,16 @@ pub fn restore_record(data_dir: &Path, id: &str, copier: &dyn FileCopier, now_ms
     if let Some(reason) = unavailable_reason(&record.root) {
         return Err(i18n::t_with("quarantine_op.restore_paused", &[("reason", &reason)]));
     }
+    if !walker::is_real_dir(&record.dir) || !record.entries.iter().any(|entry| entry.stored.exists()) {
+        return Err(i18n::t("batch_exec.skip.unreadable"));
+    }
     let result = restore_entries(&record.entries, copier, Existing::Conflict);
     prune_empty(&record);
-    let is_complete = !record.dir.exists();
+    if let Some(reason) = unavailable_reason(&record.root) {
+        return Err(i18n::t_with("quarantine_op.restore_paused", &[("reason", &reason)]));
+    }
+    let is_complete = result.failures.is_empty() && result.conflicts.is_empty()
+        && matches!(record.dir.try_exists(), Ok(false));
     let conflicts: Vec<String> = result.conflicts.iter().map(|p| p.display().to_string()).collect();
     let remaining = transfer::stored_size(&record.entries);
     let saved = index::update(data_dir, |records| {

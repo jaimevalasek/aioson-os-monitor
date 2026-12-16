@@ -81,6 +81,9 @@ pub struct PressureView {
     pub advisor: AdvisorView,
     /// A limpeza automática do regenerável: ligada ou não e o que ela está esperando (AC-PG-54).
     pub auto_clean: AutoCleanView,
+    pub recovery: super::episode::RecoveryView,
+    #[serde(skip)]
+    pub process_bytes: Option<u64>,
 }
 
 impl PressureView {
@@ -208,6 +211,10 @@ impl PressureMonitor {
             notices: Vec::new(),
             advisor: AdvisorView::default(),
             auto_clean: AutoCleanView::default(),
+            recovery: Default::default(),
+            process_bytes: table.as_ref().ok().map(|table| {
+                table.processes.iter().filter(|p| p.pid != 0).map(|p| p.memory_bytes).sum()
+            }),
         }
     }
 }

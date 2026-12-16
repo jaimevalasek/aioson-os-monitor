@@ -14,7 +14,9 @@ pub mod settings;
 
 use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindowBuilder, WindowEvent};
 
-use ai::service::{self as ai_service, AiCalls, AiState};
+use ai::service::{self as ai_service, AiState};
+use ai::selection::{Models, Preview, Selection};
+use ai::catalog::{CatalogError, CatalogState, Model};
 use app_state::AppState;
 use batch::service as batch_service;
 use batch::{BatchView, ProposalView};
@@ -128,8 +130,27 @@ fn retry_ai_review(app: AppHandle, report_started_at_ms: i64) -> Result<(), Stri
 
 /// "Chamada que o app faz" em Configurações: o argv real de cada provedor.
 #[tauri::command]
-fn get_ai_calls() -> AiCalls {
-    ai_service::calls()
+fn get_ai_calls(
+    state: State<'_, CatalogState>,
+    provider: settings::AiProvider,
+    fallback: bool,
+    models: Models,
+) -> Vec<Preview> {
+    Selection::new(provider, fallback, std::time::Duration::ZERO, &models, &state).preview()
+}
+
+#[tauri::command]
+async fn list_ai_models(
+    state: State<'_, CatalogState>,
+    provider: settings::AiProvider,
+    request_id: String,
+) -> Result<Vec<Model>, CatalogError> {
+    ai::catalog::list_ai_models(&state, provider, request_id).await
+}
+
+#[tauri::command]
+fn cancel_ai_catalog(state: State<'_, CatalogState>, provider: settings::AiProvider, request_id: String) {
+    state.cancel(provider, &request_id);
 }
 
 /// "Ignorar sempre" (AC-22).
@@ -368,7 +389,12 @@ fn save_pressure_settings(app: AppHandle, draft: PressureDraft) -> Result<Pressu
     pressure_settings::save(&app, &draft)
 }
 
-/// Interruptor do freio preventivo: vale na hora (AC-PG-51).
+/// Independent early relief policy.
+#[tauri::command]
+fn set_extra_relief(app: AppHandle, on: bool) -> Result<PressureSettingsView, String> {
+    pressure_settings::set_extra_relief(&app, on)
+}
+
 #[tauri::command]
 fn set_preventive_brake(app: AppHandle, on: bool) -> Result<PressureSettingsView, String> {
     pressure_settings::set_preventive_brake(&app, on)
@@ -418,6 +444,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(AppState::new(data_dir, loaded));
     app.manage(MonitorState::default());
     app.manage(AiState::default());
+    app.manage(CatalogState::default());
+    app.manage(ai::chat::Session::default());
     app.manage(DockerState::default());
     // Os botões da notificação de crítico existem antes da primeira leitura (AC-02).
     monitor::notify::init(app.handle())?;
@@ -508,6 +536,12 @@ pub fn run() {
             get_scan_snapshot,
             retry_ai_review,
             get_ai_calls,
+            list_ai_models,
+            cancel_ai_catalog,
+            ai::chat::ask_monitor,
+            ai::chat::check_comparison,
+            ai::chat::cancel_monitor,
+            ai::chat::clear_monitor,
             protect_candidate,
             unprotect_candidate,
             prepare_batch,
@@ -536,6 +570,7 @@ pub fn run() {
             kill_trees,
             get_pressure_settings,
             save_pressure_settings,
+            set_extra_relief,
             set_preventive_brake,
             set_ai_advisor,
             set_auto_clean,
@@ -559,6 +594,7 @@ pub fn run() {
             // Saída normal: retoma pausas, tira tetos de CPU e devolve as prioridades freadas (RULE-07)
             // e grava a marca no gravador de voo, que separa um reinício de uma parada inesperada.
             if let RunEvent::Exit = event {
+                app.state::<ai::chat::Session>().reset();
                 pressure_service::on_exit(app);
             }
         });

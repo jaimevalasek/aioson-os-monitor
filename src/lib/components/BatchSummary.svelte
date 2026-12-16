@@ -19,6 +19,7 @@
   const demotedCount = $derived(proposal.items.filter((item) => item.demotedByAi).length);
 </script>
 
+<p class="muted">{t('batch.summary.estimate', { size: formatBytes(proposal.deleteBytes) })}</p>
 <div class="m-rows">
   {#if proposal.deleteCount > 0}
     <div class="m-row kill" data-aioson-id="summary-delete">
@@ -51,7 +52,7 @@
 {/if}
 <ul class="m-list" aria-label={t('batch.items_aria')} data-aioson-id="summary-items">
   {#each proposal.items as item (item.candidateId)}
-    <li data-action={item.action}>{proposalLine(item)}</li>
+    <li data-action={item.action}>{#if item.action === 'command'}{item.path} · {/if}{proposalLine(item)}</li>
   {/each}
 </ul>
 {#if proposal.quarantineCount > 0 && proposal.quarantineNote}
@@ -63,3 +64,8 @@
     </div>
   </div>
 {/if}
+
+<style>
+  .m-list, .m-row > span { overflow-wrap: anywhere; }
+  .m-row > b { white-space: nowrap; }
+</style>

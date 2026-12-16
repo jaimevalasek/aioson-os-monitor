@@ -42,6 +42,8 @@ pub struct Settings {
     pub read_interval_secs: u64,
     pub ai_provider: AiProvider,
     pub ai_fallback: bool,
+    #[serde(default, deserialize_with = "crate::ai::selection::read_models")]
+    pub ai_models: crate::ai::selection::Models,
     pub ai_timeout_secs: u64,
     pub quarantine_dir: String,
     pub quarantine_retention_days: u32,
@@ -73,6 +75,7 @@ impl Default for Settings {
             read_interval_secs: 60,
             ai_provider: AiProvider::Claude,
             ai_fallback: true,
+            ai_models: Default::default(),
             ai_timeout_secs: 120,
             quarantine_dir: r"D:\CleanDev\quarantine".to_string(),
             quarantine_retention_days: 7,

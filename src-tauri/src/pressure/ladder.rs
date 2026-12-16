@@ -175,6 +175,8 @@ pub struct Ladder {
     step1_at_ms: Option<u64>,
     last_brake: Option<TreeRef>,
     auto: Option<Applied>,
+    early: Option<Applied>,
+    early_undo: Option<String>,
     undone: Option<(TreeRef, u64)>,
     manual: BTreeMap<String, Applied>,
     refusals: HashMap<String, Refusal>,
@@ -206,6 +208,8 @@ impl Ladder {
             step1_at_ms: None,
             last_brake: None,
             auto: None,
+            early: None,
+            early_undo: None,
             undone: None,
             manual: BTreeMap::new(),
             refusals: HashMap::new(),
@@ -240,7 +244,29 @@ impl Ladder {
         self.auto.is_some() || !self.manual.is_empty()
     }
 
-    /// Uma leitura: episódio, alvo do degrau 1, freio preventivo e as marcas das árvores.
+    pub fn early_undo(&self) -> Option<&str> {
+        self.early_undo.as_deref()
+    }
+
+    pub fn early_target(&self) -> Option<&TreeRef> {
+        self.early.as_ref().map(|a| &a.tree)
+    }
+
+    pub fn can_anticipate(&self, tree: &WorkTree, config: &PressureConfig) -> bool {
+        config.extra_enabled() && self.early_undo.is_none() && self.undone.is_none()
+            && self.auto.is_none() && !self.manual.contains_key(&tree.id)
+            && self.relief.paused_until(&tree.id).is_none()
+            && super::cooperative::eligible(tree, config)
+    }
+
+    pub fn prepare_early(&mut self, target: Option<&WorkTree>, input: &TickInput<'_>, reset: bool) {
+        if reset { self.early_undo = None; }
+        self.early = target.filter(|tree| self.can_anticipate(tree, input.config)).map(|tree| Applied {
+            tree: TreeRef::from(tree), since_ms: input.now_ms, decided_by: Decider::Rule,
+            metric: Some(Metric::Memory), threshold_pct: Some(input.config.attention_pct.into()),
+        });
+    }
+
     pub fn tick(&mut self, input: &TickInput<'_>, trees: &mut [WorkTree]) -> Vec<LadderEvent> {
         let mut events = Vec::new();
         self.preventive_on = input.config.preventive_brake;
@@ -259,6 +285,13 @@ impl Ladder {
             let pressured = input.classification.is_some_and(|c| c.is_pressured());
             if pressured && self.auto.is_none() && self.undone.is_none() {
                 self.pick_auto_target(input, trees);
+            }
+            // On escalation the normal ladder owns the brake. Reconcile just once.
+            if pressured || !input.config.extra_enabled() || !self.trees_fresh || self.early.as_ref().is_some_and(|a| {
+                !trees.iter().any(|t| t.id == a.tree.id && super::cooperative::eligible(t, input.config)
+                    && self.relief.paused_until(&t.id).is_none())
+            }) {
+                self.early = None;
             }
             self.reconcile(input.now_ms, input.config, &mut events);
             if input.away_mode && input.classification.is_some() && !self.halted.load(Ordering::SeqCst) {
@@ -315,7 +348,8 @@ impl Ladder {
         let Some(classification) = input.classification else { return };
         let by_memory = matches!(classification.memory, MemoryState::Critical | MemoryState::Emergency);
         let candidates = trees.iter().filter(|tree| {
-            tree.kind == TreeKind::Work && self.refusals.get(&tree.id).is_none_or(|r| r.attempts < MAX_ATTEMPTS)
+            tree.kind == TreeKind::Work && self.early_undo.as_ref() != Some(&tree.id)
+                && self.refusals.get(&tree.id).is_none_or(|r| r.attempts < MAX_ATTEMPTS)
         });
         let target = if by_memory {
             candidates.max_by_key(|tree| tree.memory_bytes)
@@ -343,7 +377,8 @@ impl Ladder {
     fn desired(&self, config: &PressureConfig) -> HashMap<ProcessKey, (BrakeLevel, usize)> {
         let mut desired = HashMap::new();
         for (index, tree) in self.trees.iter().enumerate() {
-            let braked = self.auto.as_ref().is_some_and(|a| a.tree.id == tree.id) || self.manual.contains_key(&tree.id);
+            let braked = self.auto.as_ref().is_some_and(|a| a.tree.id == tree.id)
+                || self.early_target().is_some_and(|t| t.id == tree.id) || self.manual.contains_key(&tree.id);
             let level = if braked {
                 Some(BrakeLevel::Brake)
             } else if config.preventive_brake && tree.kind == TreeKind::Work && tree.is_build_or_test {
@@ -390,7 +425,7 @@ impl Ladder {
                         preventive_now.insert(*index);
                     }
                 }
-                Err(err) if err.is_target_lost() => {}
+                Err(err) if err.is_target_lost() && !self.early_target().is_some_and(|t| t.id == tree.id) => {}
                 Err(err) => {
                     if *level == BrakeLevel::Preventive {
                         self.refused_keys.insert(*key);
@@ -462,6 +497,9 @@ impl Ladder {
                 events.push(LadderEvent::BrakeRefused { tree, decided_by: Decider::Rule, reason: err.reason, attempt: refusal.attempts });
                 self.auto = None;
                 refused_auto = true;
+            } else if self.early_target().is_some_and(|t| t.id == tree.id) {
+                self.early = None;
+                events.push(LadderEvent::BrakeRefused { tree, decided_by: Decider::Rule, reason: err.reason, attempt: 1 });
             } else if self.manual.remove(&tree.id).is_some() {
                 events.push(LadderEvent::BrakeRefused { tree, decided_by: Decider::Owner, reason: err.reason, attempt: 1 });
             }
@@ -527,7 +565,11 @@ impl Ladder {
         self.check_fresh()?;
         let auto = self.auto.take_if(|auto| auto.tree.id == tree_id);
         let manual = self.manual.remove(tree_id);
-        let Some(applied) = auto.clone().or(manual) else {
+        let early = self.early.take_if(|a| a.tree.id == tree_id);
+        if early.is_some() {
+            self.early_undo = Some(tree_id.to_owned());
+        }
+        let Some(applied) = auto.clone().or(manual).or(early) else {
             return Err(t("ladder_be.brake_gone"));
         };
         if auto.is_some() || self.episode.is_some() {
@@ -589,7 +631,7 @@ impl Ladder {
 
     /// A árvore freada pelo degrau 1 agora ("Desfazer" da notificação).
     pub fn auto_target(&self) -> Option<&TreeRef> {
-        self.auto.as_ref().map(|auto| &auto.tree)
+        self.auto.as_ref().or(self.early.as_ref()).map(|auto| &auto.tree)
     }
 
     /// As marcas de uma árvore depois de um comando, sem esperar a próxima leitura.
@@ -598,7 +640,7 @@ impl Ladder {
     }
 
     pub fn view(&self) -> LadderView {
-        let applied = self.auto.as_ref().or_else(|| self.manual.values().next());
+        let applied = self.auto.as_ref().or(self.early.as_ref()).or_else(|| self.manual.values().next());
         let brake = if let Some(applied) = applied {
             BrakeStepView {
                 status: BrakeStepStatus::Applied,

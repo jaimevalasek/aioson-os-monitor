@@ -1,9 +1,9 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { cpus } from 'node:os';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { EXE, invokeIn, killApp, launchApp, navLink, stopApp } from './release-app';
+import { EXE, invokeIn, killApp, launchApp, navLink, scanProfile, stopApp, type RunningApp } from './release-app';
 
 const GB = 1024 ** 3;
 
@@ -19,6 +19,13 @@ function expectedState(freeGb: number, warning: number, critical: number): strin
   if (freeGb < warning) return 'warning';
   return 'healthy';
 }
+
+/**
+ * Aviso e crítico abaixo do espaço livre de qualquer máquina de teste. Com os padrões (15 GB), um C: cheio
+ * faz a abertura contar como cruzamento (AC-03), e a análise automática disputaria a análise pedida pelo
+ * teste ou a medição de CPU ociosa. Só os testes sobre o aviso usam os padrões ou o seu próprio valor.
+ */
+const QUIET_THRESHOLDS = { warningGb: 2, criticalGb: 1 };
 
 interface ScanState {
   status: 'idle' | 'scanning';
@@ -92,16 +99,31 @@ test.describe('Aioson OS Monitor release binary', () => {
       expect(Math.abs(Number(status.freeBytes) / GB - oracleGb)).toBeLessThan(0.1);
       expect(status.intervalSecs).toBe(60);
 
-      // Widgets que dependem da análise: estado vazio com "Analisar agora" (o do Docker lê o Docker direto).
-      for (const id of ['widget-attention', 'widget-sources', 'widget-quarantine', 'widget-last-cleanup']) {
+      // O estado da abertura depende do C: real desta máquina. Saudável: os widgets da análise ficam vazios,
+      // com "Analisar agora", e nada roda sozinho (RULE-08). Abaixo do aviso, abrir conta como cruzamento e a
+      // análise automática já começou (AC-03): esses widgets e a Revisão deixam o estado vazio.
+      const healthy = state === 'healthy';
+      for (const id of ['widget-quarantine', 'widget-last-cleanup']) {
         await expect(main.locator(`[data-aioson-id="${id}"]`)).toHaveAttribute('data-state', 'empty');
       }
-      const scanNow = main.locator('[data-aioson-id="widget-sources"]').getByRole('button', { name: 'Analisar agora' });
-      await expect(scanNow).toBeEnabled();
+      if (healthy) {
+        for (const id of ['widget-attention', 'widget-sources']) {
+          await expect(main.locator(`[data-aioson-id="${id}"]`)).toHaveAttribute('data-state', 'empty');
+        }
+        const scanNow = main.locator('[data-aioson-id="widget-sources"]').getByRole('button', { name: 'Analisar agora' });
+        await expect(scanNow).toBeEnabled();
+      } else {
+        await expect
+          .poll(async () => {
+            const scan = await scanState(main);
+            return scan.status === 'scanning' || scan.report?.trigger === 'warning';
+          }, { timeout: 30_000 })
+          .toBe(true);
+      }
 
       // A navegação leva a todas as telas, cada uma com o seu estado vazio.
       const screens: Array<[string, string, string]> = [
-        ['Revisão', '/review', 'Nenhuma análise ainda.'],
+        ...(healthy ? [['Revisão', '/review', 'Nenhuma análise ainda.'] as [string, string, string]] : []),
         ['Quarentena', '/quarantine', 'A quarentena está vazia.'],
         ['Histórico', '/history', 'Nenhuma limpeza ainda.'],
       ];
@@ -117,7 +139,7 @@ test.describe('Aioson OS Monitor release binary', () => {
       await expect(main.getByLabel('Aviso', { exact: true })).toHaveValue('15');
       await expect(main.getByLabel('Ler o espaço a cada')).toHaveValue('60');
       // Saudável na abertura: nenhuma análise automática (RULE-08).
-      expect((await scanState(main)).report).toBeNull();
+      if (healthy) expect((await scanState(main)).report).toBeNull();
     } finally {
       await stopApp(app);
       rmSync(quarantine, { recursive: true, force: true });
@@ -191,6 +213,41 @@ test.describe('Aioson OS Monitor release binary', () => {
 // ---------------------------------------------------------------------------------------------
 
 test.describe('Aioson OS Monitor settings', () => {
+  test('AC-46 removing a scan root needs confirmation and leaves its files intact', async ({}, testInfo) => {
+    const root = testInfo.outputPath('extra');
+    mkdirSync(root, { recursive: true });
+    const marker = join(root, 'keep.txt');
+    writeFileSync(marker, 'keep');
+    const app = await launchApp({ scanRoots: [], warningGb: 2, criticalGb: 1 });
+    try {
+      const main = await app.page('/');
+      await navLink(main, 'Configurações').click();
+      const roots = main.locator('[data-aioson-id="scan-roots"]');
+      const savedRoots = () => JSON.parse(readFileSync(join(app.dataDir, 'settings.json'), 'utf8')).scanRoots;
+      await main.getByLabel('Adicionar raiz').fill(root);
+      await main.getByRole('button', { name: 'Adicionar', exact: true }).click();
+      await expect(roots).toContainText(root);
+      const remove = roots.getByRole('button', { name: 'Remover' });
+      const dialog = main.getByRole('dialog', { name: `Remover ${root} da análise?` });
+      await remove.click();
+      await expect(dialog.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+      await main.keyboard.press('Escape');
+      await expect(remove).toBeFocused();
+      expect(savedRoots()).toContain(root);
+      await remove.click();
+      await dialog.getByRole('button', { name: 'Cancelar' }).click();
+      await expect(dialog).toBeHidden();
+      expect(savedRoots()).toContain(root);
+      await remove.click();
+      await dialog.getByRole('button', { name: 'Remover da análise' }).click();
+      await expect(roots).not.toContainText(root);
+      expect(savedRoots()).not.toContain(root);
+      expect(readFileSync(marker, 'utf8')).toBe('keep');
+    } finally {
+      await stopApp(app);
+    }
+  });
+
   test('AC-03 AC-44 AC-45 AC-46 AC-56 saving the warning above the free space switches the state at once and starts one automatic analysis', async () => {
     test.setTimeout(300_000);
     const freeGb = freeGbFromPowerShell();
@@ -455,7 +512,7 @@ test.describe('Aioson OS Monitor scan and review', () => {
   test('AC-08 AC-09 AC-10 AC-11 AC-13 AC-20 AC-21 "Analisar agora" lists exactly the fixture candidates', async () => {
     test.setTimeout(300_000);
     const fixture = buildScanFixture();
-    const app = await launchApp({ scanRoots: [fixture.root], protectedPaths: [fixture.userProtected] });
+    const app = await launchApp({ ...QUIET_THRESHOLDS, scanRoots: [fixture.root], protectedPaths: [fixture.userProtected] }, {}, scanProfile(test.info().outputPath('profile')));
     try {
       const main = await app.page('/');
       await main.locator('[data-aioson-id="widget-attention"]').getByRole('button', { name: 'Analisar agora' }).click();
@@ -510,7 +567,17 @@ test.describe('Aioson OS Monitor scan and review', () => {
       await main.getByRole('button', { name: 'Selecionar recomendados' }).first().click();
       expect(await countOf()).toBe(before);
       await expect(busyBox).toHaveAttribute('aria-checked', 'false');
-      await expect(main.locator('[data-aioson-id="ruler-projection"]')).toContainText('marcados');
+      // AC-SR-26: only the two marked regenerable projects (1 + 2 MB) count toward the projection.
+      const projection = main.locator('[data-aioson-id="ruler-projection"]');
+      await expect(projection).toContainText('+3 MB estimados');
+      await main.getByRole('checkbox', { name: `Marcar ${displayTitle(byPath(`online\\C${PRIVATE_COLON}`).path)}` }).click();
+      expect(await countOf()).toBe(before + 1);
+      await expect(projection).toContainText('+3 MB estimados');
+      for (const suffix of ['idle\\node_modules', 'rusty\\target']) {
+        await main.getByRole('checkbox', { name: 'Marcar ' + byPath(suffix).path }).click();
+      }
+      expect(await countOf()).toBe(1);
+      await expect(projection).toContainText('sem remoção direta');
     } finally {
       await stopApp(app);
       removeScanFixture(fixture);
@@ -520,7 +587,7 @@ test.describe('Aioson OS Monitor scan and review', () => {
   test('AC-19 AC-22 AC-06 AC-07 detail shows the rule text, "Ignorar" and "Ignorar sempre" undo, Painel sources filter the review', async () => {
     test.setTimeout(300_000);
     const fixture = buildScanFixture();
-    const app = await launchApp({ scanRoots: [fixture.root] });
+    const app = await launchApp({ ...QUIET_THRESHOLDS, scanRoots: [fixture.root] }, {}, scanProfile(test.info().outputPath('profile')));
     try {
       const main = await app.page('/');
       await main.locator('[data-aioson-id="topbar"]').getByRole('button', { name: 'Analisar agora' }).click();
@@ -581,7 +648,7 @@ test.describe('Aioson OS Monitor scan and review', () => {
   test('AC-08 "Analisar agora" in the tray popover scans and opens the review in the main window', async () => {
     test.setTimeout(300_000);
     const fixture = buildScanFixture();
-    const app = await launchApp({ scanRoots: [fixture.root] });
+    const app = await launchApp({ ...QUIET_THRESHOLDS, scanRoots: [fixture.root] }, {}, scanProfile(test.info().outputPath('profile')));
     try {
       const main = await app.page('/');
       const tray = await app.page('/tray');
@@ -674,7 +741,7 @@ test.describe('Aioson OS Monitor confirmed batch', () => {
     const fixture = buildScanFixture();
     const offline = missingDriveDir();
     const offlineDrive = offline.slice(0, 2);
-    const app = await launchApp({ scanRoots: [fixture.root], quarantineDir: offline });
+    const app = await launchApp({ ...QUIET_THRESHOLDS, scanRoots: [fixture.root], quarantineDir: offline }, {}, scanProfile(test.info().outputPath('profile')));
     const at = (relative: string) => join(fixture.root, relative);
     const idle = at('idle\\node_modules');
     const busy = at('busy\\node_modules');
@@ -714,7 +781,7 @@ test.describe('Aioson OS Monitor confirmed batch', () => {
       await expect(main).toHaveURL(/\/batch$/);
       const result = main.locator('[data-aioson-id="batch-result"]');
       await expect(result).toBeVisible({ timeout: 60_000 });
-      await expect(result).toContainText('liberados no C:');
+      await expect(result).toContainText('Variação do espaço livre no C:');
       await expect(result).toContainText('concluída');
       const first = await batchStatuses(main);
       expect(Object.keys(first).sort()).toEqual([busy, idle].sort());
@@ -735,7 +802,7 @@ test.describe('Aioson OS Monitor confirmed batch', () => {
       await main.getByRole('checkbox', { name: `Marcar ${displayTitle(stray)}` }).click();
       await confirm.click();
       await expect(main.getByRole('dialog')).toContainText('A quarentena não pode receber os incertos agora');
-      await expect(main.getByRole('dialog')).toContainText(`O ${offlineDrive} não está disponível. 1 item incerto será pulado, não apagados.`);
+      await expect(main.getByRole('dialog')).toContainText(`O ${offlineDrive} não está disponível. 1 item incerto será pulado, não apagado.`);
       await main.getByRole('dialog').getByRole('button', { name: /^Limpar / }).click();
       await expect(main.locator('[data-aioson-id="batch-partial"]')).toBeVisible({ timeout: 60_000 });
       const second = await batchStatuses(main);
@@ -772,12 +839,68 @@ test.describe('Aioson OS Monitor confirmed batch', () => {
     }
   });
 
+  test('AC-26 AC-30 an item skipped or failed with a long path in the reason keeps its own path readable', async () => {
+    test.setTimeout(300_000);
+    const fixture = buildScanFixture();
+    const idle = join(fixture.root, 'idle\\node_modules');
+    // Arquivo fundo preso por outro processo sem compartilhar: apagar falha com "arquivo em uso: <caminho>".
+    const held = join(idle, 'a', 'cache', 'No_Vary_Search', 'journal-with-a-long-enough-name.baj');
+    writeFixtureFile(held, 'x');
+    // O caminho vai pelo ambiente: na linha de comando, a conferência do lote veria o item em uso e o pularia.
+    const holder = spawn(
+      'powershell.exe',
+      ['-NoProfile', '-Command', "$f = [IO.File]::Open($env:HELD_FILE, 'Open', 'Read', 'None'); 'held'; [Console]::In.ReadLine() | Out-Null; $f.Close()"],
+      { env: { ...process.env, HELD_FILE: held }, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true },
+    );
+    let app: RunningApp | undefined;
+    try {
+      await new Promise<void>((ok, fail) => {
+        holder.stdout!.on('data', (chunk) => String(chunk).includes('held') && ok());
+        holder.on('exit', (code) => fail(new Error(`the file holder exited with ${code}`)));
+      });
+      app = await launchApp({ scanRoots: [fixture.root], warningGb: 2, criticalGb: 1 }, {}, scanProfile(test.info().outputPath('profile')));
+      const main = await app.page('/');
+      await main.locator('[data-aioson-id="widget-attention"]').getByRole('button', { name: 'Analisar agora' }).click();
+      await expect(main.locator('[data-aioson-id="review-list"]')).toBeVisible({ timeout: 240_000 });
+      await main.getByRole('button', { name: 'Desmarcar tudo' }).first().click();
+      await searchFixture(main, fixture);
+      await main.getByRole('checkbox', { name: `Marcar ${idle}` }).click();
+      await main.locator('[data-aioson-id="action-review-confirm"]').click();
+      await main.getByRole('dialog').getByRole('button', { name: /^Limpar / }).click();
+      await expect(main.locator('[data-aioson-id="batch-partial"]')).toBeVisible({ timeout: 60_000 });
+
+      // A conferência acha o arquivo preso e pula o item; se ele prender no meio, o item falha. Os dois trazem o caminho.
+      const statuses = await batchStatuses(main);
+      expect(['skipped', 'failed'], JSON.stringify(statuses)).toContain(statuses[idle]?.status);
+      const item = main.locator('[data-aioson-id="batch-items"] li').filter({ hasText: 'arquivo em uso: ' });
+      await expect(item.locator('.st')).toContainText(`arquivo em uso: ${held}`);
+      // O motivo quebra a linha na própria coluna; o caminho do item não fica espremido em uma letra por linha.
+      const box = await item.evaluate((li) => {
+        const width = (selector: string) => (li.querySelector(selector) as HTMLElement).getBoundingClientRect().width;
+        return { row: li.getBoundingClientRect().width, path: width('.p'), reason: width('.st') };
+      });
+      expect(box.path, JSON.stringify(box)).toBeGreaterThanOrEqual(box.reason);
+      expect(box.path, JSON.stringify(box)).toBeGreaterThan(box.row * 0.4);
+      await main.screenshot({ path: test.info().outputPath('long-reason.png') });
+    } finally {
+      holder.stdin!.end();
+      holder.kill();
+      if (app) await stopApp(app);
+      removeScanFixture(fixture);
+    }
+  });
+
   test('AC-32 reopening after an interrupted batch shows it, finishes the item in progress and leaves the rest', async () => {
     const root = resolve('test-results', `e2e-recover-${Date.now()}`);
     const started = join(root, 'started\\node_modules');
     const waiting = join(root, 'waiting\\node_modules');
     writeFixtureFile(join(started, 'left.js'), 1024);
     writeFixtureFile(join(waiting, 'keep.js'), 1024);
+    for (const dir of [started, waiting]) {
+      writeFileSync(join(dirname(dir), 'package.json'), '{}');
+      const old = new Date(Date.now() - 180_000);
+      utimesSync(join(dir, dir === started ? 'left.js' : 'keep.js'), old, old);
+    }
     const now = Date.now();
     const item = (id: string, path: string) => ({
       candidateId: id,
@@ -793,12 +916,22 @@ test.describe('Aioson OS Monitor confirmed batch', () => {
       projectRoot: null,
       wasActive: false,
     });
+    // Python exposes the full Windows volume serial and 128-bit file ID without JS rounding.
+    const header = execFileSync('python', ['-B', '-c', `
+import json, os, sys
+batch = json.load(sys.stdin)
+for item in batch['items']:
+    stat = os.stat(item['path'])
+    item['entryStamps'] = [[stat.st_dev, stat.st_ino & ((1 << 64) - 1), stat.st_ino >> 64,
+                            stat.st_mtime_ns // 100 + 116444736000000000, stat.st_size]]
+print(json.dumps(batch))
+`], { input: JSON.stringify({ type: 'batch', id: 'e2e-interrupted', trigger: 'manual', confirmedAtMs: now - 60_000, scanStartedAtMs: now - 120_000, activeProjectDays: 14, freeBeforeBytes: null, items: [item('a', started), item('b', waiting)] }), encoding: 'utf8' }).trim();
     const journal = [
-      { type: 'batch', id: 'e2e-interrupted', trigger: 'manual', confirmedAtMs: now - 60_000, scanStartedAtMs: now - 120_000, activeProjectDays: 14, freeBeforeBytes: null, items: [item('a', started), item('b', waiting)] },
+      header,
       { type: 'step', index: 0, step: 'revalidating', atMs: now - 50_000 },
       { type: 'step', index: 0, step: 'deleting', atMs: now - 40_000 },
     ]
-      .map((line) => JSON.stringify(line))
+      .map((line) => typeof line === 'string' ? line : JSON.stringify(line))
       .join('\n');
     const app = await launchApp(undefined, { 'batch-journal.jsonl': `${journal}\n` });
     try {
@@ -852,7 +985,7 @@ test.describe('Aioson OS Monitor quarantine', () => {
     test.skip(!existsSync('D:\\'), 'the quarantine smoke needs a D: drive');
     const fixture = buildScanFixture();
     const dest = tempQuarantineDir('flow');
-    const app = await launchApp({ scanRoots: [fixture.root], quarantineDir: dest });
+    const app = await launchApp({ ...QUIET_THRESHOLDS, scanRoots: [fixture.root], quarantineDir: dest }, {}, scanProfile(test.info().outputPath('profile')));
     const stray = join(fixture.root, `online\\C${PRIVATE_COLON}`);
     const strayFile = join(stray, 'Program Files\\Git\\home\\x.txt');
     const batchDirs = () => (existsSync(dest) ? readdirSync(dest) : []);
@@ -943,7 +1076,7 @@ test.describe('Aioson OS Monitor quarantine', () => {
 
     const fixture = buildScanFixture();
     const dest = tempQuarantineDir('reinstall');
-    const first = await launchApp({ scanRoots: [fixture.root], quarantineDir: dest });
+    const first = await launchApp({ ...QUIET_THRESHOLDS, scanRoots: [fixture.root], quarantineDir: dest }, {}, scanProfile(test.info().outputPath('profile')));
     const stray = join(fixture.root, `online\\C${PRIVATE_COLON}`);
     let again: Awaited<ReturnType<typeof launchApp>> | null = null;
     try {
@@ -1102,7 +1235,7 @@ test.describe('Aioson OS Monitor AI review', () => {
     const app = await launchApp(
       { scanRoots: [fixture.root], warningGb: warning, aiProvider: 'codex', aiFallback: false },
       {},
-      { PATH: `${systemRoot}\\System32;${systemRoot}` },
+      { ...scanProfile(test.info().outputPath('profile')), PATH: `${systemRoot}\\System32;${systemRoot}` },
     );
     try {
       const main = await app.page('/');
@@ -1386,7 +1519,10 @@ $all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId
 $ids = @(${pid}); $queue = @(${pid})
 while ($queue.Count -gt 0) { $next = @(); foreach ($p in $queue) { $next += @($all | Where-Object { $_.ParentProcessId -eq $p } | ForEach-Object { $_.ProcessId }) }; $ids += $next; $queue = $next }
 $procs = Get-Process -Id $ids -ErrorAction SilentlyContinue
-'{0} {1}' -f [math]::Round(($procs | Measure-Object -Property TotalProcessorTime -Sum).Sum.TotalMilliseconds), ($procs | Measure-Object -Property WorkingSet64 -Sum).Sum`;
+$ErrorActionPreference = 'Stop'
+if ($ids[0] -notin $procs.Id) { throw 'The monitored app exited before sampling' }
+$cpuMs = ($procs | ForEach-Object { $_.TotalProcessorTime.TotalMilliseconds } | Measure-Object -Sum).Sum
+'{0} {1}' -f [math]::Round($cpuMs), ($procs | Measure-Object -Property WorkingSet64 -Sum).Sum`;
   const out = execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim().split(/\s+/);
   return { cpuMs: Number(out[0]), workingSet: Number(out[1]) };
 }
@@ -1414,7 +1550,7 @@ test.describe('Aioson OS Monitor runs light and without elevation', () => {
 
   test('AC-05 idle in the tray, the app and its WebView2 use under 1% CPU on average over a minute', async () => {
     test.setTimeout(150_000);
-    const app = await launchApp({}, {}, {}, undefined, ['--minimized']);
+    const app = await launchApp({ ...QUIET_THRESHOLDS }, {}, {}, undefined, ['--minimized']);
     try {
       await app.page('/tray');
       await new Promise((r) => setTimeout(r, 15_000));
@@ -1423,6 +1559,8 @@ test.describe('Aioson OS Monitor runs light and without elevation', () => {
       const windowMs = 60_000;
       await new Promise((r) => setTimeout(r, windowMs));
       const after = processTreeUsage(pid);
+      expect(before.cpuMs).toBeGreaterThan(0);
+      expect(after.cpuMs).toBeGreaterThanOrEqual(before.cpuMs);
       const cpuPct = ((after.cpuMs - before.cpuMs) / (windowMs * cpus().length)) * 100;
       expect(cpuPct).toBeLessThan(1);
       expect(after.workingSet).toBeLessThan(before.workingSet * 1.1);

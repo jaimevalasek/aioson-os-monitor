@@ -293,3 +293,40 @@ fn ac_i18n_04_settings_validation_messages_follow_the_language() {
         assert_eq!(root_format_error("projetos").as_deref(), Some(r"Use an absolute path, e.g. C:\projects."));
     });
 }
+
+#[test] // AC-MS-07 AC-MS-08 AC-MS-16
+fn model_settings_distinguish_legacy_data_from_invalid_explicit_choices() {
+    use aioson_os_monitor_lib::ai::{catalog::CatalogState, selection::Selection};
+    let dir = TempDir::new("model-settings");
+    let path = store::settings_path(&dir.0);
+    fs::write(&path, r#"{"aiProvider":"codex","aiTimeoutSecs":60,"aiFallback":false}"#).unwrap();
+    let mut settings = load(&dir.0).settings;
+    assert_eq!(settings.ai_provider, AiProvider::Codex);
+    assert_eq!(settings.ai_timeout_secs, 60);
+    assert!(!settings.ai_fallback);
+    assert_eq!(settings.ai_models, Default::default());
+    let catalog = CatalogState::default();
+    let mut draft = SettingsDraft::from_settings(&settings);
+    draft.ai_models.codex.model = Some("--config".into());
+    assert_eq!(draft.model_errors(&settings, &catalog)[0].field, "codexModel");
+    draft.ai_models.codex.model = Some("sample".into());
+    assert!(!draft.model_errors(&settings, &catalog).is_empty());
+    let query = catalog.begin(AiProvider::Codex, "settings".into()).unwrap();
+    catalog.finish(query, Ok(vec![aioson_os_monitor_lib::ai::catalog::Model {
+        id: "sample".into(), name: "Sample".into(), efforts: vec!["low".into()],
+    }])).unwrap();
+    draft.ai_models.codex.effort = Some("high".into());
+    assert!(!draft.model_errors(&settings, &catalog).is_empty());
+    draft.ai_models.codex.effort = Some("low".into());
+    assert!(draft.model_errors(&settings, &catalog).is_empty());
+    draft.apply_to(&mut settings);
+    save(&dir.0, &settings, false).unwrap();
+    assert_eq!(load(&dir.0).settings, settings);
+    assert!(draft.model_errors(&settings, &CatalogState::default()).is_empty());
+    for bad in ["null", "42", r#"{"codex":{"model":false},"claude":{"model":null,"effort":null}}"#, r#"{"codex":{}}"#] {
+        fs::write(&path, format!(r#"{{"aiProvider":"codex","aiFallback":false,"aiModels":{bad}}}"#)).unwrap();
+        let saved = load(&dir.0).settings;
+        assert_eq!(saved.ai_provider, AiProvider::Codex);
+        assert!(Selection::from_settings(&saved, &catalog).eligible().next().is_none());
+    }
+}

@@ -85,6 +85,7 @@ pub enum MoveFailure {
 
 struct CopiedFile {
     source: PathBuf,
+    stamp: walker::EntryStamp,
     len: u64,
     stored: PathBuf,
 }
@@ -128,8 +129,6 @@ fn fill(file: &mut File, buf: &mut [u8]) -> io::Result<usize> {
 fn copy_tree(source: &Path, stored: &Path, copier: &dyn FileCopier, plan: &mut CopyPlan) -> Result<(), String> {
     let meta = match fs::symlink_metadata(source) {
         Ok(meta) => meta,
-        // Sumiu depois da conferência: não há o que copiar nem apagar.
-        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(()),
         Err(err) => return Err(io_at("quarantine_op.read_failed", &err, source)),
     };
     if walker::is_link(source) {
@@ -151,10 +150,11 @@ fn copy_tree(source: &Path, stored: &Path, copier: &dyn FileCopier, plan: &mut C
     if let Some(parent) = stored.parent() {
         fs::create_dir_all(parent).map_err(|err| io_at("quarantine_op.create_dir_failed", &err, parent))?;
     }
+    let stamp = walker::entry_stamp(source).ok_or_else(|| at("batch_exec.skip.unreadable", source))?;
     let len = copier
         .copy_new(source, stored)
         .map_err(|err| io_at("quarantine_op.copy_failed", &err, source))?;
-    plan.files.push(CopiedFile { source: source.to_path_buf(), len, stored: stored.to_path_buf() });
+    plan.files.push(CopiedFile { stamp, source: source.to_path_buf(), len, stored: stored.to_path_buf() });
     Ok(())
 }
 
@@ -185,6 +185,9 @@ pub fn stored_size(entries: &[StoredEntry]) -> u64 {
 /// Devolve à origem o que saiu, a partir da cópia conferida, e apaga a cópia do item. `Err` quando
 /// nem tudo voltou: a cópia fica no destino.
 pub fn roll_back(entries: &[StoredEntry], item_dir: &Path, copier: &dyn FileCopier) -> Result<(), String> {
+    if let Some(reason) = super::unavailable_reason(item_dir) {
+        return Err(reason);
+    }
     let result = restore::restore_entries(entries, copier, Existing::DropIfSame);
     if result.failures.is_empty() && result.conflicts.is_empty() {
         return match discard_copy(item_dir) {
@@ -239,7 +242,14 @@ pub fn move_entries(
     let size_bytes = plan.files.iter().map(|file| file.len).sum();
     for file in &plan.files {
         let mut removal = Removal::default();
-        actions::remove_entry(&file.source, &mut removal);
+        if walker::entry_stamp(&file.source) != Some(file.stamp)
+            || !file.source.ancestors().skip(1).all(walker::is_real_dir)
+            || !same_content(&file.source, &file.stored).unwrap_or(false)
+        {
+            removal.failures.push((file.source.clone(), i18n::t(COPY_MISMATCH)));
+        } else {
+            actions::remove_entry(&file.source, &mut removal);
+        }
         if let Some(reason) = removal.reason() {
             let reason = i18n::t_with("quarantine_op.source_delete_failed", &[("reason", &reason)]);
             return Err(match roll_back(entries, item_dir, copier) {

@@ -6,6 +6,7 @@
   import { t } from '$lib/i18n.svelte';
   import { maskPath, validateRootInput } from '$lib/settings-validation';
   import { showToast } from '$lib/toasts';
+  import ConfirmModal from './ConfirmModal.svelte';
   import SettingsField from './SettingsField.svelte';
 
   let { view }: { view: SettingsView } = $props();
@@ -19,6 +20,7 @@
   let newRoot = $state('');
   let error = $state<string | null>(null);
   let isBusy = $state(false);
+  let removing = $state<string | null>(null);
   const isDefault = (root: string) => root.toLowerCase() === view.defaultRoot.toLowerCase();
 
   async function add() {
@@ -40,12 +42,17 @@
     }
   }
 
-  async function remove(root: string) {
+  async function confirmRemove() {
+    if (!removing || isBusy) return;
+    isBusy = true;
     try {
-      settingsView.set(await removeScanRoot(root));
+      settingsView.set(await removeScanRoot(removing));
       showToast(t('settings.scope.removed_toast'));
     } catch (reason) {
       showToast(String(reason), { tone: 'alert' });
+    } finally {
+      removing = null;
+      isBusy = false;
     }
   }
 </script>
@@ -65,7 +72,7 @@
         {#if isDefault(root)}
           <span class="why">{t('settings.scope.default_root')}</span>
         {:else}
-          <button type="button" class="btn ghost sm" style="margin-left:auto" onclick={() => remove(root)}>{t('settings.scope.remove')}</button>
+          <button type="button" class="btn ghost sm" style="margin-left:auto" disabled={isBusy} onclick={() => (removing = root)}>{t('settings.scope.remove')}</button>
         {/if}
       </li>
     {/each}
@@ -87,3 +94,16 @@
     <button type="button" class="btn zinco" style="margin-top:24px" disabled={isBusy} onclick={add}>{t('settings.scope.add')}</button>
   </div>
 </section>
+
+{#if removing}
+  <ConfirmModal
+    title={t('settings.scope.confirm_title', { path: removing })}
+    consequence={t('settings.scope.confirm_consequence')}
+    confirmLabel={t('settings.scope.confirm')}
+    tone="danger"
+    dataId="confirm-remove-root"
+    {isBusy}
+    onConfirm={confirmRemove}
+    onCancel={() => (removing = null)}
+  />
+{/if}

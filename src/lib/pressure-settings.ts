@@ -20,6 +20,7 @@ export interface PressureConfig {
   cpuWindowSecs: number;
   pauseMaxMins: number;
   preventiveBrake: boolean;
+  extraRelief?: boolean;
   autoClean: boolean;
   aiAdvisor: boolean;
   neverTouch: NeverTouchItem[];
@@ -58,6 +59,10 @@ export function getPressureSettings(): Promise<PressureSettingsView> {
 
 export function savePressureSettings(draft: PressureDraft): Promise<PressureSettingsView> {
   return invoke<PressureSettingsView>('save_pressure_settings', { draft });
+}
+
+export function setExtraRelief(on: boolean): Promise<PressureSettingsView> {
+  return invoke<PressureSettingsView>('set_extra_relief', { on });
 }
 
 export function setPreventiveBrake(on: boolean): Promise<PressureSettingsView> {

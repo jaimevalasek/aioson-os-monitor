@@ -23,6 +23,7 @@ pub struct SettingsDraft {
     pub read_interval_secs: u64,
     pub ai_provider: AiProvider,
     pub ai_fallback: bool,
+    pub ai_models: crate::ai::selection::Models,
     pub ai_timeout_secs: u64,
     pub quarantine_dir: String,
     pub quarantine_retention_days: u32,
@@ -38,6 +39,7 @@ impl SettingsDraft {
             read_interval_secs: settings.read_interval_secs,
             ai_provider: settings.ai_provider,
             ai_fallback: settings.ai_fallback,
+            ai_models: settings.ai_models.clone(),
             ai_timeout_secs: settings.ai_timeout_secs,
             quarantine_dir: settings.quarantine_dir.clone(),
             quarantine_retention_days: settings.quarantine_retention_days,
@@ -46,12 +48,24 @@ impl SettingsDraft {
         }
     }
 
+    pub fn model_errors(&self, current: &Settings, catalog: &crate::ai::catalog::CatalogState) -> Vec<FieldError> {
+        let mut errors = Vec::new();
+        for (provider, field) in [(AiProvider::Claude, "claudeModel"), (AiProvider::Codex, "codexModel")] {
+            let choice = self.ai_models.get(provider);
+            if choice != current.ai_models.get(provider) && !choice.usable(provider, catalog, true) {
+                errors.push(field_error(field, t_with("settings.ai.invalid_pair", &[("name", &crate::ai::provider_name(provider))])));
+            }
+        }
+        errors
+    }
+
     pub fn apply_to(&self, settings: &mut Settings) {
         settings.warning_gb = self.warning_gb;
         settings.critical_gb = self.critical_gb;
         settings.read_interval_secs = self.read_interval_secs;
         settings.ai_provider = self.ai_provider;
         settings.ai_fallback = self.ai_fallback;
+        settings.ai_models = self.ai_models.clone();
         settings.ai_timeout_secs = self.ai_timeout_secs;
         settings.quarantine_dir = self.quarantine_dir.trim().to_string();
         settings.quarantine_retention_days = self.quarantine_retention_days;

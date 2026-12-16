@@ -32,7 +32,8 @@ import {
 } from './api';
 import { isBatchRunning } from './batch';
 import { applyLanguage, markLanguageReady } from './i18n.svelte';
-import { EMPTY_FILTER, pruneSelection, recommendedIds, type ReviewFilter } from './review';
+import { EMPTY_FILTER, filterCandidates, pruneSelection, recommendedIds, selectionTotals, visibleCandidates, type ReviewFilter } from './review';
+import { selectedContext } from './monitor-chat';
 
 export const diskStatus = writable<DiskStatus | null>(null);
 export const diskError = writable<string | null>(null);
@@ -59,6 +60,37 @@ export const pendingSnapshot = writable<ScanSnapshot | null>(null);
 /** O lote em execução ou o último desta sessão. */
 export const batchView = writable<BatchView | null>(null);
 export const isBatchActive = derived(batchView, isBatchRunning);
+export const reviewSelection = derived([scanSnapshot, ignoredIds, reviewFilter, selectedIds],
+  ([snapshot, ignored, filter, selected]) => {
+    const report = snapshot?.report;
+    const visible = visibleCandidates(report?.candidates ?? [], ignored);
+    const list = report ? filterCandidates(report, visible, filter) : [];
+    const context = selectedContext(list, selected);
+    return { visible, list, ...context, totals: selectionTotals(context.items, selected) };
+  });
+
+// Stay subscribed across route changes. A round trip in one render still expires the question.
+export const reviewRevision = writable(0);
+function invalidateReview() {
+  reviewRevision.update(version => version + 1);
+}
+reviewFilter.subscribe(invalidateReview);
+selectedIds.subscribe(invalidateReview);
+ignoredIds.subscribe(invalidateReview);
+let previousReport: ScanReport | null = null;
+scanSnapshot.subscribe(snapshot => {
+  const report = snapshot?.report ?? null;
+  if (previousReport !== report) invalidateReview();
+  previousReport = report;
+});
+let preferences = '';
+settingsView.subscribe(view => {
+  const s = view?.settings;
+  const next = JSON.stringify([s?.aiProvider, s?.aiModels, s?.aiFallback, s?.aiTimeoutSecs,
+    s?.protectedPaths, s?.activeProjectDays, s?.scanRoots, s?.quarantineDir]);
+  if (next !== preferences) invalidateReview();
+  preferences = next;
+});
 /** Lotes do Histórico, do mais recente ao mais antigo. */
 export const history = writable<BatchView[]>([]);
 /** Saídas da quarentena no Histórico, da mais recente à mais antiga. */
@@ -140,7 +172,7 @@ function withoutCandidates(snapshot: ScanSnapshot | null, removed: ReadonlySet<s
 }
 
 /** Fim de um lote: o que saiu deixa a lista mostrada (e a que espera) e o Histórico é relido. */
-function applyBatchFinished(view: BatchView): void {
+export function applyBatchFinished(view: BatchView): void {
   batchView.set(view);
   const removed = new Set(view.items.filter((item) => item.status === 'done').map((item) => item.candidateId));
   scanSnapshot.update((snapshot) => withoutCandidates(snapshot, removed));

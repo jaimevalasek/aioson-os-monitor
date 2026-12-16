@@ -244,7 +244,51 @@ export interface HookStatus {
   events: string[];
 }
 
+export interface RecoveryPoint {
+  atMs: number;
+  sample: SampleView;
+  groups: { eligible: number; protected: number; outside: number } | null;
+}
+
+export interface RecoveryAttempt {
+  target: string | null;
+  action: string;
+  before: RecoveryPoint;
+  first: RecoveryPoint | null;
+  after: RecoveryPoint | null;
+  finished: boolean;
+  changed: boolean;
+  activeAfter?: boolean;
+}
+
+export interface RecoveryView {
+  physical?: [number, number][];
+  enabled: boolean;
+  episode: {
+    trigger: RecoveryPoint;
+    earlyTarget: string | null;
+    brakeRefused?: boolean;
+    status: string;
+    attempts: RecoveryAttempt[];
+    concurrent: boolean;
+    incomplete: boolean;
+    endedAtMs: number | null;
+  } | null;
+}
+
+export function recoveryResult(attempt: RecoveryAttempt, early: boolean): string {
+  if (!attempt.finished) return 'watching';
+  if (!attempt.first || !attempt.after) return 'missing';
+  const base = attempt.before.sample.usedPhysBytes;
+  const first = attempt.first.sample.usedPhysBytes;
+  const after = attempt.after.sample.usedPhysBytes;
+  if (first < base) return after < base ? 'sustained' : 'transient';
+  if (early && after <= base) return 'contained';
+  return 'unchanged';
+}
+
 export interface PressureView {
+  recovery?: RecoveryView;
   readAtMs: number;
   sample: SampleView | null;
   sampleError: string | null;

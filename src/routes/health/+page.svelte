@@ -11,9 +11,11 @@
   // "Antes da última parada" aparece depois de uma parada inesperada (AC-PG-49). Sob a escada, a
   // IA conselheira: "só regras" com o motivo, ou as ações "sugeridas pela IA"; a proposta abre o
   // mesmo modal do degrau, e o guia mostra o passo a passo sem aplicar nada (AC-PG-41 a AC-PG-43).
+  import MonitorChat from '$lib/components/MonitorChat.svelte';
   import AwayPanel from '$lib/components/AwayPanel.svelte';
   import ConfirmModal from '$lib/components/ConfirmModal.svelte';
   import LastStopPanel from '$lib/components/LastStopPanel.svelte';
+  import RecoveryEpisode from '$lib/components/RecoveryEpisode.svelte';
   import PressureRuler from '$lib/components/PressureRuler.svelte';
   import ReliefLadder from '$lib/components/ReliefLadder.svelte';
   import ReliefModal from '$lib/components/ReliefModal.svelte';
@@ -244,6 +246,7 @@
   </div>
 </div>
 
+<MonitorChat scope="health">
 {#if !view}
   <div class="home-grid" data-state="loading" aria-busy="true">
     <section class="panel span-12" data-state="loading">
@@ -290,6 +293,9 @@
     {#if view.sample}
       <PressureRuler {view} history={$pressureHistory} nowMs={$now} />
     {/if}
+    {#if view.recovery}
+      <RecoveryEpisode recovery={view.recovery} />
+    {/if}
     <ReliefLadder
       {steps}
       awayMode={view.awayMode}
@@ -315,6 +321,7 @@
   </div>
 {/if}
 
+</MonitorChat>
 {#if pausing && pauseText}
   <ReliefModal
     text={pauseText}

@@ -22,6 +22,20 @@ import {
   visibleCandidates,
 } from './review';
 
+it('AC-SR-10 keeps manual residues out of recommendations even after a favorable review', () => {
+  const existing = candidate('existing', { isRecommended: true });
+  const manual = candidate('manual', {
+    rule: 'npm-debug-log',
+    category: 'uncertain',
+    isRecommended: true,
+    residue: { verified: true, cutoffMs: 100 },
+    review: { provider: 'claude', risk: 'low', explanation: 'x', regenerable: true, regenCost: 'y', suggested: 'delete', applied: 'quarantine' },
+  });
+  const unknown = candidate('unknown', { rule: 'rustup-partial', isRecommended: true, residue: { verified: false, cutoffMs: 100 } });
+  expect(recommendedIds([existing, manual, unknown])).toEqual(new Set(['existing']));
+  expect(pruneSelection(new Set(['manual', 'unknown']), [manual, unknown])).toEqual(new Set(['manual']));
+});
+
 const GB = 1024 ** 3;
 
 function rule(id: string, category: RuleInfo['category'], sourceKey = id, sourceLabel = id): RuleInfo {
@@ -236,6 +250,16 @@ describe('AI review texts', () => {
     expect(aiDecisionNote(store)).toContain('só sai pelo comando oficial ou com permissão de administrador');
     expect(aiDecisionNote(candidate('d', { review: review('delete', 'delete') }))).toBeNull();
     expect(aiDecisionNote(candidate('n', {}))).toBeNull();
+  });
+
+  it('AC-MS-11 AC-MS-12 AC-MS-14 shows the actual responder and the reason for switching', () => {
+    const reason = 'O Codex não está instalado.';
+    const result = state({ status: 'done', provider: 'claude', reason, durationMs: 2100 });
+    expect(aiMetaText(result)).toContain('Claude Code');
+    expect(aiMetaText(result)).toContain('reserva');
+    expect(aiMetaText(result)).toContain(reason);
+    expect(aiMetaText(state({ status: 'done', provider: null }))).not.toContain('Claude Code');
+    expect(aiSummaryText(state({ status: 'done', provider: null }))).not.toContain('Claude Code');
   });
 
   it('AC-17 the status line follows the review state', () => {

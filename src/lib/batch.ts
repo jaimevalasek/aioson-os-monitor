@@ -1,6 +1,6 @@
 // Textos e contas do lote (CAP-execution) para o modal, a tela de execução, o Histórico e o Painel.
 // Funções puras, testadas em `batch.test.ts`.
-import type { BatchItemView, BatchStatus, BatchView, ItemStep, ScanTrigger } from './api';
+import type { BatchItemView, BatchStatus, BatchView, ItemStep, QuarantineItem, ScanTrigger } from './api';
 import { displayPath, formatBytes } from './format';
 import { t } from './i18n.svelte';
 
@@ -8,6 +8,30 @@ import { t } from './i18n.svelte';
 export function batchItemTitle(item: BatchItemView): string {
   const path = displayPath(item.path);
   return item.label ? `${path} (${item.label})` : path;
+}
+
+export function observedSpace(view: BatchView): string {
+  const { freeBeforeBytes: before, freeAfterBytes: after } = view;
+  if (before == null || after == null) return t('batch.result.unavailable');
+  const delta = after - before;
+  return (delta < 0 ? '−' : delta > 0 ? '+' : '') + formatBytes(Math.abs(delta));
+}
+
+export function batchReadings(view: BatchView): string {
+  const reading = (value: number | null) => value == null ? t('batch.result.unavailable') : formatBytes(value);
+  return t('batch.result.readings', {
+    before: reading(view.freeBeforeBytes),
+    after: reading(view.freeAfterBytes),
+    estimate: formatBytes(view.items.reduce((sum, item) => sum + (item.action === 'quarantine' ? 0 : item.estimatedBytes), 0)),
+    transferred: formatBytes(view.quarantinedBytes),
+  });
+}
+
+export function pendingCopy(batch: BatchView, index: number, copies: QuarantineItem[]) {
+  const item = batch.items[index];
+  if (item?.action !== 'quarantine') return;
+  return copies.find(copy => copy.batchId === batch.id && copy.id === batch.id + '-' + index
+    && copy.path === item.path && copy.rule === item.rule && (item.status === 'done' || copy.state === 'held'));
 }
 
 const STEP_TEXT: Record<ItemStep, (item: BatchItemView) => string> = {
@@ -70,7 +94,7 @@ export function itemStepIndex(item: BatchItemView): number {
 export function itemSizeText(item: BatchItemView): string {
   if (item.status === 'done' && item.freedBytes !== null) return formatBytes(item.freedBytes);
   if (item.action === 'command') return t('batch.size_up_to', { size: formatBytes(item.estimatedBytes) });
-  return formatBytes(item.estimatedBytes);
+  return t('batch.result.estimate', { size: formatBytes(item.estimatedBytes) });
 }
 
 /** Linha do item no modal: o que acontece com ele e, no item por comando, a linha de comando (AC-23). */

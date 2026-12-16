@@ -159,3 +159,28 @@ describe('AC-app-i18n-08 GB fields follow the language decimal', () => {
     expect(relocalizeForm({ ...typed, warningGb: '12.5' })).toMatchObject({ warningGb: '12,5', criticalGb: '4,5' });
   });
 });
+
+describe('Model settings', () => {
+  it('AC-MS-04 AC-MS-07 AC-MS-08 maps legacy defaults and keeps edits separate from saved pairs', () => {
+    const initial = formFromSettings(DEFAULTS);
+    const standard = { model: null, effort: null };
+    expect(initial.aiModels).toEqual({ claude: standard, codex: standard });
+    initial.aiModels.codex = { model: 'disk-b', effort: 'high' };
+    const payload = draftFromForm(initial);
+    initial.aiModels.codex.effort = 'low';
+    expect(payload.aiModels?.codex).toEqual({ model: 'disk-b', effort: 'high' });
+    const reopened = formFromSettings({ ...DEFAULTS, ...payload, aiProvider: 'none' });
+    reopened.aiModels.codex.model = 'another';
+    expect(payload.aiModels?.codex.model).toBe('disk-b');
+  });
+
+  it('AC-MS-09 only accepts the inclusive total timeout range', () => {
+    expect(maskField('aiTimeoutSecs', ' a6x00 s')).toBe('600');
+    for (const raw of ['', '29', '601']) {
+      expect(validateField('aiTimeoutSecs', form({ aiTimeoutSecs: raw }))).toBeTruthy();
+    }
+    for (const raw of ['30', '600']) {
+      expect(validateField('aiTimeoutSecs', form({ aiTimeoutSecs: raw }))).toBeNull();
+    }
+  });
+});

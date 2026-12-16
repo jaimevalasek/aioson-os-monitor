@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use serde::Serialize;
 
@@ -25,8 +25,7 @@ use super::classify::Classification;
 use super::config::PressureConfig;
 use super::ladder::{LadderEvent, TreeRef};
 use super::trees::{OutsideGroup, WorkTree};
-use crate::ai::provider::{AiRunner, ProviderFailure};
-use crate::ai::response::{self, ResponseError};
+use crate::ai::provider::AiRunner;
 use crate::ai::{self, Attempt};
 use crate::app_state::lock;
 use crate::history::{PressureAudit, PressureAuditKind};
@@ -84,7 +83,7 @@ pub struct AdvisorView {
     pub status: AdvisorStatus,
     /// O provedor chamado agora ou o que respondeu.
     pub provider: Option<AiProvider>,
-    /// Por que está em "só regras".
+    /// Why a backup answered or only local rules were used.
     pub reason: Option<String>,
     /// Quando a chamada começou ou respondeu.
     pub at_ms: Option<u64>,
@@ -94,12 +93,7 @@ pub struct AdvisorView {
 }
 
 /// O provedor, a reserva e o prazo, das Configurações (as mesmas da revisão de disco).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AiChoice {
-    pub provider: AiProvider,
-    pub fallback: bool,
-    pub timeout: Duration,
-}
+pub use crate::ai::selection::Selection as AiChoice;
 
 /// Uma leitura para a conselheira.
 pub struct AdvisorInput<'a> {
@@ -137,6 +131,7 @@ pub struct AdvisorOutput {
 pub struct CallOutcome {
     pub provider: Option<AiProvider>,
     pub advice: Result<Advice, String>,
+    pub switch_reason: Option<String>,
     pub attempts: Vec<Attempt>,
     pub duration_ms: u64,
 }
@@ -144,48 +139,12 @@ pub struct CallOutcome {
 /// Chama os provedores na ordem até um responder dentro do schema, no prazo da chamada inteira.
 pub fn consult(prompt: &str, choice: &AiChoice, runner: &dyn AiRunner, cancel: &AtomicBool) -> CallOutcome {
     let started = Instant::now();
-    let deadline = started + choice.timeout;
-    let mut attempts = Vec::new();
-    for provider in ai::provider_order(choice.provider, choice.fallback) {
-        let attempt_started = Instant::now();
-        let result = if Instant::now() >= deadline { Err(ProviderFailure::TimedOut) } else { runner.run(provider, prompt, deadline, cancel) };
-        let mut attempt = Attempt { provider, duration_ms: 0, usage: None, tool_calls: 0, failure: None };
-        let advice = match result {
-            Err(failure) => {
-                attempt.failure = Some(ai::failure_text(provider, &failure, choice.timeout));
-                None
-            }
-            Ok(stdout) => match response::parse(provider, &stdout) {
-                Err(error) => {
-                    if let ResponseError::ToolCall(count) = error {
-                        attempt.tool_calls = count;
-                    }
-                    attempt.failure = Some(ai::response_failure_text(provider, &error));
-                    None
-                }
-                Ok(parsed) => {
-                    attempt.usage = Some(parsed.usage.clone());
-                    match advice::validate(&parsed.structured) {
-                        Ok(advice) => Some(advice),
-                        Err(error) => {
-                            attempt.failure = Some(ai::response_failure_text(provider, &error));
-                            None
-                        }
-                    }
-                }
-            },
-        };
-        attempt.duration_ms = attempt_started.elapsed().as_millis() as u64;
-        attempts.push(attempt);
-        if let Some(advice) = advice {
-            return CallOutcome { provider: Some(provider), advice: Ok(advice), attempts, duration_ms: started.elapsed().as_millis() as u64 };
-        }
-        if cancel.load(Ordering::SeqCst) {
-            break;
-        }
-    }
-    let reason = ai::unavailable_reason(&attempts);
-    CallOutcome { provider: None, advice: Err(reason), attempts, duration_ms: started.elapsed().as_millis() as u64 }
+    let result = choice.execute(started, runner, prompt, cancel, |_, value| advice::validate(value));
+    let (provider, advice, switch_reason) = match result.answer {
+        Some((provider, answer)) => (Some(provider), Ok(answer), result.reason),
+        None => (None, Err(result.reason.unwrap_or_else(|| ai::unavailable_reason(&result.attempts))), None),
+    };
+    CallOutcome { provider, advice, switch_reason, attempts: result.attempts, duration_ms: started.elapsed().as_millis() as u64 }
 }
 
 /// A chamada em curso: o sinal que a cancela e onde a thread deixa o resultado.
@@ -210,7 +169,7 @@ pub struct Advisor {
 fn off_reason(input: &AdvisorInput<'_>) -> Option<String> {
     if !input.config.ai_advisor {
         Some(t("advisor_be.off.disabled"))
-    } else if input.ai.provider == AiProvider::None {
+    } else if input.ai.targets.is_empty() {
         Some(t("advisor_be.off.no_ai"))
     } else {
         None
@@ -302,12 +261,12 @@ impl Advisor {
         let prompt = advice::prompt(&snapshot);
         let cancel = Arc::new(AtomicBool::new(false));
         let slot = Arc::new(Mutex::new(None));
-        let (thread_cancel, thread_slot, runner, choice) = (Arc::clone(&cancel), Arc::clone(&slot), Arc::clone(&self.runner), input.ai);
+        let (thread_cancel, thread_slot, runner, choice) = (Arc::clone(&cancel), Arc::clone(&slot), Arc::clone(&self.runner), input.ai.clone());
         let spawned = thread::Builder::new().name("pressure-advisor".into()).spawn(move || {
             let outcome = consult(&prompt, &choice, runner.as_ref(), &thread_cancel);
             *lock(&thread_slot) = Some(outcome);
         });
-        let provider = ai::provider_order(input.ai.provider, input.ai.fallback).first().copied();
+        let provider = input.ai.eligible().next();
         if spawned.is_err() {
             self.view = AdvisorView {
                 status: AdvisorStatus::Unavailable,
@@ -330,6 +289,10 @@ impl Advisor {
             outcome
         };
         let running = self.running.take().expect("running call");
+        if running.cancel.load(Ordering::SeqCst) {
+            self.view = AdvisorView { status: AdvisorStatus::Cancelled, reason: Some(t("advisor_be.stopped")), ..AdvisorView::default() };
+            return;
+        }
         let advice = match outcome.advice {
             Err(reason) => {
                 out.audits.push(self.audit(PressureAuditKind::AiCall, None, input, t_with("advisor_be.audit.no_answer", &[("reason", &reason)])));
@@ -411,7 +374,7 @@ impl Advisor {
         self.view = AdvisorView {
             status: AdvisorStatus::Done,
             provider,
-            reason: None,
+            reason: outcome.switch_reason,
             at_ms: Some(input.now_ms),
             summary: (!advice.summary.is_empty()).then_some(advice.summary),
             items,

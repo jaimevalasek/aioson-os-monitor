@@ -16,6 +16,7 @@ use aioson_os_monitor_lib::ai::payload::{self, MAX_ITEMS_PER_CALL, RESPONSE_SCHE
 use aioson_os_monitor_lib::ai::provider::{self, AiRunner, Invocation, ProviderFailure};
 use aioson_os_monitor_lib::ai::response::{self, ResponseError};
 use aioson_os_monitor_lib::ai::service as ai_service;
+use aioson_os_monitor_lib::ai::selection::{Selection, Target};
 use aioson_os_monitor_lib::ai::{AiReviewState, AiStatus, Recommendation, ReviewOutcome, ReviewRequest, Risk, run_review};
 use aioson_os_monitor_lib::app_state::AppState;
 use aioson_os_monitor_lib::batch::{BatchProposal, ItemAction};
@@ -77,11 +78,13 @@ enum Reply {
 struct FakeRunner {
     replies: Vec<(AiProvider, Reply)>,
     calls: RefCell<Vec<(AiProvider, String)>>,
+    targets: RefCell<Vec<Target>>,
+    deadlines: RefCell<Vec<Instant>>,
 }
 
 impl FakeRunner {
     fn new(replies: &[(AiProvider, Reply)]) -> Self {
-        Self { replies: replies.to_vec(), calls: RefCell::new(Vec::new()) }
+        Self { replies: replies.to_vec(), calls: RefCell::default(), targets: RefCell::default(), deadlines: RefCell::default() }
     }
 
     fn providers(&self) -> Vec<AiProvider> {
@@ -90,7 +93,10 @@ impl FakeRunner {
 }
 
 impl AiRunner for FakeRunner {
-    fn run(&self, provider: AiProvider, prompt: &str, deadline: Instant, _cancel: &AtomicBool) -> Result<String, ProviderFailure> {
+    fn run(&self, target: &Target, prompt: &str, deadline: Instant, _cancel: &AtomicBool) -> Result<String, ProviderFailure> {
+        self.targets.borrow_mut().push(target.clone());
+        self.deadlines.borrow_mut().push(deadline);
+        let provider = target.provider;
         self.calls.borrow_mut().push((provider, prompt.to_string()));
         let reply = self.replies.iter().find(|(p, _)| *p == provider).map(|(_, reply)| reply.clone());
         match reply {
@@ -170,7 +176,7 @@ fn group_of(report: &ScanReport, candidate_id: &str) -> String {
 }
 
 fn request(report: &ScanReport, provider: AiProvider, fallback: bool, timeout: Duration) -> ReviewRequest<'_> {
-    ReviewRequest { candidates: &report.candidates, provider, fallback, timeout, now_ms: now_ms() }
+    ReviewRequest { candidates: &report.candidates, selection: Selection::new(provider, fallback, timeout, &Default::default(), &Default::default()), now_ms: now_ms() }
 }
 
 /// Aplica a revisão como o app faz (`AppState::apply_ai_review`), sobre uma cópia do relatório.
@@ -266,10 +272,10 @@ fn ac16_the_real_executable_is_used_never_the_cmd_shim() {
 
 #[test]
 fn ac16_settings_screen_shows_the_real_argv() {
-    let calls = ai_service::calls();
-    assert!(calls.claude.starts_with("claude -p --no-session-persistence --output-format json --json-schema <schema>"));
-    assert!(calls.codex.starts_with("codex exec --ephemeral --sandbox read-only --output-schema schema.json"));
-    assert_eq!(calls.none, "(nenhuma chamada)");
+    let calls = Selection::new(AiProvider::Claude, true, Duration::ZERO, &Default::default(), &Default::default()).preview();
+    assert!(calls[0].command.as_deref().unwrap().starts_with("claude -p --no-session-persistence --output-format json --json-schema <schema>"));
+    assert!(calls[1].command.as_deref().unwrap().starts_with("codex exec --ephemeral --sandbox read-only --output-schema schema.json"));
+    assert_eq!(provider::display_call(AiProvider::None), "(nenhuma chamada)");
 }
 
 // ---------------------------------------------------------------- AC-14: payload
@@ -337,7 +343,7 @@ fn br21_groups_over_the_per_call_limit_keep_the_rule_text_and_are_counted() {
 
     let reviews: Vec<serde_json::Value> = built.groups.iter().map(|g| entry(&g.id, "low", "delete")).collect();
     let runner = FakeRunner::new(&[(AiProvider::Claude, Reply::Stdout(claude_stdout(serde_json::json!({ "reviews": reviews }))))]);
-    let request = ReviewRequest { candidates: &candidates, provider: AiProvider::Claude, fallback: false, timeout: Duration::from_secs(120), now_ms: now_ms() };
+    let request = ReviewRequest { candidates: &candidates, selection: Selection::new(AiProvider::Claude, false, Duration::from_secs(120), &Default::default(), &Default::default()), now_ms: now_ms() };
     let outcome = run_review(&request, &runner, &AtomicBool::new(false));
     assert_eq!(outcome.state.status, AiStatus::Done);
     assert_eq!(outcome.state.not_sent_count, extra);
@@ -501,7 +507,7 @@ fn ac53_items_cleaned_by_command_have_no_quarantine_so_demotion_means_keep() {
     let built = payload::build(&candidates, now_ms());
     let reviews = serde_json::json!({ "reviews": [entry(&built.groups[0].id, "low", "quarantine")] });
     let runner = FakeRunner::new(&[(AiProvider::Claude, Reply::Stdout(claude_stdout(reviews)))]);
-    let request = ReviewRequest { candidates: &candidates, provider: AiProvider::Claude, fallback: false, timeout: Duration::from_secs(60), now_ms: now_ms() };
+    let request = ReviewRequest { candidates: &candidates, selection: Selection::new(AiProvider::Claude, false, Duration::from_secs(60), &Default::default(), &Default::default()), now_ms: now_ms() };
     let outcome = run_review(&request, &runner, &AtomicBool::new(false));
     assert_eq!(outcome.reviews[&candidates[0].id].applied, Recommendation::Keep);
 }
@@ -606,6 +612,7 @@ fn ac17_failed_provider_falls_back_to_the_other_when_enabled() {
     assert_eq!(outcome.state.status, AiStatus::Done);
     assert_eq!(outcome.state.provider, Some(AiProvider::Codex));
     assert!(outcome.reviews.values().all(|review| review.provider == AiProvider::Codex));
+    assert_eq!(outcome.state.reason.as_deref(), Some("O Claude Code falhou (sem login)."));
 }
 
 // ---------------------------------------------------------------- app-i18n: idioma da saída da IA
@@ -679,7 +686,8 @@ fn ac17_the_timeout_covers_the_whole_analysis_and_both_providers() {
     let elapsed = started.elapsed();
     assert!(elapsed < Duration::from_secs(3), "gave up after {elapsed:?}");
     assert_eq!(outcome.state.status, AiStatus::Unavailable);
-    assert_eq!(outcome.attempts.len(), 2);
+    assert_eq!(runner.providers(), [AiProvider::Claude]);
+    assert_eq!(outcome.attempts.len(), 1, "do not audit a second call after the deadline");
     assert!(outcome.state.reason.as_deref().unwrap().starts_with("O Claude Code passou de 0 s sem responder"));
     assert!(outcome.reviews.is_empty());
 }
@@ -806,4 +814,217 @@ fn real_cli_smoke_leaves_no_session_behind() {
         assert!(claude_new.is_empty(), "new Claude session: {claude_new:?}");
         assert!(codex_new.is_empty(), "new Codex session: {codex_new:?}");
     }
+}
+
+#[test] // AC-MS-05 AC-MS-08 AC-MS-10 AC-MS-11 AC-MS-12 AC-MS-13 AC-MS-14 AC-MS-16
+fn disk_calls_match_preview_and_only_allow_explicit_backup_for_an_explicit_primary() {
+    use aioson_os_monitor_lib::ai::selection::{Models, Preference};
+    let fx = Fixture::new("model-order");
+    let report = machine(&fx);
+    let claude = AiProvider::Claude;
+    let codex = AiProvider::Codex;
+    for (primary, backup) in [(claude, codex), (codex, claude)] {
+        for (explicit, explicit_backup, enabled, count) in [
+            (true, false, true, 1), (true, true, true, 2), (false, false, true, 2),
+            (false, true, true, 2), (true, true, false, 1),
+        ] {
+            let pick = |provider| {
+                let requested = if provider == primary { explicit } else { explicit_backup };
+                if requested {
+                    let (id, level) = if provider == codex { ("disk-b", "high") } else { ("disk-a", "medium") };
+                    Preference { model: Some(id.into()), effort: Some(level.into()) }
+                } else { Preference::default() }
+            };
+            let mut pairs = Models { claude: pick(claude), codex: pick(codex) };
+            let mut req = request(&report, primary, enabled, Duration::from_secs(10));
+            req.selection = Selection::new(primary, enabled, Duration::from_secs(10), &pairs, &Default::default());
+            pairs.codex = Preference::default();
+            pairs.claude = Preference::default();
+            let preview = req.selection.preview();
+            let runner = FakeRunner::new(&[]);
+            let result = run_review(&req, &runner, &AtomicBool::new(false));
+            assert_eq!(result.state.status, AiStatus::Unavailable);
+            assert_eq!(runner.providers(), [primary, backup][..count]);
+            assert_eq!(preview.iter().filter(|step| step.command.is_some()).count(), count);
+            for (index, target) in runner.targets.borrow().iter().enumerate() {
+                let command = preview[index].command.as_ref().unwrap();
+                assert_eq!(target.preference, pick(target.provider));
+                let call = provider::prepare_selected(target, "test".into(), &fx.dir("calls"), "{}").unwrap();
+                let args = call.args;
+                if let Some(model) = &target.preference.model {
+                    assert!(args.windows(2).any(|w| w[0] == "--model" && &w[1] == model));
+                    assert!(command.contains(&format!("--model {model}")));
+                    let flag = if target.provider == claude { "medium" } else { r#"model_reasoning_effort="high""# };
+                    assert!(args.iter().any(|arg| arg == flag) && command.contains(flag));
+                } else {
+                    assert!(!args.iter().any(|arg| arg == "--model"));
+                    assert_eq!(args.iter().any(|arg| arg == "low"), target.provider == claude);
+                }
+            }
+        }
+    }
+    let mut req = request(&report, claude, false, Duration::from_secs(10));
+    req.selection.targets[0].preference.model = Some("no-effort".into());
+    let call = provider::prepare_selected(&req.selection.targets[0], "test".into(), &fx.dir("calls"), "{}").unwrap();
+    assert!(!call.args.iter().any(|arg| arg == "--effort"));
+    assert!(!req.selection.preview()[0].command.as_ref().unwrap().contains("--effort"));
+}
+
+#[test] // AC-MS-03 AC-MS-13 AC-MS-14 AC-MS-16
+fn removed_version_is_skipped_until_it_returns_and_cancelled_answers_never_win() {
+    use aioson_os_monitor_lib::ai::catalog::{CatalogState, Model};
+    let catalog = CatalogState::default();
+    let settings = &mut Settings::default();
+    settings.ai_models.claude.model = Some("pinned".into());
+    settings.ai_models.codex.model = Some("reserve".into());
+    let fx = Fixture::new("model-removed");
+    let report = machine(&fx);
+    let mut req = request(&report, AiProvider::Claude, true, Duration::from_secs(10));
+    for (name, expected) in [("other", vec![AiProvider::Codex]), ("pinned", vec![AiProvider::Claude, AiProvider::Codex])] {
+        let query = catalog.begin(AiProvider::Claude, name.into()).unwrap();
+        catalog.finish(query, Ok(vec![Model { id: name.into(), name: name.into(), efforts: vec![] }])).unwrap();
+        req.selection = Selection::from_settings(settings, &catalog);
+        let runner = FakeRunner::new(&[]);
+        run_review(&req, &runner, &AtomicBool::new(false));
+        assert_eq!(runner.providers(), expected);
+    }
+    let cancelled = AtomicBool::new(true);
+    let runner = FakeRunner::new(&[]);
+    run_review(&req, &runner, &cancelled);
+    assert!(runner.providers().is_empty());
+    struct Late;
+    impl AiRunner for Late {
+        fn run(&self, target: &Target, _: &str, _: Instant, cancel: &AtomicBool) -> Result<String, ProviderFailure> {
+            assert_eq!(target.provider, AiProvider::Claude);
+            cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+            Ok(claude_stdout(serde_json::json!({"reviews": [entry("g1", "low", "delete")]})))
+        }
+    }
+    let result = run_review(&req, &Late, &AtomicBool::new(false));
+    assert_eq!(result.state.status, AiStatus::Unavailable);
+    assert_eq!(result.attempts.len(), 1);
+}
+
+#[test] // AC-MS-10 AC-MS-11 AC-MS-12 AC-MS-13 AC-MS-14 AC-MS-15 AC-MS-16
+fn disk_and_pressure_obey_the_same_deadline_and_exact_fallback_when_models_disappear() {
+    use aioson_os_monitor_lib::ai::catalog::{CatalogState, Model};
+    use aioson_os_monitor_lib::ai::selection::{Models, Preference};
+    use aioson_os_monitor_lib::pressure::advisor::consult;
+    let fx = Fixture::new("frozen-selection");
+    let report = machine(&fx);
+    let cancel = AtomicBool::new(false);
+    let claude = AiProvider::Claude;
+    let codex = AiProvider::Codex;
+    for (primary, backup) in [(claude, codex), (codex, claude)] {
+        for (missing, explicit_backup, fails, expected) in [
+            (Some(primary), false, false, vec![]),
+            (Some(primary), true, false, vec![backup]),
+            (Some(backup), true, true, vec![primary]),
+            (None, true, false, vec![primary]),
+            (None, true, true, vec![primary, backup]),
+        ] {
+            let catalog = CatalogState::default();
+            if let Some(provider) = missing {
+                let query = catalog.begin(provider, "complete".into()).unwrap();
+                let replacement = Model { id: "new".into(), name: "New".into(), efforts: vec![] };
+                catalog.finish(query, Ok(vec![replacement])).unwrap();
+            }
+            let pair = |provider| {
+                if provider == backup && !explicit_backup { return Preference::default() }
+                let id = if provider == claude { "version-a" } else { "version-b" };
+                Preference { model: Some(id.into()), effort: Some("low".into()) }
+            };
+            let mut pairs = Models { claude: pair(claude), codex: pair(codex) };
+            let mut req = request(&report, primary, true, Duration::from_secs(5));
+            req.selection = Selection::new(primary, true, Duration::from_secs(5), &pairs, &catalog);
+            // A later settings change only affects the next analysis.
+            pairs.codex = Preference::default();
+            pairs.claude = Preference::default();
+            let winner = expected.last().copied().filter(|p| !fails || *p != primary);
+            for pressure in [false, true] {
+                let replies = winner.map(|provider| {
+                    let data = if pressure {
+                        serde_json::json!({"summary":"Idle","actions":[],"guides":[]})
+                    } else {
+                        serde_json::json!({"reviews": [entry("g1", "low", "delete")]})
+                    };
+                    let output = if provider == claude { claude_stdout(data) } else { codex_stdout(data) };
+                    (provider, Reply::Stdout(output))
+                });
+                let runner = FakeRunner::new(replies.as_slice());
+                let responder = if pressure {
+                    consult("test", &req.selection, &runner, &cancel).provider
+                } else {
+                    run_review(&req, &runner, &cancel).state.provider
+                };
+                assert_eq!(runner.providers(), expected);
+                assert_eq!(responder, winner);
+                assert!(runner.deadlines.borrow().windows(2).all(|w| w[0] == w[1]));
+                for target in runner.targets.borrow().iter() {
+                    assert_eq!(target.preference, pair(target.provider));
+                }
+            }
+        }
+    }
+}
+
+#[test] // AC-MS-11 AC-MS-13 AC-MS-14 AC-MS-16
+fn refusal_is_sanitized_and_a_new_review_uses_the_new_pair_only() {
+    use aioson_os_monitor_lib::ai::catalog::CatalogState;
+    use aioson_os_monitor_lib::ai::selection::Preference;
+    let report = machine(&Fixture::new("retry-model"));
+    let cancel = AtomicBool::new(false);
+    let mut settings = Settings::default();
+    settings.ai_models.claude = Preference { model: Some("version-a".into()), effort: Some("low".into()) };
+    for model in ["version-a", "version-b"] {
+        settings.ai_models.claude.model = Some(model.into());
+        let mut req = request(&report, AiProvider::Claude, true, Duration::from_secs(30));
+        req.selection = Selection::from_settings(&settings, &CatalogState::default());
+        let runner = FakeRunner::new(&[(AiProvider::Claude, Reply::Fail(ProviderFailure::Failed(
+            "model refused: private test detail".into(),
+        )))]);
+        let result = run_review(&req, &runner, &cancel);
+        assert_eq!(runner.providers(), vec![AiProvider::Claude]);
+        assert_eq!(runner.targets.borrow()[0].preference.model.as_deref(), Some(model));
+        assert_eq!(runner.targets.borrow()[0].preference.effort.as_deref(), Some("low"));
+        let reason = result.state.reason.unwrap();
+        assert!(reason.contains("modelo ou esforço solicitado") && reason.contains("reserva"));
+        assert!(!reason.contains("private") && !reason.contains(model));
+    }
+    let runner = FakeRunner::new(&[(AiProvider::Codex, Reply::Fail(ProviderFailure::Cancelled))]);
+    let req = request(&report, AiProvider::Codex, true, Duration::from_secs(30));
+    let result = run_review(&req, &runner, &cancel);
+    assert_eq!(runner.providers(), vec![AiProvider::Codex]);
+    assert_eq!(result.state.status, AiStatus::Unavailable);
+    let empty = ReviewRequest {
+        candidates: &[],
+        selection: Selection::from_settings(&settings, &CatalogState::default()),
+        now_ms: now_ms(),
+    };
+    let runner = FakeRunner::new(&[]);
+    assert_eq!(run_review(&empty, &runner, &cancel).state.provider, None);
+    assert!(runner.providers().is_empty());
+}
+
+#[test] // AC-MS-10 AC-MS-14 AC-MS-16
+#[ignore = "Uses the installed Codex CLI with one synthetic item"]
+fn selected_model_live_disk_review() {
+    use aioson_os_monitor_lib::ai::selection::{Models, Preference};
+    let models = Models {
+        codex: Preference { model: Some("gpt-6-luna".into()), effort: Some("high".into()) },
+        ..Models::default()
+    };
+    let selection = Selection::new(AiProvider::Codex, false, Duration::from_secs(180), &models, &Default::default());
+    let preview = selection.preview();
+    let command = preview[0].command.as_deref().unwrap();
+    assert!(command.contains("--model gpt-6-luna") && command.contains(r#"model_reasoning_effort="high""#));
+    let candidates = [synthetic(catalog::NODE_MODULES, 1, 42_000_000)];
+    let req = ReviewRequest { candidates: &candidates, selection, now_ms: now_ms() };
+    let outcome = run_review(&req, &provider::CliRunner::default(), &AtomicBool::new(false));
+    assert_eq!(outcome.attempts.len(), 1);
+    assert_eq!(outcome.attempts[0].tool_calls, 0);
+    assert_eq!(outcome.state.provider, Some(AiProvider::Codex), "{:?}", outcome.state.reason);
+    assert_eq!(outcome.state.status, AiStatus::Done);
+    assert!(outcome.state.reason.is_none());
+    assert_eq!(outcome.state.reviewed_count, 1);
 }

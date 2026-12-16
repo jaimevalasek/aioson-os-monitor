@@ -18,7 +18,8 @@ use crate::elevated::SystemElevation;
 use crate::monitor::{self, disk};
 use crate::quarantine::transfer::SystemCopier;
 use crate::quarantine::{self, QuarantineTarget, service as quarantine_service};
-use crate::scan::Locations;
+use crate::pressure::processes::ProcessReader;
+use crate::scan::{Locations, evidence};
 use crate::scan::protect::Protector;
 use crate::scan::service::{self as scan_service, now_ms};
 
@@ -97,9 +98,18 @@ pub fn discard(app: &AppHandle, proposal_id: &str) {
 pub fn confirm(app: &AppHandle, proposal_id: &str) -> Result<BatchView, String> {
     let state = app.state::<AppState>();
     let proposal = state
-        .take_proposal()
+        .take_shown_proposal(proposal_id)
         .ok_or_else(|| i18n::t("batch_exec.error.no_proposal"))?;
     let batch = proposal.confirm(proposal_id, now_ms())?;
+    let current = state.report_by_started_at(batch.scan_started_at_ms())
+        .ok_or_else(|| i18n::t("batch_exec.error.list_gone"))?;
+    let invalid: Vec<String> = batch.items().iter().filter(|item| {
+        !current.candidates.iter().any(|c| {
+            c.id == item.candidate_id && c.entries == item.entries
+                && c.entry_stamps == item.entry_stamps && c.scan_protection.is_none()
+                && (c.is_user_protected || super::ItemAction::for_candidate(c) == item.action)
+        })
+    }).map(|item| item.candidate_id.clone()).collect();
     locations()?;
     state.begin_batch()?;
     let view = BatchView::for_batch(&batch);
@@ -107,7 +117,7 @@ pub fn confirm(app: &AppHandle, proposal_id: &str) -> Result<BatchView, String> 
     let handle = app.clone();
     let spawned = thread::Builder::new()
         .name("batch".into())
-        .spawn(move || run_in_background(handle, batch));
+        .spawn(move || run_in_background(handle, batch, invalid));
     if let Err(err) = spawned {
         state.set_batch_view(None);
         state.end_batch();
@@ -161,9 +171,26 @@ fn execute(app: &AppHandle, batch: ConfirmedBatch, guard: executor::ItemGuard<'_
     }
 }
 
-fn run_in_background(app: AppHandle, batch: ConfirmedBatch) {
-    let view = execute(&app, batch, &|_| None);
+fn run_in_background(app: AppHandle, batch: ConfirmedBatch, invalid: Vec<String>) {
+    let view = execute(&app, batch, &|item| {
+        if invalid.contains(&item.candidate_id) {
+            return Some(i18n::t("batch_exec.error.proposal_mismatch"));
+        }
+        current_use(item)
+    });
     finish(&app, view);
+}
+
+fn current_use(item: &BatchItem) -> Option<String> {
+    let path = match item.project_root.as_deref() {
+        Some(root) => root,
+        None if item.entries.len() == 1 || item.action == super::ItemAction::Command => &item.path,
+        None => return None, // Aggregates check individual entry handles, never the entire Temp tree.
+    };
+    match ProcessReader::new().and_then(|mut reader| reader.read()) {
+        Err(reason) => Some(reason),
+        Ok(table) => evidence::in_use_now(&item.rule, path, &table).then(|| i18n::t("batch_exec.skip.in_use")),
+    }
 }
 
 /// Fim do lote: tira da lista o que saiu, solta a trava, lê o C: de novo e avisa as janelas.
@@ -209,7 +236,7 @@ pub fn recover_on_start(app: &AppHandle) {
     let handle = app.clone();
     let spawned = thread::Builder::new().name("batch-recovery".into()).spawn(move || {
         let mut observer = EmitObserver { app: handle.clone() };
-        let view = with_env(&handle, |env| executor::recover(journal_state, env, &mut observer)).ok().flatten();
+        let view = with_env(&handle, |env| executor::recover_guarded(journal_state, env, &current_use, &mut observer)).ok().flatten();
         finish(&handle, view);
     });
     if spawned.is_err() {

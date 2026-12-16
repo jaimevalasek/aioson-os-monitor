@@ -1,7 +1,7 @@
 // Lançador do binário de release para os smokes de runtime: abre o aioson-os-monitor.exe com uma pasta de
 // dados própria e o CDP do WebView2 numa porta fixa, e acha as janelas pela rota.
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium, expect, type Browser, type Page } from '@playwright/test';
@@ -9,6 +9,20 @@ import { chromium, expect, type Browser, type Page } from '@playwright/test';
 export const EXE = resolve('src-tauri/target/release/aioson-os-monitor.exe');
 // 9222 costuma estar ocupada por outros apps WebView2/Chromium na máquina; o smoke usa uma porta própria.
 export const CDP_PORT = Number(process.env.AIOSON_OS_MONITOR_E2E_CDP_PORT ?? 9333);
+
+/** Keep the fixture's catalog and cache paths away from the owner's real data. */
+export function scanProfile(root: string) {
+  const programs = join(root, 'Program Files');
+  const env = {
+    USERPROFILE: root, APPDATA: join(root, 'AppData', 'Roaming'), LOCALAPPDATA: join(root, 'AppData', 'Local'),
+    CARGO_HOME: join(root, '.cargo'), RUSTUP_HOME: join(root, '.rustup'),
+    CODEX_HOME: join(root, '.codex'), CLAUDE_CONFIG_DIR: join(root, '.claude'),
+    ProgramFiles: programs, ProgramW6432: programs, 'ProgramFiles(x86)': programs,
+    AIOSON_OS_MONITOR_AGENT_HOME: root, AIOSON_OS_MONITOR_PLAY_ROOT_PID: '4294967295',
+  };
+  for (const dir of [env.APPDATA, env.LOCALAPPDATA, programs]) mkdirSync(dir, { recursive: true });
+  return env;
+}
 
 export interface RunningApp {
   proc: ChildProcess;

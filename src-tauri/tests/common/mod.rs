@@ -9,11 +9,34 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use aioson_os_monitor_lib::quarantine::QuarantineTarget;
-use aioson_os_monitor_lib::scan::{Candidate, Locations, ScanContext, ScanReport, SilentObserver, run_scan};
+use aioson_os_monitor_lib::scan::{
+    Candidate, Locations, ScanContext, ScanReport, SilentObserver, run_scan,
+};
 
 const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
 const DAY_SECS: u64 = 24 * 60 * 60;
 static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
+
+/// Acquire the lock during the destructive step, after the initial eligibility check.
+pub struct LockOnStep {
+    pub path: PathBuf,
+    pub step: aioson_os_monitor_lib::batch::ItemStep,
+    pub held: Option<fs::File>,
+}
+
+impl aioson_os_monitor_lib::batch::executor::BatchObserver for LockOnStep {
+    fn changed(&mut self, view: &aioson_os_monitor_lib::batch::BatchView) {
+        if self.held.is_none() && view.items.iter().any(|item| item.step == Some(self.step)) {
+            self.held = Some(
+                OpenOptions::new()
+                    .read(true)
+                    .share_mode(1)
+                    .open(&self.path)
+                    .unwrap(),
+            );
+        }
+    }
+}
 
 /// Árvore temporária com a mesma forma de uma máquina: `dev\` (raiz de projetos), `Users\dev\…`, `Windows\`.
 pub struct Fixture {
@@ -22,9 +45,15 @@ pub struct Fixture {
 
 impl Fixture {
     pub fn new(name: &str) -> Self {
-        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
         let id = NEXT_ID.fetch_add(1, Ordering::SeqCst);
-        let base = std::env::temp_dir().join(format!("aioson-os-monitor-scan-{name}-{}-{id}-{nanos}", std::process::id()));
+        let base = std::env::temp_dir().join(format!(
+            "aioson-os-monitor-scan-{name}-{}-{id}-{nanos}",
+            std::process::id()
+        ));
         fs::create_dir_all(base.join("dev")).unwrap();
         Self { base }
     }
@@ -70,7 +99,10 @@ impl Fixture {
             roots: vec![self.path("dev").display().to_string()],
             protected_paths: Vec::new(),
             active_project_days: 14,
-            now_ms: SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as i64,
+            now_ms: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_millis() as i64,
         }
     }
 
@@ -80,7 +112,10 @@ impl Fixture {
 
     /// Destino da quarentena dentro da fixture, com a retenção padrão de 7 dias.
     pub fn quarantine_target(&self) -> QuarantineTarget {
-        QuarantineTarget { dir: self.path(r"D\CleanDev\quarantine"), retention_days: 7 }
+        QuarantineTarget {
+            dir: self.path(r"D\CleanDev\quarantine"),
+            retention_days: 7,
+        }
     }
 }
 
@@ -103,7 +138,11 @@ impl Drop for Fixture {
 /// Data de modificação de um arquivo ou pasta, N dias atrás.
 pub fn set_age(path: &Path, days: u64) {
     let when = SystemTime::now() - Duration::from_secs(days * DAY_SECS);
-    let file = OpenOptions::new().write(true).custom_flags(FILE_FLAG_BACKUP_SEMANTICS).open(path).unwrap();
+    let file = OpenOptions::new()
+        .write(true)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .open(path)
+        .unwrap();
     file.set_modified(when).unwrap();
 }
 
@@ -118,12 +157,25 @@ pub fn age_tree(path: &Path, days: u64) {
 }
 
 pub fn git(dir: &Path, args: &[&str], days_ago: u64) {
-    let secs = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() - days_ago * DAY_SECS;
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+        - days_ago * DAY_SECS;
     let date = format!("{secs} +0000");
     let status = Command::new("git")
         .arg("-C")
         .arg(dir)
-        .args(["-c", "user.name=fixture", "-c", "user.email=fixture@example.com", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main"])
+        .args([
+            "-c",
+            "user.name=fixture",
+            "-c",
+            "user.email=fixture@example.com",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "init.defaultBranch=main",
+        ])
         .args(args)
         .env("GIT_AUTHOR_DATE", &date)
         .env("GIT_COMMITTER_DATE", &date)
@@ -139,7 +191,11 @@ pub fn commit_repo(dir: &Path, days_ago: u64) {
 }
 
 pub fn by_rule<'a>(report: &'a ScanReport, rule: &str) -> Vec<&'a Candidate> {
-    report.candidates.iter().filter(|c| c.rule == rule).collect()
+    report
+        .candidates
+        .iter()
+        .filter(|c| c.rule == rule)
+        .collect()
 }
 
 pub fn at<'a>(report: &'a ScanReport, path: &Path) -> Option<&'a Candidate> {
@@ -149,8 +205,17 @@ pub fn at<'a>(report: &'a ScanReport, path: &Path) -> Option<&'a Candidate> {
 
 /// Cria uma junção `link` → `target` (como o pnpm faz em `node_modules`).
 pub fn junction(link: &Path, target: &Path) {
-    let output = Command::new("cmd").args(["/C", "mklink", "/J"]).arg(link).arg(target).output().unwrap();
-    assert!(output.status.success(), "mklink /J failed: {}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(link)
+        .arg(target)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "mklink /J failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 /// SID de "Todos": a negação vale para o usuário atual sem depender do nome.

@@ -51,6 +51,17 @@ pub fn read_dir(path: &Path) -> io::Result<Vec<DirEntry>> {
 #[cfg(windows)]
 pub(crate) use sys::verbatim_wide;
 
+/// Volume, file ID, last write time and length at scan time. Never sent to the WebView.
+pub(crate) type EntryStamp = [u64; 5];
+
+#[cfg(windows)]
+pub(crate) use sys::entry_stamp;
+
+#[cfg(not(windows))]
+pub(crate) fn entry_stamp(_path: &Path) -> Option<EntryStamp> {
+    None
+}
+
 /// O próprio caminho é um link (reparse point), sem segui-lo.
 #[cfg(windows)]
 pub fn is_link(path: &Path) -> bool {
@@ -282,6 +293,26 @@ mod sys {
 
     fn filetime_to_ms(filetime: i64) -> i64 {
         filetime / 10_000 - EPOCH_DIFF_MS
+    }
+
+    pub(crate) fn entry_stamp(path: &Path) -> Option<super::EntryStamp> {
+        use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+        use std::os::windows::io::AsRawHandle;
+        const FILE_ID_INFO: i32 = 18;
+        let file = std::fs::OpenOptions::new()
+            .access_mode(0)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(path).ok()?;
+        let meta = file.metadata().ok()?;
+        if meta.file_attributes() & super::ATTR_REPARSE_POINT != 0 {
+            return None;
+        }
+        let mut id = [0u64; 3];
+        // SAFETY: the live handle and aligned buffer cover FILE_ID_INFO (volume + 128-bit ID).
+        let ok = unsafe {
+            GetFileInformationByHandleEx(file.as_raw_handle() as Handle, FILE_ID_INFO, id.as_mut_ptr().cast(), size_of_val(&id) as u32)
+        };
+        (ok != 0 && id[1..] != [0, 0]).then_some([id[0], id[1], id[2], meta.last_write_time(), meta.len()])
     }
 
     pub fn read_dir(path: &Path) -> io::Result<Vec<DirEntry>> {

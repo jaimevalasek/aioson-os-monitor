@@ -357,14 +357,17 @@ test.describe('Aioson OS Monitor pressure guard', () => {
   test('phase 2 AC-PG-10 AC-PG-11 AC-PG-12 AC-PG-17 AC-PG-18 AC-PG-50 the heaviest fake Play tree is braked with EcoQoS, "Desfazer" returns it to the preventive brake and a killed app gives the priority back on reopen', async () => {
     test.setTimeout(240_000);
     const playBefore = realPlayPriorities();
-    const fake = await startFakePlayTree({ secret: 'SECRET-PHASE-2' });
     // pressure.json de teste: atenção 50, crítico 55 e emergência 99 (a memória desta máquina fica acima de 55).
     const memory = memoryPctFromPowerShell();
     expect(memory, 'the machine must be above the test critical threshold of 55%').toBeGreaterThan(57);
+    const fake = await startFakePlayTree({ secret: 'SECRET-PHASE-2' });
     const testConfig = JSON.stringify({ attentionPct: 50, criticalPct: 55, emergencyPct: 99 });
-    let app: RunningApp | null = await launchApp(undefined, { 'pressure.json': testConfig }, { AIOSON_OS_MONITOR_PLAY_ROOT_PID: String(fake.rootPid) });
-    const dataDir = app.dataDir;
+    let app: RunningApp | null = null;
     try {
+      execFileSync('powershell', ['-NoProfile', '-Command', `(Get-Process -Id ${fake.workPid}).PriorityClass = 'Normal'`]);
+      expect(brakeOf(fake.workPid)).toEqual({ priority: 'Normal', ecoQos: false });
+      app = await launchApp(undefined, { 'pressure.json': testConfig }, { AIOSON_OS_MONITOR_PLAY_ROOT_PID: String(fake.rootPid) });
+      const dataDir = app.dataDir;
       const main = await app.page('/');
       await openHealth(main);
       const step = main.locator('[data-aioson-id="degrau-1"]');
@@ -406,7 +409,11 @@ test.describe('Aioson OS Monitor pressure guard', () => {
       // AC-PG-17: morto à força com o freio aplicado, o diário fica no disco e o freio continua.
       await killApp(app);
       app = null;
-      expect(existsSync(join(dataDir, 'pressure-actions.jsonl'))).toBe(true);
+      const actions = readFileSync(join(dataDir, 'pressure-actions.jsonl'), 'utf8')
+        .trim().split('\n').map(line => JSON.parse(line));
+      expect(actions).toContainEqual(expect.objectContaining({
+        key: expect.objectContaining({ pid: fake.workPid }), original: 'normal', level: 'brake',
+      }));
       expect(brakeOf(fake.workPid)).toEqual({ priority: 'BelowNormal', ecoQos: true });
 
       // Reaberto (limiares altos e sem preventivo, para não frear de novo), devolve a prioridade.
@@ -416,8 +423,11 @@ test.describe('Aioson OS Monitor pressure guard', () => {
       expect(existsSync(join(dataDir, 'pressure-actions.jsonl'))).toBe(false);
       expect(pressureAudits(dataDir).some((a) => a.action === 'restoredOnStart')).toBe(true);
     } finally {
-      if (app) await stopApp(app);
-      fake.stop();
+      try {
+        if (app) await stopApp(app);
+      } finally {
+        fake.stop();
+      }
     }
     // Segurança: o Play real do dono continua com a mesma prioridade.
     expect(realPlayPriorities()).toBe(playBefore);

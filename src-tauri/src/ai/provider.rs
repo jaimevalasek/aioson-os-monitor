@@ -11,6 +11,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::payload::RESPONSE_SCHEMA;
+use super::selection::{Preference, Target};
 use crate::settings::AiProvider;
 
 /// Por que um provedor não entregou resposta.
@@ -27,14 +28,18 @@ pub enum ProviderFailure {
 /// Quem roda o provedor: a CLI real no app, um simulado nos testes.
 pub trait AiRunner {
     /// Roda `provider` com `prompt` até `deadline` e devolve o stdout.
-    fn run(&self, provider: AiProvider, prompt: &str, deadline: Instant, cancel: &AtomicBool) -> Result<String, ProviderFailure>;
+    fn run(&self, target: &Target, prompt: &str, deadline: Instant, cancel: &AtomicBool) -> Result<String, ProviderFailure>;
 }
 
 /// `claude -p --no-session-persistence --output-format json --json-schema <schema>`, sem nenhuma
 /// ferramenta (`--tools ""`), só com MCP vindo de `--mcp-config` (nenhum), em modo seguro (sem
 /// hooks, plugins, MCP nem CLAUDE.md) e com os hooks desligados também pelas configurações.
 pub fn claude_args(schema: &str) -> Vec<String> {
-    [
+    claude_selected_args(schema, &Preference::default())
+}
+
+fn claude_selected_args(schema: &str, choice: &Preference) -> Vec<String> {
+    let mut args: Vec<String> = [
         "-p",
         "--no-session-persistence",
         "--output-format",
@@ -48,12 +53,19 @@ pub fn claude_args(schema: &str) -> Vec<String> {
         "--settings",
         r#"{"disableAllHooks":true}"#,
         "--disable-slash-commands",
-        "--effort",
-        "low",
     ]
     .iter()
     .map(|arg| arg.to_string())
-    .collect()
+    .collect();
+    if let Some(model) = &choice.model {
+        args.extend(["--model".into(), model.clone()]);
+        if let Some(effort) = &choice.effort {
+            args.extend(["--effort".into(), effort.clone()]);
+        }
+    } else {
+        args.extend(["--effort".into(), "low".into()]);
+    }
+    args
 }
 
 /// Recursos do Codex desligados: ferramentas de shell, hooks, plugins, apps (MCP), navegador,
@@ -76,6 +88,10 @@ pub const CODEX_DISABLED_FEATURES: &[&str] = &[
 /// `codex exec --ephemeral --sandbox read-only --output-schema <arquivo>` na pasta vazia, sem a
 /// configuração do usuário (servidores MCP) nem as regras dele, com as ferramentas desligadas.
 pub fn codex_args(schema_path: &Path, workdir: &Path) -> Vec<String> {
+    codex_selected_args(schema_path, workdir, &Preference::default())
+}
+
+fn codex_selected_args(schema_path: &Path, workdir: &Path, choice: &Preference) -> Vec<String> {
     let mut args: Vec<String> = [
         "exec",
         "--ephemeral",
@@ -101,6 +117,12 @@ pub fn codex_args(schema_path: &Path, workdir: &Path) -> Vec<String> {
         args.push("--disable".to_string());
         args.push((*feature).to_string());
     }
+    if let Some(model) = &choice.model {
+        args.extend(["--model".into(), model.clone()]);
+        if let Some(level) = &choice.effort {
+            args.extend(["-c".into(), format!(r#"model_reasoning_effort="{level}""#)]);
+        }
+    }
     // O prompt vem da entrada padrão.
     args.push("-".to_string());
     args
@@ -118,9 +140,13 @@ fn quote(arg: &str) -> String {
 
 /// A chamada como a tela de Configurações mostra ("chamada que o app faz").
 pub fn display_call(provider: AiProvider) -> String {
+    display_selected(provider, &Preference::default())
+}
+
+pub fn display_selected(provider: AiProvider, choice: &Preference) -> String {
     let (program, args) = match provider {
-        AiProvider::Claude => ("claude", claude_args("<schema>")),
-        AiProvider::Codex => ("codex", codex_args(Path::new("schema.json"), Path::new(&crate::i18n::t("ai.call.empty_folder")))),
+        AiProvider::Claude => ("claude", claude_selected_args("<schema>", choice)),
+        AiProvider::Codex => ("codex", codex_selected_args(Path::new("schema.json"), Path::new(&crate::i18n::t("ai.call.empty_folder")), choice)),
         AiProvider::None => return crate::i18n::t("ai.call.none"),
     };
     let shown: Vec<String> = args.iter().map(|arg| if arg.starts_with('<') { arg.clone() } else { quote(arg) }).collect();
@@ -180,6 +206,12 @@ pub struct Invocation {
 
 static NEXT_SCRATCH: AtomicU64 = AtomicU64::new(0);
 
+pub(super) fn scratch_dir(base: &Path) -> PathBuf {
+    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let seq = NEXT_SCRATCH.fetch_add(1, Ordering::SeqCst);
+    base.join(format!("aioson-os-monitor-ai-{}-{nanos}-{seq}", std::process::id()))
+}
+
 /// Cria `<base>\aioson-os-monitor-ai-…\work` vazia; o schema do Codex fica ao lado, fora da pasta de trabalho.
 pub fn prepare(provider: AiProvider, program: PathBuf, base: &Path) -> io::Result<Invocation> {
     prepare_with_schema(provider, program, base, RESPONSE_SCHEMA)
@@ -187,18 +219,23 @@ pub fn prepare(provider: AiProvider, program: PathBuf, base: &Path) -> io::Resul
 
 /// O mesmo preparo com outro schema de resposta (a IA conselheira de pressão usa o dela).
 pub fn prepare_with_schema(provider: AiProvider, program: PathBuf, base: &Path, schema: &str) -> io::Result<Invocation> {
-    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-    let seq = NEXT_SCRATCH.fetch_add(1, Ordering::SeqCst);
-    let scratch = base.join(format!("aioson-os-monitor-ai-{}-{nanos}-{seq}", std::process::id()));
+    prepare_selected(&Target { provider, preference: Preference::default(), blocked: None }, program, base, schema)
+}
+
+pub fn prepare_selected(target: &Target, program: PathBuf, base: &Path, schema: &str) -> io::Result<Invocation> {
+    if target.blocked.is_some() || target.provider == AiProvider::None || !target.preference.valid(target.provider) {
+        return Err(io::Error::from(io::ErrorKind::InvalidInput));
+    }
+    let scratch = scratch_dir(base);
     let workdir = scratch.join("work");
     fs::create_dir_all(&workdir)?;
-    let args = match provider {
+    let args = match target.provider {
         AiProvider::Codex => {
             let schema_path = scratch.join("schema.json");
             fs::write(&schema_path, schema)?;
-            codex_args(&schema_path, &workdir)
+            codex_selected_args(&schema_path, &workdir, &target.preference)
         }
-        _ => claude_args(schema),
+        _ => claude_selected_args(schema, &target.preference),
     };
     Ok(Invocation { program, args, workdir, scratch })
 }
@@ -235,6 +272,12 @@ pub fn run_process(invocation: &Invocation, stdin: &str, deadline: Instant, canc
         use std::os::windows::process::CommandExt;
         // CREATE_NO_WINDOW: o app de bandeja não abre console para a CLI.
         command.creation_flags(0x0800_0000);
+    }
+    if cancel.load(Ordering::SeqCst) {
+        return Err(ProviderFailure::Cancelled);
+    }
+    if Instant::now() >= deadline {
+        return Err(ProviderFailure::TimedOut);
     }
     let mut child = command.spawn().map_err(|err| match err.kind() {
         io::ErrorKind::NotFound => ProviderFailure::NotInstalled,
@@ -299,9 +342,10 @@ impl CliRunner {
 }
 
 impl AiRunner for CliRunner {
-    fn run(&self, provider: AiProvider, prompt: &str, deadline: Instant, cancel: &AtomicBool) -> Result<String, ProviderFailure> {
+    fn run(&self, target: &Target, prompt: &str, deadline: Instant, cancel: &AtomicBool) -> Result<String, ProviderFailure> {
+        let provider = target.provider;
         let program = resolve_executable(provider).ok_or(ProviderFailure::NotInstalled)?;
-        let invocation = prepare_with_schema(provider, program, &self.temp_base, self.schema).map_err(|err| ProviderFailure::Failed(err.to_string()))?;
+        let invocation = prepare_selected(target, program, &self.temp_base, self.schema).map_err(|err| ProviderFailure::Failed(err.to_string()))?;
         let result = run_process(&invocation, prompt, deadline, cancel);
         let _ = fs::remove_dir_all(&invocation.scratch);
         result

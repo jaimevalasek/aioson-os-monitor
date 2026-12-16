@@ -149,7 +149,12 @@ impl Run<'_> {
         let outcome = if item.action == ItemAction::Command {
             self.run_command(index, item)?
         } else {
-            self.delete(index, &entries, note)?
+            if entries.len() < item.entries.len() {
+                let positions = item.entries.iter().enumerate()
+                    .filter_map(|(i, path)| entries.contains(path).then_some(i)).collect();
+                self.journal.write(&journal::JournalLine::Eligible { index, positions }).map_err(journal_failure)?;
+            }
+            self.delete(index, item, &entries, note)?
         };
         self.settle(index, item, outcome);
         Ok(())
@@ -171,28 +176,49 @@ impl Run<'_> {
         let item_dir = quarantine::item_dir(&plan.dir, &batch_id, index);
         let targets = quarantine::stored_entries(&item_dir, &item.entries, &entries);
         let before = self.free();
-        let moved = transfer::move_entries(&targets, &item_dir, env.copier, &mut |step| self.begin_step(index, move_step(step)));
+        let mut skipped = false;
+        let moved = transfer::move_entries(&targets, &item_dir, env.copier, &mut |step| {
+            self.begin_step(index, move_step(step))?;
+            // A project can reopen during a long copy. Stop before removing any source file.
+            if step == MoveStep::DeletingSource && let Some(reason) = (self.guard)(item) {
+                skipped = true;
+                return Err(reason);
+            }
+            if !revalidate::still_identical(item, &entries) {
+                skipped = true;
+                return Err(i18n::t(revalidate::SKIP_CHANGED));
+            }
+            Ok(())
+        });
         let freed = freed(before, self.free());
         Ok(match moved {
             Ok(moved) => {
-                self.view.quarantined_bytes += moved.size_bytes;
+                let transferred_bytes = moved.size_bytes;
+                self.view.quarantined_bytes += transferred_bytes;
                 let moved_note = moved.note.clone();
                 let saved = save_record(env, &batch_id, index, item, &plan, moved, RecordState::Active);
-                ItemOutcome::done(quarantine::join_notes([note, moved_note, saved]), freed)
+                ItemOutcome { transferred_bytes, ..ItemOutcome::done(quarantine::join_notes([note, moved_note, saved]), freed) }
             }
-            Err(MoveFailure::SourceIntact(reason) | MoveFailure::RolledBack(reason)) => ItemOutcome::failed(reason, freed),
+            Err(MoveFailure::SourceIntact(reason) | MoveFailure::RolledBack(reason)) => ItemOutcome::failed(reason, None),
             Err(MoveFailure::Held { reason, moved }) => {
                 let held = MovedItem { note: Some(reason.clone()), ..moved };
                 let saved = save_record(env, &batch_id, index, item, &plan, held, RecordState::Held);
-                ItemOutcome::failed(quarantine::join_notes([Some(reason), saved]).unwrap_or_default(), freed)
+                ItemOutcome::failed(quarantine::join_notes([Some(reason), saved]).unwrap_or_default(), None)
             }
+            Err(MoveFailure::Journal(reason)) if skipped => ItemOutcome::skipped(reason),
             Err(MoveFailure::Journal(reason)) => return Err(reason),
         })
     }
 
-    fn delete(&mut self, index: usize, entries: &[PathBuf], note: Option<String>) -> Result<ItemOutcome, String> {
+    fn delete(&mut self, index: usize, item: &BatchItem, entries: &[PathBuf], note: Option<String>) -> Result<ItemOutcome, String> {
         self.begin_step(index, ItemStep::Deleting)?;
+        if let Some(reason) = (self.guard)(item) {
+            return Ok(ItemOutcome::skipped(reason));
+        }
         let before = self.free();
+        if !revalidate::still_identical(item, entries) {
+            return Ok(ItemOutcome::skipped(i18n::t(revalidate::SKIP_CHANGED)));
+        }
         let removal = actions::remove_entries(entries);
         let freed = freed(before, self.free());
         Ok(match removal.reason() {
@@ -206,6 +232,9 @@ impl Run<'_> {
             return Ok(ItemOutcome::failed(i18n::t("batch_exec.error.no_command"), None));
         };
         self.begin_step(index, ItemStep::Command)?;
+        if let Some(reason) = (self.guard)(item) {
+            return Ok(ItemOutcome::skipped(reason));
+        }
         let before = self.free();
         let result = self.env.tools.run(&command);
         let freed = freed(before, self.free());
@@ -356,19 +385,30 @@ pub fn run_guarded(batch: ConfirmedBatch, env: &ExecEnv<'_>, guard: ItemGuard<'_
 }
 
 /// Termina de apagar um item confirmado que o app deixou pela metade, sem passar por nada protegido.
-fn resume_delete(item: &BatchItem, env: &ExecEnv<'_>) -> ItemOutcome {
-    let remaining: Vec<PathBuf> = item.entries.iter().filter(|e| e.symlink_metadata().is_ok()).cloned().collect();
-    for entry in &remaining {
-        if let Some(reason) = revalidate::find_protection(entry, env.protector, env.user_paths) {
-            return ItemOutcome::failed(i18n::t_with("batch_exec.recover.protected_rest", &[("reason", &reason)]), None);
-        }
+fn resume_delete(item: &BatchItem, state: &JournalState, env: &ExecEnv<'_>, guard: ItemGuard<'_>) -> ItemOutcome {
+    let ctx = RevalidationContext {
+        protector: env.protector,
+        user_paths: env.user_paths,
+        scan_started_at_ms: state.scan_started_at_ms,
+        now_ms: (env.clock)(),
+        active_project_days: state.active_project_days,
+    };
+    if item.entries.iter().all(|path| matches!(path.try_exists(), Ok(false))) {
+        return ItemOutcome::done(Some(i18n::t("batch_exec.recover.finished_on_reopen")), None);
+    }
+    let (remaining, note) = match revalidate::check(item, &ctx, true) {
+        Revalidation::Skip(reason) => return ItemOutcome::skipped(reason),
+        Revalidation::Proceed { entries, note } => (entries, note),
+    };
+    if let Some(reason) = guard(item) {
+        return ItemOutcome::skipped(reason);
     }
     let before = (env.free_space)();
     let removal = actions::remove_entries(&remaining);
     let freed = freed(before, (env.free_space)());
     match removal.reason() {
         Some(reason) => ItemOutcome::failed(reason, freed),
-        None => ItemOutcome::done(Some(i18n::t("batch_exec.recover.finished_on_reopen")), freed),
+        None => ItemOutcome::done(quarantine::join_notes([note, Some(i18n::t("batch_exec.recover.finished_on_reopen"))]), freed),
     }
 }
 
@@ -424,12 +464,19 @@ fn recovery_note(item: &BatchItem, step: ItemStep, outcome: &ItemOutcome) -> Str
 /// marcado com o motivo; os que não começaram ficam "não processado" e só rodam num novo lote.
 /// Devolve `None` quando o diário era de um lote que já tinha terminado.
 pub fn recover(state: JournalState, env: &ExecEnv<'_>, observer: &mut dyn BatchObserver) -> Option<BatchView> {
+    recover_guarded(state, env, &|_| None, observer)
+}
+
+pub fn recover_guarded(
+    state: JournalState, env: &ExecEnv<'_>, guard: ItemGuard<'_>, observer: &mut dyn BatchObserver,
+) -> Option<BatchView> {
     let mut view = BatchView::new(&state.id, state.trigger, state.confirmed_at_ms, &state.items);
     view.origin = state.origin;
     view.free_before_bytes = state.free_before_bytes;
     for (item, outcome) in view.items.iter_mut().zip(&state.outcomes) {
         if let Some(outcome) = outcome {
             item.apply(outcome);
+            view.quarantined_bytes += outcome.transferred_bytes;
         }
     }
     if let Some(status) = state.end {
@@ -450,7 +497,7 @@ pub fn recover(state: JournalState, env: &ExecEnv<'_>, observer: &mut dyn BatchO
         let item = &state.items[index];
         let outcome = match step {
             ItemStep::Revalidating => ItemOutcome::not_processed(i18n::t("batch_exec.recover.before_revalidation")),
-            ItemStep::Deleting => resume_delete(item, env),
+            ItemStep::Deleting => resume_delete(item, &state, env, guard),
             ItemStep::Command => ItemOutcome::failed(i18n::t("batch_exec.recover.during_command"), None),
             ItemStep::Elevating => ItemOutcome::failed(i18n::t("batch_exec.recover.during_elevation"), None),
             ItemStep::Copying | ItemStep::Verifying | ItemStep::DeletingSource => resume_quarantine(&state, index, step, env),
@@ -466,8 +513,6 @@ pub fn recover(state: JournalState, env: &ExecEnv<'_>, observer: &mut dyn BatchO
         item.apply(&ItemOutcome::not_processed(i18n::t(NOT_STARTED)));
     }
     view.finish(BatchStatus::Interrupted, (env.free_space)(), (env.clock)());
-    // O app ficou fechado por um tempo: a diferença do C: misturaria outras mudanças; vale o medido por item.
-    view.freed_bytes = view.items.iter().filter_map(|i| i.freed_bytes).sum();
     let _ = history::append_batch(env.data_dir, &view);
     history::audit(env.data_dir, (env.clock)(), &AuditEvent::batch_finished(&view));
     journal::discard(env.data_dir);

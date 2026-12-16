@@ -20,6 +20,7 @@ use crate::i18n;
 use crate::quarantine::{self, QuarantinePlan, QuarantineTarget};
 use crate::scan::catalog::{self, Category};
 use crate::scan::service::now_ms;
+use crate::scan::residues;
 use crate::scan::{Candidate, ScanReport, ScanTrigger};
 
 /// Quem criou o lote: a confirmação do dono no modal ou a limpeza automática do regenerável.
@@ -46,7 +47,7 @@ pub enum ItemAction {
 }
 
 impl ItemAction {
-    fn for_candidate(candidate: &Candidate) -> Self {
+    pub(crate) fn for_candidate(candidate: &Candidate) -> Self {
         if candidate.category == Category::Uncertain {
             Self::Quarantine
         } else if candidate.rule == catalog::WINDOWS_TEMP {
@@ -81,15 +82,21 @@ pub struct BatchItem {
     pub path: String,
     pub label: Option<String>,
     pub entries: Vec<PathBuf>,
+    #[serde(default)]
+    pub(crate) entry_stamps: Vec<Option<crate::scan::walker::EntryStamp>>,
     pub estimated_bytes: u64,
     pub via: Option<String>,
     pub command_line: Option<String>,
     /// Raiz do projeto do item e se ele já estava ativo na varredura.
     pub project_root: Option<String>,
     pub was_active: bool,
+    #[serde(default)]
+    pub older_than_days: Option<u32>,
     /// A IA rebaixou o item de apagar de vez para a quarentena (AC-53).
     #[serde(default)]
     pub demoted_by_ai: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub residue_evidence: Option<residues::Evidence>,
 }
 
 impl BatchItem {
@@ -107,12 +114,15 @@ impl BatchItem {
             path: candidate.path.clone(),
             label: candidate.label.clone(),
             entries: candidate.entries.clone(),
+            entry_stamps: candidate.entry_stamps.clone(),
             estimated_bytes: candidate.size_bytes,
             via: candidate.via.map(str::to_string),
             command_line,
             project_root: candidate.project.as_ref().map(|p| p.root.clone()),
             was_active: candidate.is_active,
+            older_than_days: candidate.older_than_days,
             demoted_by_ai: candidate.is_demoted_by_ai(),
+            residue_evidence: candidate.residue.as_ref().and_then(|r| r.evidence.clone()),
         }
     }
 }
@@ -150,6 +160,12 @@ pub struct BatchProposal {
     quarantine: QuarantineTarget,
 }
 
+pub(crate) fn split_bytes(items: impl Iterator<Item = (ItemAction, u64)>) -> (u64, u64) {
+    items.fold((0, 0), |(immediate, held), (action, bytes)| {
+        if action == ItemAction::Quarantine { (immediate, held + bytes) } else { (immediate + bytes, held) }
+    })
+}
+
 impl BatchProposal {
     /// Monta o lote com os itens marcados (`ids`) do relatório; recusa item protegido ou que não está nele.
     /// `quarantine` é o destino e a retenção das configurações de agora, que o modal mostra.
@@ -162,7 +178,11 @@ impl BatchProposal {
                 .iter()
                 .find(|c| &c.id == id)
                 .ok_or_else(|| i18n::t("batch_exec.error.item_gone"))?;
-            if !matches!(candidate.category, Category::Regenerable | Category::Uncertain) {
+            if candidate.protection.is_some() || !matches!(candidate.category, Category::Regenerable | Category::Uncertain)
+                || (residues::is_residue(candidate.rule)
+                    && (candidate.category != Category::Uncertain
+                        || !candidate.residue.as_ref().is_some_and(|r| r.verified && r.evidence.is_some())))
+            {
                 return Err(i18n::t_with("batch_exec.error.item_protected", &[("path", &candidate.path)]));
             }
             items.push(BatchItem::from_candidate(candidate));
@@ -189,8 +209,7 @@ impl BatchProposal {
         let items: Vec<ItemView> = self.items.iter().map(ItemView::waiting).collect();
         let (quarantine, delete): (Vec<&BatchItem>, Vec<&BatchItem>) =
             self.items.iter().partition(|item| item.action == ItemAction::Quarantine);
-        let bytes = |list: &[&BatchItem]| list.iter().map(|item| item.estimated_bytes).sum::<u64>();
-        let quarantine_bytes = bytes(&quarantine);
+        let (delete_bytes, quarantine_bytes) = split_bytes(self.items.iter().map(|item| (item.action, item.estimated_bytes)));
         let quarantine_note = (!quarantine.is_empty())
             .then(|| quarantine::destination_problem(&self.quarantine.dir, quarantine_bytes, &quarantine::system_free_space))
             .flatten();
@@ -199,7 +218,7 @@ impl BatchProposal {
             report_started_at_ms: self.scan_started_at_ms,
             total_bytes: self.items.iter().map(|item| item.estimated_bytes).sum(),
             delete_count: delete.len(),
-            delete_bytes: bytes(&delete),
+            delete_bytes,
             quarantine_count: quarantine.len(),
             quarantine_bytes,
             quarantine_dir: self.quarantine.dir.display().to_string(),
@@ -258,7 +277,8 @@ impl ConfirmedBatch {
                 .find(|c| &c.id == id)
                 .ok_or_else(|| i18n::t("batch_exec.error.auto_item_gone"))?;
             let item = BatchItem::from_candidate(candidate);
-            let is_allowed = candidate.category == Category::Regenerable
+            let is_allowed = !residues::is_residue(candidate.rule)
+                && candidate.category == Category::Regenerable
                 && candidate.protection.is_none()
                 && matches!(item.action, ItemAction::Delete | ItemAction::Command);
             if !is_allowed {
@@ -355,6 +375,8 @@ pub enum BatchStatus {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ItemOutcome {
+    #[serde(default)]
+    pub transferred_bytes: u64,
     pub status: ItemStatus,
     pub reason: Option<String>,
     /// Espaço que o C: ganhou durante o item (medido antes e depois).
@@ -363,19 +385,19 @@ pub struct ItemOutcome {
 
 impl ItemOutcome {
     pub fn skipped(reason: impl Into<String>) -> Self {
-        Self { status: ItemStatus::Skipped, reason: Some(reason.into()), freed_bytes: None }
+        Self { transferred_bytes: 0, status: ItemStatus::Skipped, reason: Some(reason.into()), freed_bytes: None }
     }
 
     pub fn failed(reason: impl Into<String>, freed_bytes: Option<u64>) -> Self {
-        Self { status: ItemStatus::Failed, reason: Some(reason.into()), freed_bytes }
+        Self { transferred_bytes: 0, status: ItemStatus::Failed, reason: Some(reason.into()), freed_bytes }
     }
 
     pub fn not_processed(reason: impl Into<String>) -> Self {
-        Self { status: ItemStatus::NotProcessed, reason: Some(reason.into()), freed_bytes: None }
+        Self { transferred_bytes: 0, status: ItemStatus::NotProcessed, reason: Some(reason.into()), freed_bytes: None }
     }
 
     pub fn done(note: Option<String>, freed_bytes: Option<u64>) -> Self {
-        Self { status: ItemStatus::Done, reason: note, freed_bytes }
+        Self { transferred_bytes: 0, status: ItemStatus::Done, reason: note, freed_bytes }
     }
 }
 
@@ -479,14 +501,14 @@ impl BatchView {
         Self { origin: batch.origin, ..Self::new(&batch.id, batch.trigger, batch.confirmed_at_ms, &batch.items) }
     }
 
-    /// Fecha o lote: o liberado é a diferença medida no C:; sem leitura, a soma medida por item.
+    /// Keep the legacy nonnegative counter for existing consumers. The UI uses the raw readings.
     pub fn finish(&mut self, status: BatchStatus, free_after: Option<u64>, finished_at_ms: i64) {
         self.status = status;
         self.free_after_bytes = free_after;
         self.finished_at_ms = Some(finished_at_ms);
         self.freed_bytes = match (self.free_before_bytes, free_after) {
             (Some(before), Some(after)) => after.saturating_sub(before),
-            _ => self.items.iter().filter_map(|item| item.freed_bytes).sum(),
+            _ => 0,
         };
     }
 

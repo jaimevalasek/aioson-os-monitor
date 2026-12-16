@@ -250,6 +250,13 @@ pub fn on_exit(app: &AppHandle) {
     }
 }
 
+pub fn cancel_advisor(app: &AppHandle) {
+    if let Some(cancel) = lock(&app.state::<PressureState>().advisor_cancel).take() {
+        cancel.store(true, Ordering::SeqCst);
+    }
+    refresh(app);
+}
+
 /// "Tentar de novo" e configurações novas: a próxima leitura sai agora.
 pub fn refresh(app: &AppHandle) {
     if let Some(wake) = lock(&app.state::<PressureState>().wake).as_ref() {
@@ -298,6 +305,8 @@ fn emit(app: &AppHandle, view: &PressureView) {
 
 /// O que o laço guarda entre leituras além do monitor.
 struct LoopState {
+    started: Instant,
+    recovery: super::recovery::Recovery,
     ladder: Ladder,
     emergency: Emergency,
     advisor: Advisor,
@@ -383,6 +392,9 @@ fn tick(app: &AppHandle, monitor: &mut PressureMonitor, sampler: &mut Sampler, r
     let away_mode = away_service::follow(app, now);
     monitor.ladder_exhausted = run.ladder.is_exhausted(away_mode);
     let mut view = monitor.tick(now, sample, table);
+    if let Some(memory) = view.memory_state {
+        app.state::<crate::ai::chat::Session>().emergency(memory == super::classify::MemoryState::Emergency);
+    }
     view.away_mode = away_mode;
     view.away = away_service::view(app, now);
     let reading = view.reading();
@@ -396,7 +408,14 @@ fn tick(app: &AppHandle, monitor: &mut PressureMonitor, sampler: &mut Sampler, r
         config: &config,
         away_mode,
     };
+    let elapsed = run.started.elapsed().as_millis() as u64;
+    run.recovery.prepare(elapsed, &view, &input, &mut run.ladder);
     let mut events = run.ladder.tick(&input, &mut view.trees);
+    let handle = app.clone();
+    run.recovery.finish(elapsed, &mut view, &config, &run.ladder, &mut events, move || {
+        let state = handle.try_state::<PressureState>()?;
+        (!state.halted.load(Ordering::SeqCst)).then(|| state.config())
+    });
     let advised = follow_advisor(app, run, &view, monitor.classification, &config, now);
     if !advised.is_empty() {
         run.ladder.refresh_marks(&mut view.trees, &config);
@@ -460,25 +479,26 @@ fn follow_advisor(
     config: &PressureConfig,
     now: u64,
 ) -> Vec<LadderEvent> {
+    // Publish the new cancellation flag before a concurrent disable can finish.
+    let state = app.state::<PressureState>();
+    let mut cancellation = lock(&state.advisor_cancel);
     let settings = app.state::<AppState>().settings();
+    let mut current = config.clone();
+    current.ai_advisor &= lock(&state.config).ai_advisor;
     let input = AdvisorInput {
         now_ms: now,
         classification,
         trees: view.processes_error.is_none().then_some(view.trees.as_slice()),
         outside: &view.outside,
         reading: view.reading(),
-        config,
-        ai: AiChoice {
-            provider: settings.ai_provider,
-            fallback: settings.ai_fallback,
-            timeout: Duration::from_secs(settings.ai_timeout_secs),
-        },
+        config: &current,
+        ai: AiChoice::from_settings(&settings, &app.state::<crate::ai::catalog::CatalogState>()),
         away_mode: view.away_mode,
         step1_at_ms: run.ladder.step1_at_ms(),
     };
     let mut hands = LadderHands { ladder: &mut run.ladder, now_ms: now, config };
     let output = run.advisor.follow(&input, &mut hands);
-    *lock(&app.state::<PressureState>().advisor_cancel) = run.advisor.cancel_flag();
+    *cancellation = run.advisor.cancel_flag();
     run.audits.push(output.audits);
     output.events
 }
@@ -563,6 +583,8 @@ pub fn spawn_loop(app: AppHandle) {
             let mut sampler = Sampler::new();
             let mut reader: Option<ProcessReader> = None;
             let mut run = LoopState {
+                recovery: Default::default(),
+                started: Instant::now(),
                 ladder: Ladder::new(Box::new(WindowsControl), Arc::clone(&journal), Arc::clone(&halted)),
                 emergency: Emergency::new(Box::new(WindowsControl), journal, halted, logical_cpus),
                 advisor: Advisor::new(Arc::new(CliRunner::with_schema(ADVICE_SCHEMA))),

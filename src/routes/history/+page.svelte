@@ -5,9 +5,9 @@
   // O lote da limpeza automática aparece marcado "automático" (desvio 5 do PRD); `?batch=<id>`,
   // do widget do Painel e da notificação, mostra só aquele lote, já aberto (AC-PG-55).
   import { page } from '$app/state';
-  import { history, quarantineLog } from '$lib/app-state';
+  import { history, quarantine, quarantineLog } from '$lib/app-state';
   import { AUTO_TRIGGER_LABEL, isAutomatic } from '$lib/auto-clean';
-  import { batchCounts, batchItemTitle, itemSizeText, itemStatusText, leftCount, TRIGGER_LABEL } from '$lib/batch';
+  import { batchCounts, batchItemTitle, batchReadings, observedSpace, pendingCopy, itemStatusText, leftCount, TRIGGER_LABEL } from '$lib/batch';
   import { displayPath, formatBytes, formatDateTime } from '$lib/format';
   import { t } from '$lib/i18n.svelte';
   import { QUARANTINE_EVENT_LABEL, formatDate } from '$lib/quarantine';
@@ -90,20 +90,31 @@
                   : ''}
             </td>
             <td class="hide-sm-col"
-              >{t('history.items_cell', { total: counts.total, deleted: counts.deleted, quarantined: counts.quarantined })}</td
+              >{t('history.items_cell', { total: counts.total, count: counts.deleted, quarantined: counts.quarantined })}</td
             >
             <td class="hide-sm-col">{leftCount(counts)}</td>
-            <td class="r">{formatBytes(batch.freedBytes)}</td>
+            <td class="r">{observedSpace(batch)}</td>
           </tr>
           {#if isOpen}
             <tr>
               <td colspan="5" style="background: var(--tinta-2)">
+                <p class="muted" data-aioson-id="hist-readings">{batchReadings(batch)}</p>
+                {#if batch.recovery}<p>{batch.recovery}</p>{/if}
                 <ul class="exec-list" aria-label={t('batch.items_aria')} data-aioson-id="hist-items-{batch.id}">
-                  {#each batch.items as item (item.candidateId)}
+                  {#each batch.items as item, index (item.candidateId)}
+                    {@const copy = pendingCopy(batch, index, $quarantine?.items ?? [])}
                     <li class="exec-item hist-item" data-status={item.status} data-path={item.path}>
-                      <div class="p">{batchItemTitle(item)}</div>
+                      <div>
+                        <div class="p">{batchItemTitle(item)}</div>
+                        {#if item.status === 'done' && item.reason}<div class="muted">{item.reason}</div>{/if}
+                        {#if copy}
+                          <a class="btn ghost sm" href="/quarantine?copy={encodeURIComponent(copy.id)}" data-aioson-id="copy-{copy.id}">
+                            {t(copy.isAvailable ? 'history.copy' : 'history.copy_unavailable')}
+                          </a>
+                        {/if}
+                      </div>
                       <span class="st {RESULT_CLASS[item.status] ?? ''}">{itemStatusText(item)} · {item.rule}</span>
-                      <span class="size">{item.status === 'done' ? itemSizeText(item) : '0 MB'}</span>
+                      <span class="size">{t('batch.result.estimate', { size: formatBytes(item.estimatedBytes) })}</span>
                     </li>
                   {/each}
                 </ul>
@@ -161,7 +172,8 @@
     outline-offset: 2px;
   }
   .hist-item {
-    grid-template-columns: minmax(0, 1fr) auto 84px;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+    overflow-wrap: anywhere;
   }
   .history-filter {
     display: flex;

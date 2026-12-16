@@ -39,7 +39,10 @@ export function advisorLine(view: PressureView): AdvisorLine {
     return { label: `${t('advisor.running')}${at}`, text: t('advisor.running_text', { provider }), isRulesOnly: false };
   }
   if (a.status === 'done') {
-    const text = a.summary ?? (a.items.length + a.guides.length === 0 ? t('advisor.no_action') : '');
+    const summary = a.summary ?? (a.items.length + a.guides.length === 0 ? t('advisor.no_action') : '');
+    const text = a.reason
+      ? [t('advisor.backup', { reason: a.reason }), summary].filter(Boolean).join(' ')
+      : summary;
     return { label: `${t('advisor.title')} · ${provider}${at}`, text, isRulesOnly: false };
   }
   return {

@@ -227,7 +227,7 @@ pub fn windows_temp(work: &mut Work<'_>, locations: &Locations) -> Vec<Candidate
 }
 
 /// Toolchain padrão e overrides de `<rustup>\settings.toml`; `None` quando o arquivo não informa a padrão.
-fn rustup_channels(rustup_home: &Path) -> Option<Vec<String>> {
+pub(crate) fn rustup_channels(rustup_home: &Path) -> Option<Vec<String>> {
     let text = fs::read_to_string(rustup_home.join("settings.toml")).ok()?;
     let mut channels = Vec::new();
     let mut in_overrides = false;

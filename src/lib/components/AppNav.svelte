@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+  import { getVersion } from '@tauri-apps/api/app';
+  import { isTauri } from '@tauri-apps/api/core';
   import { page } from '$app/state';
   import { t } from '$lib/i18n.svelte';
 
@@ -10,6 +13,11 @@
     isAway?: boolean;
   }
   let { intervalSecs, healthBadge = null, isAway = false }: Props = $props();
+  let appVersion = $state<string | null>(null);
+
+  onMount(() => {
+    if (isTauri()) getVersion().then((version) => (appVersion = version), () => undefined);
+  });
 
   const primaryLinks = $derived([
     { href: '/', label: t('nav.dashboard'), icon: 'i-gauge' },
@@ -53,7 +61,7 @@
   <div class="nav-sep"></div>
   {@render navLink(settingsLink)}
   <div class="nav-foot">
-    <span class="mono">v0.1.0</span>
+    {#if appVersion}<span class="mono">v{appVersion}</span>{/if}
     {#if intervalSecs}<span class="mono">{t('nav.reading_interval', { secs: intervalSecs })}</span>{/if}
   </div>
 </nav>

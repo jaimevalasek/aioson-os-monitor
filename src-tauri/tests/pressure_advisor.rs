@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use aioson_os_monitor_lib::ai::selection::Target;
 use aioson_os_monitor_lib::ai::provider::{self, AiRunner, CliRunner, ProviderFailure};
 use aioson_os_monitor_lib::history::PressureAuditKind;
 use aioson_os_monitor_lib::pressure::advice::{self, ADVICE_SCHEMA, AdvisorAction};
@@ -43,6 +44,7 @@ struct FakeCli {
     replies: Mutex<Vec<(AiProvider, Reply)>>,
     calls: Mutex<Vec<(AiProvider, String)>>,
     cancelled: AtomicBool,
+    targets: Mutex<Vec<Target>>,
 }
 
 impl FakeCli {
@@ -56,7 +58,9 @@ impl FakeCli {
 }
 
 impl AiRunner for FakeCli {
-    fn run(&self, provider: AiProvider, prompt: &str, deadline: Instant, cancel: &AtomicBool) -> Result<String, ProviderFailure> {
+    fn run(&self, target: &Target, prompt: &str, deadline: Instant, cancel: &AtomicBool) -> Result<String, ProviderFailure> {
+        let provider = target.provider;
+        self.targets.lock().unwrap().push(target.clone());
         self.calls.lock().unwrap().push((provider, prompt.to_string()));
         let reply = self.replies.lock().unwrap().iter().find(|(p, _)| *p == provider).map(|(_, r)| r.clone());
         match reply {
@@ -186,7 +190,9 @@ fn calm() -> Classification {
     Classification { memory: MemoryState::Normal, cpu: CpuState::Normal, cpu_high_since_ms: None, episode_started_at_ms: None }
 }
 
-const CLAUDE_ONLY: AiChoice = AiChoice { provider: AiProvider::Claude, fallback: false, timeout: Duration::from_secs(5) };
+fn choice(fallback: bool) -> AiChoice {
+    AiChoice::new(AiProvider::Claude, fallback, Duration::from_secs(5), &Default::default(), &Default::default())
+}
 
 struct Scene {
     trees: Vec<WorkTree>,
@@ -203,7 +209,7 @@ impl Scene {
             trees: trees(),
             outside: vec![OutsideGroup { name: "vmmemWSL".to_string(), memory_bytes: 6 * GB, count: 1 }],
             config: PressureConfig::default(),
-            ai: CLAUDE_ONLY,
+            ai: choice(false),
             away: false,
             classification: Some(classification(MemoryState::Critical)),
         }
@@ -217,7 +223,7 @@ impl Scene {
             outside: &self.outside,
             reading: Reading { memory_pct: Some(92.4), cpu_pct: Some(61.0) },
             config: &self.config,
-            ai: self.ai,
+            ai: self.ai.clone(),
             away_mode: self.away,
             step1_at_ms: Some(BRAKED_AT),
         }
@@ -368,6 +374,12 @@ fn ac_pg_40_br_26_emergency_cancels_the_running_call_and_discards_the_answer() {
     advisor.follow(&scene.input(due()), &mut hands);
     assert_eq!(advisor.view().status, AdvisorStatus::Running);
     let flag = advisor.cancel_flag().expect("a chamada em curso tem o sinal de cancelar");
+    // This case exercises an in-flight process. Pre-dispatch cancellation makes zero calls.
+    let until = Instant::now() + Duration::from_secs(2);
+    while cli.calls().is_empty() && Instant::now() < until {
+        thread::yield_now();
+    }
+    assert_eq!(cli.calls().len(), 1);
 
     scene.classification = Some(classification(MemoryState::Emergency));
     let out = advisor.follow(&scene.input(due() + 2_000), &mut hands);
@@ -551,7 +563,7 @@ fn ac_pg_43_switched_off_or_without_provider_shows_rules_only_and_never_calls() 
     assert!(view.reason.unwrap().contains("desligada"));
 
     scene.config.ai_advisor = true;
-    scene.ai.provider = AiProvider::None;
+    scene.ai.targets.clear();
     settle(&mut advisor, &scene, due() + 2_000, &mut FakeHands::default());
     assert_eq!(advisor.view().status, AdvisorStatus::Off);
     assert!(cli.calls().is_empty());
@@ -575,14 +587,14 @@ fn ac_pg_43_error_timeout_or_bad_schema_fall_back_to_rules_only_with_the_reason(
     let cases: Vec<FailureCase> = vec![
         (
             vec![(AiProvider::Claude, Reply::Fail(ProviderFailure::Failed("sem login".to_string())))],
-            CLAUDE_ONLY,
+            choice(false),
             "O Claude Code falhou (sem login).",
         ),
-        (vec![(AiProvider::Claude, Reply::Hang)], AiChoice { timeout: Duration::from_millis(60), ..CLAUDE_ONLY }, "O Claude Code passou de 0 s sem responder."),
-        (vec![(AiProvider::Claude, Reply::Claude(r#"{"actions":[]}"#.to_string()))], CLAUDE_ONLY, "A resposta do Claude Code não passou no schema."),
+        (vec![(AiProvider::Claude, Reply::Hang)], AiChoice { timeout: Duration::from_millis(60), ..choice(false) }, "O Claude Code passou de 0 s sem responder."),
+        (vec![(AiProvider::Claude, Reply::Claude(r#"{"actions":[]}"#.to_string()))], choice(false), "A resposta do Claude Code não passou no schema."),
         (
             vec![],
-            AiChoice { fallback: true, ..CLAUDE_ONLY },
+            choice(true),
             "O Claude Code não está instalado e o Codex não está instalado.",
         ),
     ];
@@ -602,6 +614,7 @@ fn ac_pg_43_error_timeout_or_bad_schema_fall_back_to_rules_only_with_the_reason(
 }
 
 #[test]
+// AC-MS-11 AC-MS-12 AC-MS-15
 fn ac_pg_43_the_fallback_provider_answers_when_the_first_fails() {
     let cli = FakeCli::with(&[
         (AiProvider::Claude, Reply::Fail(ProviderFailure::NotInstalled)),
@@ -615,20 +628,22 @@ fn ac_pg_43_the_fallback_provider_answers_when_the_first_fails() {
     );
     struct CodexOk(Arc<FakeCli>, String);
     impl AiRunner for CodexOk {
-        fn run(&self, provider: AiProvider, prompt: &str, deadline: Instant, cancel: &AtomicBool) -> Result<String, ProviderFailure> {
-            if provider == AiProvider::Codex {
+        fn run(&self, target: &Target, prompt: &str, deadline: Instant, cancel: &AtomicBool) -> Result<String, ProviderFailure> {
+            if target.provider == AiProvider::Codex {
                 return Ok(self.1.clone());
             }
-            self.0.run(provider, prompt, deadline, cancel)
+            self.0.run(target, prompt, deadline, cancel)
         }
     }
     let mut advisor = Advisor::new(Arc::new(CodexOk(cli, codex_out)));
     let mut scene = Scene::new();
-    scene.ai = AiChoice { fallback: true, ..CLAUDE_ONLY };
+    scene.ai = choice(true);
     settle(&mut advisor, &scene, due(), &mut FakeHands::default());
     let view = advisor.view();
     assert_eq!(view.status, AdvisorStatus::Done);
     assert_eq!(view.provider, Some(AiProvider::Codex));
+    assert_eq!(view.summary.as_deref(), Some("ok"));
+    assert_eq!(view.reason.as_deref(), Some("O Claude Code não está instalado."));
 }
 
 #[test]
@@ -695,4 +710,113 @@ fn ac_app_i18n_06_advisor_reasons_show_in_english() {
     let ctx = advice::JudgeContext { trees: &scene.trees, classification: classification(MemoryState::Critical), config: &scene.config, away_mode: false };
     let verdict = i18n::with_language("en", || advice::judge(AdvisorAction::Brake, None, &ctx));
     assert_eq!(verdict, advice::Verdict::Discard("the target changed or ended since the snapshot".to_string()));
+}
+
+#[test] // AC-MS-10 AC-MS-11 AC-MS-12 AC-MS-13 AC-MS-15 AC-MS-16
+fn advisor_uses_the_same_eligible_models_and_never_retries_without_the_requested_arguments() {
+    use aioson_os_monitor_lib::ai::selection::{Models, Preference};
+    use aioson_os_monitor_lib::pressure::advisor::consult;
+    use aioson_os_monitor_lib::pressure::settings_service::ai_chain;
+    let claude = AiProvider::Claude;
+    let codex = AiProvider::Codex;
+    for (primary, other) in [(claude, codex), (codex, claude)] {
+        for (specific, backup, enabled, count) in [
+            (true, false, true, 1), (true, true, true, 2), (false, false, true, 2),
+            (false, true, true, 2), (true, true, false, 1),
+        ] {
+            let select = |provider| {
+                let requested = if provider == primary { specific } else { backup };
+                if !requested { return Preference::default() }
+                let (name, effort) = if provider == claude { ("pressure-a", "low") } else { ("pressure-b", "high") };
+                Preference { model: Some(name.into()), effort: Some(effort.into()) }
+            };
+            let models = Models { claude: select(claude), codex: select(codex) };
+            let plan = AiChoice::new(primary, enabled, Duration::from_secs(3), &models, &Default::default());
+            let cli = FakeCli::default();
+            let result = consult("test", &plan, &cli, &AtomicBool::new(false));
+            assert!(result.advice.is_err());
+            assert_eq!(cli.calls().len(), count);
+            let chain = ai_chain(&plan);
+            assert_eq!(chain.contains(if other == claude { "Claude Code" } else { "Codex" }), count == 2);
+            for (index, target) in cli.targets.lock().unwrap().iter().enumerate() {
+                assert_eq!(target.provider, [primary, other][index]);
+                assert_eq!(target.preference, select(target.provider));
+            }
+        }
+    }
+}
+
+#[test] // AC-MS-13 AC-MS-15 AC-MS-16
+fn disabling_ai_or_ending_the_episode_discards_a_queued_result_before_any_action() {
+    for end_episode in [false, true] {
+        let mut scene = Scene::new();
+        let cli = FakeCli::with(&[(AiProvider::Claude, Reply::Claude(answer("", "")))]);
+        let mut advisor = Advisor::new(cli.clone());
+        let mut hands = FakeHands::default();
+        advisor.follow(&scene.input(due()), &mut hands);
+        let cancel = advisor.cancel_flag().unwrap();
+        let until = Instant::now() + Duration::from_secs(3);
+        while cli.calls().is_empty() && Instant::now() < until {
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(cli.calls().len(), 1);
+        if end_episode {
+            scene.classification = Some(calm());
+        } else {
+            scene.ai.targets.clear();
+        }
+        advisor.follow(&scene.input(due() + 2_000), &mut hands);
+        let view = advisor.view();
+        assert!(cancel.load(Ordering::SeqCst));
+        assert_eq!(view.status, if end_episode { AdvisorStatus::Idle } else { AdvisorStatus::Off });
+        assert!(view.summary.is_none() && view.provider.is_none() && hands.done.is_empty());
+        if !end_episode {
+            scene.ai = choice(true);
+            advisor.follow(&scene.input(due() + 4_000), &mut hands);
+            assert!(advisor.cancel_flag().is_none());
+            assert_eq!(cli.calls().len(), 1);
+        }
+    }
+}
+
+#[test] // AC-MS-11 AC-MS-15 AC-MS-16
+#[ignore = "Uses the installed Claude and Codex CLIs with synthetic data and no action executor"]
+fn selected_model_live_pressure_sequence() {
+    use aioson_os_monitor_lib::ai::selection::{Models, Preference};
+    use aioson_os_monitor_lib::pressure::advisor::consult;
+    let models = Models {
+        claude: Preference { model: Some("claude-haiku-5-5".into()), effort: Some("low".into()) },
+        codex: Preference { model: Some("gpt-6-luna".into()), effort: Some("high".into()) },
+    };
+    let choice = AiChoice::new(AiProvider::Claude, true, Duration::from_secs(180), &models, &Default::default());
+    let preview = choice.preview();
+    assert!(preview[0].command.as_deref().unwrap().contains("--model claude-haiku-5-5 --effort low"));
+    let backup = preview[1].command.as_deref().unwrap();
+    assert!(backup.contains("--model gpt-6-luna") && backup.contains(r#"model_reasoning_effort="high""#));
+    let scene = Scene::new();
+    let snapshot = advice::snapshot(&scene.trees, &scene.outside, classification(MemoryState::Critical),
+        Reading { memory_pct: Some(92.0), cpu_pct: Some(25.0) }, &scene.config, false);
+    let outcome = consult(&advice::prompt(&snapshot), &choice, &CliRunner::with_schema(ADVICE_SCHEMA), &AtomicBool::new(false));
+    assert!(outcome.advice.is_ok(), "{:?}", outcome.advice.as_ref().err());
+    assert!(outcome.attempts.iter().all(|attempt| attempt.tool_calls == 0));
+    assert_eq!(outcome.attempts[0].provider, AiProvider::Claude);
+    if let Some(reason) = outcome.switch_reason {
+        assert_eq!(outcome.attempts.len(), 2);
+        assert_eq!(outcome.provider, Some(AiProvider::Codex));
+        assert_eq!(outcome.attempts[1].provider, AiProvider::Codex);
+        assert!(reason.contains("Claude Code"));
+        println!("Codex answered after Claude Code. Usage limit detected: {}", reason.contains("limite de uso"));
+    } else {
+        assert_eq!(outcome.attempts.len(), 1);
+        assert_eq!(outcome.provider, Some(AiProvider::Claude));
+    }
+}
+
+#[test] // AC-MS-11 AC-MS-15 AC-MS-16
+fn quota_errors_are_translated_without_disclosing_cli_output() {
+    use aioson_os_monitor_lib::ai::{response::ResponseError, response_failure_text};
+    let error = ResponseError::Cli("You've hit your weekly limit. Private fixture detail".into());
+    assert_eq!(response_failure_text(AiProvider::Claude, &error), "o Claude Code atingiu o limite de uso");
+    let english = aioson_os_monitor_lib::i18n::with_language("en", || response_failure_text(AiProvider::Claude, &error));
+    assert_eq!(english, "Claude Code reached its usage limit");
 }

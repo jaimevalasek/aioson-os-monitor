@@ -1,6 +1,6 @@
 // Máscaras e validação da tela Configurações (AC-44, AC-46, RULE-12). As faixas e as mensagens são
 // as mesmas de `src-tauri/src/settings/validate.rs`, que valida de novo antes de gravar.
-import type { AiProvider, Settings, SettingsDraft } from './api';
+import type { AiModels, AiProvider, Settings, SettingsDraft } from './api';
 import { decimalSeparator } from './format';
 import { t } from './i18n.svelte';
 
@@ -23,6 +23,7 @@ export interface SettingsForm {
   quarantineRetentionDays: string;
   activeProjectDays: string;
   aiProvider: AiProvider;
+  aiModels: AiModels;
   aiFallback: boolean;
   startWithWindows: boolean;
 }
@@ -77,6 +78,10 @@ export function formFromSettings(settings: Settings): SettingsForm {
     quarantineRetentionDays: String(settings.quarantineRetentionDays),
     activeProjectDays: String(settings.activeProjectDays),
     aiProvider: settings.aiProvider,
+    aiModels: {
+      claude: { ...(settings.aiModels?.claude ?? { model: null, effort: null }) },
+      codex: { ...(settings.aiModels?.codex ?? { model: null, effort: null }) },
+    },
     aiFallback: settings.aiFallback,
     startWithWindows: settings.startWithWindows,
   };
@@ -88,6 +93,7 @@ export function draftFromForm(form: SettingsForm): SettingsDraft {
     criticalGb: fieldToNumber(form.criticalGb),
     readIntervalSecs: Number(form.readIntervalSecs),
     aiProvider: form.aiProvider,
+    aiModels: { claude: { ...form.aiModels.claude }, codex: { ...form.aiModels.codex } },
     aiFallback: form.aiFallback,
     aiTimeoutSecs: Number(form.aiTimeoutSecs),
     quarantineDir: form.quarantineDir.trim(),

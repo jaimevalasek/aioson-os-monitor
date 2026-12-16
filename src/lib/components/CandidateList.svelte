@@ -81,7 +81,12 @@
         >
           <span class="p" {title}><bdi>{title}</bdi></span>
           <span class="tags">
-            <span class="rule-id">{candidate.rule}</span>
+            {#if candidate.residue}
+              <span class="rule-id">{candidate.residue.verified ? t(`rule.${candidate.rule}.label`) : t('candidate.unknown')}</span>
+              {#if candidate.residue.verified && !isProtected}<span class="chip">{t('candidate.manual')}</span>{/if}
+            {:else}
+              <span class="rule-id">{candidate.rule}</span>
+            {/if}
             {#if candidate.isActive}<span class="chip warn"><span class="dot"></span>{t('candidate.active_project')}</span>{/if}
             {#if candidate.via}<span class="chip">{t('candidate.via', { via: candidate.via })}</span>{/if}
             {#if candidate.rule === 'stray-path-dirs'}<span class="chip warn"><span class="dot"></span>{t('candidate.stray')}</span>{/if}

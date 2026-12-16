@@ -189,7 +189,8 @@ pub fn build_view(data_dir: &Path, dir: &Path, retention_days: u32, blocked: Opt
     let items = records
         .into_iter()
         .map(|record| {
-            let available = is_available(&record.root);
+            let available = is_available(&record.root) && crate::scan::walker::is_real_dir(&record.dir)
+                && record.entries.iter().any(|entry| entry.stored.exists());
             if !available && unavailable_drive.is_none() {
                 unavailable_drive = Some(drive_label(&record.root));
             }

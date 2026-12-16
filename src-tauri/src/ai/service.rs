@@ -4,12 +4,12 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
-use super::provider::{self, CliRunner};
+use super::provider::CliRunner;
+use super::selection::Selection;
 use super::{AiReviewState, AiStatus, ReviewRequest, run_review};
 use crate::app_state::{AppState, lock};
 use crate::history::{self, AuditEvent};
@@ -42,23 +42,6 @@ pub fn initial_state(settings: &Settings) -> AiReviewState {
     }
 }
 
-/// As chamadas como a tela de Configurações mostra.
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AiCalls {
-    pub claude: String,
-    pub codex: String,
-    pub none: String,
-}
-
-pub fn calls() -> AiCalls {
-    AiCalls {
-        claude: provider::display_call(AiProvider::Claude),
-        codex: provider::display_call(AiProvider::Codex),
-        none: provider::display_call(AiProvider::None),
-    }
-}
-
 fn emit(app: &AppHandle, report: Option<ScanReport>) {
     if let Some(report) = report {
         let _ = app.emit(UPDATED_EVENT, AiReviewUpdate { report });
@@ -68,7 +51,20 @@ fn emit(app: &AppHandle, report: Option<ScanReport>) {
 /// Começa a revisão da lista `started_at_ms`, interrompendo a de outra lista (só a mais nova vale).
 pub fn start(app: &AppHandle, started_at_ms: i64) {
     let state = app.state::<AppState>();
-    let settings = state.settings();
+    let selection = Selection::from_settings(&state.settings(), &app.state::<super::catalog::CatalogState>());
+    start_selected(app, started_at_ms, selection);
+}
+
+fn clear_running(app: &AppHandle, started_at_ms: i64) {
+    let ai = app.state::<AiState>();
+    let mut running = lock(&ai.running);
+    if running.as_ref().is_some_and(|(id, _)| *id == started_at_ms) {
+        *running = None;
+    }
+}
+
+fn start_selected(app: &AppHandle, started_at_ms: i64, selection: Selection) {
+    let state = app.state::<AppState>();
     let Some(report) = state.report_by_started_at(started_at_ms) else { return };
     if report.ai.status != AiStatus::Pending {
         return;
@@ -86,9 +82,7 @@ pub fn start(app: &AppHandle, started_at_ms: i64) {
     let spawned = thread::Builder::new().name("ai-review".into()).spawn(move || {
         let request = ReviewRequest {
             candidates: &report.candidates,
-            provider: settings.ai_provider,
-            fallback: settings.ai_fallback,
-            timeout: Duration::from_secs(settings.ai_timeout_secs),
+            selection,
             now_ms: now_ms(),
         };
         let outcome = run_review(&request, &CliRunner::default(), &cancel);
@@ -97,16 +91,11 @@ pub fn start(app: &AppHandle, started_at_ms: i64) {
             history::audit(state.data_dir(), now_ms(), &AuditEvent::ai_review(started_at_ms, attempt, &outcome.state));
         }
         let updated = state.apply_ai_review(started_at_ms, outcome.state, &outcome.reviews);
-        {
-            let ai = handle.state::<AiState>();
-            let mut running = lock(&ai.running);
-            if running.as_ref().is_some_and(|(id, _)| *id == started_at_ms) {
-                *running = None;
-            }
-        }
+        clear_running(&handle, started_at_ms);
         emit(&handle, updated);
     });
     if spawned.is_err() {
+        clear_running(app, started_at_ms);
         let failed = AiReviewState {
             status: AiStatus::Unavailable,
             reason: Some(i18n::t("ai.error.start")),
@@ -129,10 +118,12 @@ pub fn retry(app: &AppHandle, started_at_ms: i64) -> Result<(), String> {
     if is_running {
         return Err(i18n::t(RETRY_BUSY));
     }
+    let selection = Selection::from_settings(&settings, &app.state::<super::catalog::CatalogState>());
+    let provider = selection.eligible().next().unwrap_or(settings.ai_provider);
     let report = state
-        .restart_ai_review(started_at_ms, AiReviewState::pending(settings.ai_provider))
+        .restart_ai_review(started_at_ms, AiReviewState::pending(provider))
         .ok_or_else(|| i18n::t("batch_exec.error.list_gone"))?;
     emit(app, Some(report));
-    start(app, started_at_ms);
+    start_selected(app, started_at_ms, selection);
     Ok(())
 }

@@ -85,6 +85,8 @@ pub struct PressureConfig {
     pub pause_max_mins: u32,
     /// Compiladores e test runners do Play nascem em prioridade abaixo do normal.
     pub preventive_brake: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub extra_relief: Option<bool>,
     pub auto_clean: bool,
     pub ai_advisor: bool,
     pub never_touch: Vec<NeverTouchItem>,
@@ -101,6 +103,7 @@ impl Default for PressureConfig {
             cpu_window_secs: 60,
             pause_max_mins: 5,
             preventive_brake: true,
+            extra_relief: None,
             auto_clean: true,
             ai_advisor: true,
             never_touch: Vec::new(),
@@ -109,6 +112,14 @@ impl Default for PressureConfig {
 }
 
 impl PressureConfig {
+    pub fn extra_enabled(&self) -> bool {
+        self.extra_relief.unwrap_or(self.preventive_brake)
+    }
+
+    pub fn resolve_extra(&mut self) {
+        self.extra_relief.get_or_insert(self.preventive_brake);
+    }
+
     pub fn thresholds(&self) -> Thresholds {
         Thresholds {
             attention_pct: f64::from(self.attention_pct),
