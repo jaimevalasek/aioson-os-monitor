@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "feature": "ai-model-selection",
+  "kind": "feature",
+  "classification": "MEDIUM",
+  "verdict": "PASS",
+  "closed_at": "2026-12-13T01:00:46.913Z",
+  "aioson_version": "1.91.3",
+  "catalog_version": 1,
+  "shape": "single-dev",
+  "autopilot": true,
+  "practices": {
+    "visual_inputs": false,
+    "document_inputs": false,
+    "data_inputs": false,
+    "identity_from_references": null,
+    "prototype_approved": true,
+    "visual_directions": true,
+    "prd_reviewed": true,
+    "phased_plan": true,
+    "runtime_proven": true,
+    "browser_walkthrough": false,
+    "shakedown": false,
+    "decisions_recorded": false,
+    "tests_reported": false,
+    "project_rules": true
+  },
+  "outcome": {
+    "first_pass": false,
+    "fail_cycles": 1,
+    "findings_critical": 0,
+    "findings_high": 0,
+    "findings_medium": 0,
+    "findings_low": 0,
+    "compactions": null,
+    "tokens": null,
+    "duration_hours": 25,
+    "agent_sessions": null,
+    "gate_reds": 0
+  },
+  "feedback": {
+    "rating": 5,
+    "good": "",
+    "bad": "",
+    "answered_at": "2026-12-13T01:01:51.679Z",
+    "aioson_version": "1.91.3"
+  }
+}

@@ -2,7 +2,7 @@
 
 Escopo: este projeto
 
-3 entrega(s) registradas, 1 com nota da pessoa (média 5.0).
+6 entrega(s) registradas, 2 com nota da pessoa (média 5.0).
 
 Ainda não há evidência forte. São precisas pelo menos 3 entregas com e 3 sem a mesma prática, na mesma classificação.
 

@@ -1,0 +1,16 @@
+{
+  "feature": "c-drive-space-guard",
+  "bypassed_at": "2026-12-16T02:45:53.048Z",
+  "source": "--force",
+  "blockers": [
+    {
+      "gate": "harness_contract",
+      "code": "harness_contract_gate_blocked",
+      "forceable": true,
+      "message": "[Harness Contract Gate BLOCKED] Feature \"c-drive-space-guard\" cannot close.\n- harness_check_failed: aioson harness:check failed for c-drive-space-guard; see .aioson/plans/c-drive-space-guard/last-check-output.json\nRuntime signals: prototype-manifest, plan-runtime-obligation\nRun: aioson harness:check . --slug=c-drive-space-guard --json",
+      "findings": [
+        "harness_check_failed: aioson harness:check failed for c-drive-space-guard; see .aioson/plans/c-drive-space-guard/last-check-output.json"
+      ]
+    }
+  ]
+}
