@@ -1,7 +1,7 @@
 {
   "generator": "aioson audit:code@1.0.0",
   "root": "C:\\dev\\playapps\\clean-dev",
-  "scanned_files": 75,
+  "scanned_files": 54,
   "categories": [
     "TODO",
     "ANTI_PATTERN",
@@ -9,15 +9,15 @@
     "DUPLICATION"
   ],
   "scope": "changed",
-  "total": 166,
+  "total": 177,
   "by_severity": {
     "HIGH": 0,
-    "MED": 4,
-    "LOW": 162
+    "MED": 5,
+    "LOW": 172
   },
   "by_category": {
-    "TODO": 4,
-    "DUPLICATION": 162
+    "TODO": 5,
+    "DUPLICATION": 172
   },
   "ok": true,
   "findings": [
@@ -25,24 +25,32 @@
       "category": "TODO",
       "severity": "MED",
       "message": "TODO/FIXME/placeholder/not-implemented residual",
-      "file": "src/lib/components/NeverTouchSection.svelte",
-      "line": 94,
-      "snippet": "placeholder={t('never_touch.add_placeholder')}"
+      "file": ".aioson/context/done/safe-resource-recovery/briefings/prototype.html",
+      "line": 145,
+      "snippet": ".composer input::placeholder{color:var(--marfim-2)}"
     },
     {
       "category": "TODO",
       "severity": "MED",
       "message": "TODO/FIXME/placeholder/not-implemented residual",
-      "file": "src/lib/components/ProtectedPathsSection.svelte",
-      "line": 79,
-      "snippet": "placeholder=\"C:\\dev\\*\\backups\""
+      "file": ".aioson/context/done/safe-resource-recovery/briefings/prototype.html",
+      "line": 307,
+      "snippet": "<form id=\"ask\" class=\"composer flex\"><input class=\"grow\" id=\"prompt\" aria-label=\"Sua pergunta\" autocomplete=\"off\" maxlen"
+    },
+    {
+      "category": "TODO",
+      "severity": "MED",
+      "message": "TODO/FIXME/placeholder/not-implemented residual",
+      "file": "src/lib/components/MonitorChat.svelte",
+      "line": 213,
+      "snippet": "<input bind:this={input} bind:value={draft} aria-label={t('chat.question')} placeholder={t('chat.question')} maxlength=\""
     },
     {
       "category": "TODO",
       "severity": "MED",
       "message": "TODO/FIXME/placeholder/not-implemented residual",
       "file": "src/lib/components/ScanScopeSection.svelte",
-      "line": 78,
+      "line": 85,
       "snippet": "placeholder={t('settings.scope.add_placeholder')}"
     },
     {
@@ -50,424 +58,520 @@
       "severity": "MED",
       "message": "TODO/FIXME/placeholder/not-implemented residual",
       "file": "src/routes/review/+page.svelte",
-      "line": 325,
+      "line": 353,
       "snippet": "placeholder={t('review.search.placeholder')}"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"@tauri-apps/api/core\" repeated 23x across 15 files (extract a constant)",
+      "message": "literal \"JetBrains Mono\" repeated 3x across 2 files (extract a constant)",
+      "file": ".aioson/context/done/ai-model-selection/briefings/prototype.html",
+      "line": 8,
+      "snippet": ".aioson/context/done/ai-model-selection/briefings/prototype.html:8, .aioson/context/done/ai-model-selection/briefings/prototype.html:293, .aioson/context/done/safe-resource-recovery/briefings/prototype.html:73"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \" aria-label=\" repeated 9x across 2 files (extract a constant)",
+      "file": ".aioson/context/done/ai-model-selection/briefings/prototype.html",
+      "line": 78,
+      "snippet": ".aioson/context/done/ai-model-selection/briefings/prototype.html:78, .aioson/context/done/ai-model-selection/briefings/prototype.html:78, .aioson/context/done/ai-model-selection/briefings/prototype.html:95, .aioson/context/done/safe-resource-recovery/briefings/prototype.html:257"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \" autocomplete=\" repeated 3x across 3 files (extract a constant)",
+      "file": ".aioson/context/done/ai-model-selection/briefings/prototype.html",
+      "line": 98,
+      "snippet": ".aioson/context/done/ai-model-selection/briefings/prototype.html:98, .aioson/context/done/safe-resource-recovery/briefings/prototype.html:307, src/lib/components/MonitorChat.svelte:213"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"claude-haiku-5-5\" repeated 6x across 2 files (extract a constant)",
+      "file": ".aioson/context/done/ai-model-selection/briefings/prototype.html",
+      "line": 118,
+      "snippet": ".aioson/context/done/ai-model-selection/briefings/prototype.html:118, tests/e2e/ai-model-selection.spec.ts:146, tests/e2e/ai-model-selection.spec.ts:152, tests/e2e/ai-model-selection.spec.ts:166"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \")?.classList.remove(\" repeated 4x across 2 files (extract a constant)",
+      "file": ".aioson/context/done/ai-model-selection/briefings/prototype.html",
+      "line": 270,
+      "snippet": ".aioson/context/done/ai-model-selection/briefings/prototype.html:270, .aioson/context/done/ai-model-selection/briefings/prototype.html:280, .aioson/context/done/safe-resource-recovery/briefings/prototype.html:340, .aioson/context/done/safe-resource-recovery/briefings/prototype.html:356"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"><input type=\" repeated 3x across 2 files (extract a constant)",
+      "file": ".aioson/context/done/safe-resource-recovery/briefings/prototype.html",
+      "line": 270,
+      "snippet": ".aioson/context/done/safe-resource-recovery/briefings/prototype.html:270, .aioson/context/done/safe-resource-recovery/briefings/prototype.html:375, src/lib/components/AiPreferences.svelte:170"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"var(--cobre)\" repeated 3x across 2 files (extract a constant)",
+      "file": ".aioson/context/done/safe-resource-recovery/briefings/prototype.html",
+      "line": 281,
+      "snippet": ".aioson/context/done/safe-resource-recovery/briefings/prototype.html:281, .aioson/context/done/safe-resource-recovery/briefings/prototype.html:281, src/lib/components/RecoveryEpisode.svelte:69"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Retomar alívio preventivo\" repeated 4x across 3 files (extract a constant)",
+      "file": ".aioson/context/done/safe-resource-recovery/briefings/prototype.html",
+      "line": 287,
+      "snippet": ".aioson/context/done/safe-resource-recovery/briefings/prototype.html:287, src/routes/health/recovery-episode.test.ts:39, tests/e2e/resource-recovery.spec.ts:46, tests/e2e/resource-recovery.spec.ts:61"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Pausar alívio preventivo\" repeated 3x across 2 files (extract a constant)",
+      "file": ".aioson/context/done/safe-resource-recovery/briefings/prototype.html",
+      "line": 287,
+      "snippet": ".aioson/context/done/safe-resource-recovery/briefings/prototype.html:287, tests/e2e/resource-recovery.spec.ts:52, tests/e2e/resource-recovery.spec.ts:58"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"compare-selection\" repeated 3x across 2 files (extract a constant)",
+      "file": ".aioson/context/done/safe-resource-recovery/briefings/prototype.html",
+      "line": 298,
+      "snippet": ".aioson/context/done/safe-resource-recovery/briefings/prototype.html:298, .aioson/context/done/safe-resource-recovery/briefings/prototype.html:418, src/lib/components/SelectionComparison.svelte:75"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Desfazer marcas\" repeated 3x across 2 files (extract a constant)",
+      "file": ".aioson/context/done/safe-resource-recovery/briefings/prototype.html",
+      "line": 305,
+      "snippet": ".aioson/context/done/safe-resource-recovery/briefings/prototype.html:305, src/routes/review/selection-comparison.test.ts:101, src/routes/review/selection-comparison.test.ts:175"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Comparar seleção\" repeated 12x across 2 files (extract a constant)",
+      "file": ".aioson/context/done/safe-resource-recovery/briefings/prototype.html",
+      "line": 418,
+      "snippet": ".aioson/context/done/safe-resource-recovery/briefings/prototype.html:418, src/routes/review/selection-comparison.test.ts:93, src/routes/review/selection-comparison.test.ts:97, src/routes/review/selection-comparison.test.ts:113"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Aplicar marcas\" repeated 6x across 2 files (extract a constant)",
+      "file": ".aioson/context/done/safe-resource-recovery/briefings/prototype.html",
+      "line": 418,
+      "snippet": ".aioson/context/done/safe-resource-recovery/briefings/prototype.html:418, src/routes/review/selection-comparison.test.ts:99, src/routes/review/selection-comparison.test.ts:118, src/routes/review/selection-comparison.test.ts:153"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"blocks_cached\" repeated 3x across 2 files (extract a constant)",
+      "file": "integrations/pillow_idle.py",
+      "line": 59,
+      "snippet": "integrations/pillow_idle.py:59, integrations/pillow_idle.py:61, tests/e2e/resource-recovery.spec.ts:79"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"@tauri-apps/api/core\" repeated 23x across 14 files (extract a constant)",
       "file": "src/lib/api.ts",
       "line": 2,
-      "snippet": "src/lib/api.ts:2, src/lib/away.ts:4, src/lib/pressure-ladder.test.ts:5, src/lib/pressure-settings.ts:4"
+      "snippet": "src/lib/api.ts:2, src/lib/components/AppNav.svelte:4, src/lib/components/away.test.ts:9, src/lib/components/away.test.ts:12"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"@tauri-apps/api/event\" repeated 14x across 14 files (extract a constant)",
+      "message": "literal \"@tauri-apps/api/event\" repeated 11x across 11 files (extract a constant)",
       "file": "src/lib/api.ts",
       "line": 3,
-      "snippet": "src/lib/api.ts:3, src/lib/app-state.ts:4, src/lib/pressure-ladder.test.ts:6, src/lib/pressure.test.ts:7"
+      "snippet": "src/lib/api.ts:3, src/lib/app-state.ts:4, src/lib/components/away.test.ts:10, src/lib/pressure.ts:5"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"./i18n.svelte\" repeated 23x across 23 files (extract a constant)",
+      "message": "literal \"./i18n.svelte\" repeated 14x across 14 files (extract a constant)",
       "file": "src/lib/api.ts",
       "line": 5,
-      "snippet": "src/lib/api.ts:5, src/lib/app-state.ts:34, src/lib/auto-clean.ts:9, src/lib/away.ts:7"
+      "snippet": "src/lib/api.ts:5, src/lib/app-state.ts:34, src/lib/batch.ts:5, src/lib/pressure-advisor.ts:6"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"notProcessed\" repeated 5x across 3 files (extract a constant)",
+      "message": "literal \"notProcessed\" repeated 3x across 3 files (extract a constant)",
       "file": "src/lib/api.ts",
-      "line": 187,
-      "snippet": "src/lib/api.ts:187, src/lib/batch.test.ts:65, src/lib/batch.test.ts:96, src/lib/batch.test.ts:126"
+      "line": 201,
+      "snippet": "src/lib/api.ts:201, src/lib/batch.ts:72, tests/e2e/smoke.spec.ts:872"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"deletingSource\" repeated 3x across 2 files (extract a constant)",
+      "message": "literal \"get_disk_status\" repeated 3x across 2 files (extract a constant)",
       "file": "src/lib/api.ts",
-      "line": 188,
-      "snippet": "src/lib/api.ts:188, src/lib/batch.test.ts:55, src/lib/batch.test.ts:56"
+      "line": 334,
+      "snippet": "src/lib/api.ts:334, tests/e2e/smoke.spec.ts:89, tests/e2e/smoke.spec.ts:277"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"save_settings\" repeated 6x across 2 files (extract a constant)",
+      "message": "literal \"get_settings\" repeated 3x across 3 files (extract a constant)",
       "file": "src/lib/api.ts",
-      "line": 329,
-      "snippet": "src/lib/api.ts:329, src/routes/settings/settings-page.test.ts:75, src/routes/settings/settings-page.test.ts:161, src/routes/settings/settings-page.test.ts:182"
+      "line": 338,
+      "snippet": "src/lib/api.ts:338, src/routes/settings/settings-page.test.ts:78, tests/e2e/ai-model-selection.spec.ts:214"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"save_settings\" repeated 10x across 3 files (extract a constant)",
+      "file": "src/lib/api.ts",
+      "line": 343,
+      "snippet": "src/lib/api.ts:343, src/routes/settings/settings-page.test.ts:80, src/routes/settings/settings-page.test.ts:175, src/routes/settings/settings-page.test.ts:196"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
       "message": "literal \"set_language\" repeated 4x across 2 files (extract a constant)",
       "file": "src/lib/api.ts",
-      "line": 343,
-      "snippet": "src/lib/api.ts:343, src/routes/settings/settings-page.test.ts:80, src/routes/settings/settings-page.test.ts:308, src/routes/settings/settings-page.test.ts:322"
+      "line": 357,
+      "snippet": "src/lib/api.ts:357, src/routes/settings/settings-page.test.ts:86, src/routes/settings/settings-page.test.ts:405, src/routes/settings/settings-page.test.ts:419"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
       "message": "literal \"add_protected_path\" repeated 3x across 2 files (extract a constant)",
       "file": "src/lib/api.ts",
-      "line": 355,
-      "snippet": "src/lib/api.ts:355, src/routes/settings/settings-page.test.ts:88, src/routes/settings/settings-page.test.ts:216"
+      "line": 369,
+      "snippet": "src/lib/api.ts:369, src/routes/settings/settings-page.test.ts:102, src/routes/settings/settings-page.test.ts:230"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
       "message": "literal \"remove_protected_path\" repeated 5x across 2 files (extract a constant)",
       "file": "src/lib/api.ts",
-      "line": 360,
-      "snippet": "src/lib/api.ts:360, src/routes/settings/settings-page.test.ts:91, src/routes/settings/settings-page.test.ts:224, src/routes/settings/settings-page.test.ts:230"
+      "line": 374,
+      "snippet": "src/lib/api.ts:374, src/routes/settings/settings-page.test.ts:105, src/routes/settings/settings-page.test.ts:238, src/routes/settings/settings-page.test.ts:244"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"open_main_window\" repeated 4x across 4 files (extract a constant)",
+      "file": "src/lib/api.ts",
+      "line": 384,
+      "snippet": "src/lib/api.ts:384, src/lib/components/away.test.ts:162, src/routes/health/health-page.test.ts:381, tests/e2e/smoke.spec.ts:1364"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"get_scan_snapshot\" repeated 5x across 4 files (extract a constant)",
+      "file": "src/lib/api.ts",
+      "line": 401,
+      "snippet": "src/lib/api.ts:401, tests/e2e/pressure.spec.ts:836, tests/e2e/pressure.spec.ts:892, tests/e2e/smoke.spec.ts:47"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"retry_ai_review\" repeated 3x across 3 files (extract a constant)",
+      "file": "src/lib/api.ts",
+      "line": 406,
+      "snippet": "src/lib/api.ts:406, src/routes/review/review-page.test.ts:264, src/routes/settings/settings-page.test.ts:299"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
       "message": "literal \"get_ai_calls\" repeated 3x across 2 files (extract a constant)",
       "file": "src/lib/api.ts",
-      "line": 397,
-      "snippet": "src/lib/api.ts:397, src/routes/settings/settings-page.test.ts:86, src/routes/settings/settings-page.test.ts:259"
+      "line": 411,
+      "snippet": "src/lib/api.ts:411, src/routes/settings/settings-page.test.ts:92, src/routes/settings/settings-page.test.ts:273"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"prepare_batch\" repeated 5x across 2 files (extract a constant)",
+      "message": "literal \"list_ai_models\" repeated 4x across 2 files (extract a constant)",
       "file": "src/lib/api.ts",
-      "line": 417,
-      "snippet": "src/lib/api.ts:417, src/routes/review/review-page.test.ts:171, src/routes/review/review-page.test.ts:176, src/routes/review/review-page.test.ts:330"
+      "line": 415,
+      "snippet": "src/lib/api.ts:415, src/routes/settings/settings-page.test.ts:98, src/routes/settings/settings-page.test.ts:298, src/routes/settings/settings-page.test.ts:316"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"restore_quarantine_item\" repeated 5x across 2 files (extract a constant)",
+      "message": "literal \"cancel_ai_catalog\" repeated 3x across 2 files (extract a constant)",
       "file": "src/lib/api.ts",
-      "line": 455,
-      "snippet": "src/lib/api.ts:455, src/routes/quarantine/quarantine-page.test.ts:54, src/routes/quarantine/quarantine-page.test.ts:108, src/routes/quarantine/quarantine-page.test.ts:114"
+      "line": 419,
+      "snippet": "src/lib/api.ts:419, src/routes/settings/settings-page.test.ts:100, src/routes/settings/settings-page.test.ts:352"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"purge_quarantine_item\" repeated 4x across 2 files (extract a constant)",
+      "message": "literal \"prepare_batch\" repeated 6x across 3 files (extract a constant)",
       "file": "src/lib/api.ts",
-      "line": 460,
-      "snippet": "src/lib/api.ts:460, src/routes/quarantine/quarantine-page.test.ts:61, src/routes/quarantine/quarantine-page.test.ts:130, src/routes/quarantine/quarantine-page.test.ts:134"
+      "line": 439,
+      "snippet": "src/lib/api.ts:439, src/routes/review/review-page.test.ts:177, src/routes/review/review-page.test.ts:182, src/routes/review/review-page.test.ts:336"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"notInstalled\" repeated 6x across 6 files (extract a constant)",
+      "message": "literal \"get_quarantine\" repeated 3x across 2 files (extract a constant)",
       "file": "src/lib/api.ts",
-      "line": 492,
-      "snippet": "src/lib/api.ts:492, src/lib/components/SessionNoticeSection.svelte:93, src/lib/docker.test.ts:147, src/lib/pressure.ts:235"
+      "line": 472,
+      "snippet": "src/lib/api.ts:472, tests/e2e/recovery-review.spec.ts:85, tests/e2e/recovery-review.spec.ts:160"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"dangling-images\" repeated 8x across 4 files (extract a constant)",
+      "message": "literal \"notInstalled\" repeated 5x across 4 files (extract a constant)",
       "file": "src/lib/api.ts",
-      "line": 493,
-      "snippet": "src/lib/api.ts:493, src/lib/docker.test.ts:31, src/lib/docker.test.ts:107, src/lib/docker.test.ts:111"
+      "line": 514,
+      "snippet": "src/lib/api.ts:514, src/lib/pressure.ts:235, src/lib/ai-models.ts:4, tests/e2e/ai-model-selection.spec.ts:104"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"unused-images\" repeated 5x across 4 files (extract a constant)",
+      "message": "literal \"cancel_monitor\" repeated 3x across 3 files (extract a constant)",
       "file": "src/lib/api.ts",
-      "line": 493,
-      "snippet": "src/lib/api.ts:493, src/lib/docker.test.ts:32, src/lib/docker.test.ts:112, src/lib/docker.ts:99"
+      "line": 695,
+      "snippet": "src/lib/api.ts:695, src/lib/monitor-chat.test.ts:105, src/routes/review/selection-comparison.test.ts:213"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"stopped-containers\" repeated 6x across 4 files (extract a constant)",
+      "message": "literal \"check_comparison\" repeated 5x across 2 files (extract a constant)",
       "file": "src/lib/api.ts",
-      "line": 493,
-      "snippet": "src/lib/api.ts:493, src/lib/docker.test.ts:33, src/lib/docker.test.ts:116, src/lib/docker.test.ts:117"
+      "line": 701,
+      "snippet": "src/lib/api.ts:701, src/routes/review/selection-comparison.test.ts:52, src/routes/review/selection-comparison.test.ts:103, src/routes/review/selection-comparison.test.ts:103"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"anonymous-volumes\" repeated 5x across 4 files (extract a constant)",
-      "file": "src/lib/api.ts",
-      "line": 493,
-      "snippet": "src/lib/api.ts:493, src/lib/docker.test.ts:34, src/lib/docker.test.ts:117, src/lib/docker.ts:105"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"get_docker_status\" repeated 4x across 2 files (extract a constant)",
-      "file": "src/lib/api.ts",
-      "line": 599,
-      "snippet": "src/lib/api.ts:599, src/routes/docker/docker-page.test.ts:81, src/routes/docker/docker-page.test.ts:381, src/routes/docker/docker-page.test.ts:395"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"prune_docker\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/lib/api.ts",
-      "line": 604,
-      "snippet": "src/lib/api.ts:604, src/routes/docker/docker-page.test.ts:149, src/routes/docker/docker-page.test.ts:159"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"compact_docker_disk\" repeated 4x across 2 files (extract a constant)",
-      "file": "src/lib/api.ts",
-      "line": 614,
-      "snippet": "src/lib/api.ts:614, src/routes/docker/docker-page.test.ts:209, src/routes/docker/docker-page.test.ts:215, src/routes/docker/docker-page.test.ts:238"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"svelte/store\" repeated 11x across 11 files (extract a constant)",
+      "message": "literal \"svelte/store\" repeated 9x across 9 files (extract a constant)",
       "file": "src/lib/app-state.ts",
       "line": 3,
-      "snippet": "src/lib/app-state.ts:3, src/lib/auto-clean.ts:5, src/lib/away.ts:5, src/lib/docker.ts:3"
+      "snippet": "src/lib/app-state.ts:3, src/lib/components/away.test.ts:13, src/lib/pressure.ts:6, src/routes/health/health-page.test.ts:16"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"emergencyKill\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/lib/away.ts",
-      "line": 57,
-      "snippet": "src/lib/away.ts:57, src/lib/away.ts:267, src/routes/health/report/report-page.test.ts:71"
+      "message": "literal \"./monitor-chat\" repeated 4x across 3 files (extract a constant)",
+      "file": "src/lib/app-state.ts",
+      "line": 36,
+      "snippet": "src/lib/app-state.ts:36, src/lib/monitor-chat.test.ts:2, src/lib/monitor-chat.test.ts:38, src/lib/selection-comparison.ts:4"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"${minutes} min\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/lib/away.ts",
-      "line": 196,
-      "snippet": "src/lib/away.ts:196, src/lib/pressure.ts:529, src/lib/pressure.ts:562"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"notDelivered\" repeated 6x across 4 files (extract a constant)",
-      "file": "src/lib/away.ts",
-      "line": 317,
-      "snippet": "src/lib/away.ts:317, src/lib/pressure-ladder.test.ts:164, src/lib/pressure-ladder.test.ts:165, src/lib/pressure-ladder.test.ts:254"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"/settings/pressure\" repeated 3x across 3 files (extract a constant)",
-      "file": "src/lib/away.ts",
-      "line": 321,
-      "snippet": "src/lib/away.ts:321, src/routes/health/+page.svelte:241, src/routes/settings/+page.svelte:190"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"node-modules\" repeated 11x across 4 files (extract a constant)",
-      "file": "src/lib/batch.test.ts",
-      "line": 11,
-      "snippet": "src/lib/batch.test.ts:11, src/lib/review.test.ts:34, src/lib/review.test.ts:108, src/lib/review.test.ts:108"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"mudou desde a varredura\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/lib/batch.test.ts",
-      "line": 63,
-      "snippet": "src/lib/batch.test.ts:63, src/lib/batch.test.ts:95, src/routes/history/history-page.test.ts:41"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"pnpm store prune\" repeated 4x across 2 files (extract a constant)",
-      "file": "src/lib/batch.test.ts",
-      "line": 77,
-      "snippet": "src/lib/batch.test.ts:77, src/lib/batch.test.ts:147, src/lib/batch.test.ts:152, src/lib/review.test.ts:235"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"$lib/i18n.svelte\" repeated 45x across 45 files (extract a constant)",
+      "message": "literal \"@tauri-apps/api/app\" repeated 3x across 2 files (extract a constant)",
       "file": "src/lib/components/AppNav.svelte",
       "line": 3,
-      "snippet": "src/lib/components/AppNav.svelte:3, src/lib/components/AutoCleanWidget.svelte:8, src/lib/components/AwayBanner.svelte:4, src/lib/components/AwayModal.svelte:7"
+      "snippet": "src/lib/components/AppNav.svelte:3, src/lib/components/AppNav.test.ts:3, src/lib/components/AppNav.test.ts:8"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"nav.settings\" repeated 4x across 2 files (extract a constant)",
+      "message": "literal \"$lib/i18n.svelte\" repeated 20x across 20 files (extract a constant)",
       "file": "src/lib/components/AppNav.svelte",
-      "line": 22,
-      "snippet": "src/lib/components/AppNav.svelte:22, src/lib/i18n.test.ts:79, src/lib/i18n.test.ts:86, src/lib/i18n.test.ts:91"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \" aria-hidden=\" repeated 100x across 31 files (extract a constant)",
-      "file": "src/lib/components/AppNav.svelte",
-      "line": 32,
-      "snippet": "src/lib/components/AppNav.svelte:32, src/lib/components/AppNav.svelte:41, src/lib/components/AutoCleanWidget.svelte:38, src/lib/components/AwayBanner.svelte:15"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"color: var(--ouro-ink)\" repeated 3x across 3 files (extract a constant)",
-      "file": "src/lib/components/AppNav.svelte",
-      "line": 34,
-      "snippet": "src/lib/components/AppNav.svelte:34, src/lib/components/AwayPanel.svelte:23, src/lib/components/ReliefLadder.svelte:50"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \" data-aioson-id=\" repeated 105x across 30 files (extract a constant)",
-      "file": "src/lib/components/AppNav.svelte",
-      "line": 35,
-      "snippet": "src/lib/components/AppNav.svelte:35, src/lib/components/AwayBanner.svelte:14, src/lib/components/AwayBanner.svelte:17, src/lib/components/AwayModal.svelte:43"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \" aria-label={t(\" repeated 29x across 21 files (extract a constant)",
-      "file": "src/lib/components/AppNav.svelte",
-      "line": 39,
-      "snippet": "src/lib/components/AppNav.svelte:39, src/lib/components/AppNav.svelte:40, src/lib/components/AwayModal.svelte:32, src/lib/components/BatchSummary.svelte:52"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \")} data-aioson-id=\" repeated 14x across 12 files (extract a constant)",
-      "file": "src/lib/components/AppNav.svelte",
-      "line": 39,
-      "snippet": "src/lib/components/AppNav.svelte:39, src/lib/components/AwayModal.svelte:32, src/lib/components/BatchSummary.svelte:52, src/lib/components/CandidateDetail.svelte:69"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"$lib/auto-clean\" repeated 7x across 7 files (extract a constant)",
-      "file": "src/lib/components/AutoCleanWidget.svelte",
       "line": 6,
-      "snippet": "src/lib/components/AutoCleanWidget.svelte:6, src/lib/components/ProtectedPathsSection.svelte:7, src/routes/+page.svelte:15, src/routes/history/+page.svelte:9"
+      "snippet": "src/lib/components/AppNav.svelte:6, src/lib/components/BatchSummary.svelte:9, src/lib/components/CandidateDetail.svelte:7, src/lib/components/CandidateList.svelte:7"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"margin-top: 12px\" repeated 16x across 6 files (extract a constant)",
-      "file": "src/lib/components/AutoCleanWidget.svelte",
-      "line": 27,
-      "snippet": "src/lib/components/AutoCleanWidget.svelte:27, src/lib/components/AutoCleanWidget.svelte:31, src/lib/components/BatchSummary.svelte:58, src/lib/components/CandidateDetail.svelte:64"
+      "message": "literal \" aria-hidden=\" repeated 40x across 14 files (extract a constant)",
+      "file": "src/lib/components/AppNav.svelte",
+      "line": 40,
+      "snippet": "src/lib/components/AppNav.svelte:40, src/lib/components/AppNav.svelte:49, src/lib/components/BatchSummary.svelte:27, src/lib/components/BatchSummary.svelte:36"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"btn ghost sm\" repeated 23x across 15 files (extract a constant)",
-      "file": "src/lib/components/AutoCleanWidget.svelte",
-      "line": 37,
-      "snippet": "src/lib/components/AutoCleanWidget.svelte:37, src/lib/components/CandidateDetail.svelte:147, src/lib/components/CandidateDetail.svelte:151, src/lib/components/DockerSteps.svelte:191"
+      "message": "literal \" data-aioson-id=\" repeated 51x across 15 files (extract a constant)",
+      "file": "src/lib/components/AppNav.svelte",
+      "line": 43,
+      "snippet": "src/lib/components/AppNav.svelte:43, src/lib/components/BatchSummary.svelte:25, src/lib/components/BatchSummary.svelte:34, src/lib/components/CandidateDetail.svelte:99"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"btn sm ghost\" repeated 5x across 4 files (extract a constant)",
-      "file": "src/lib/components/AwayBanner.svelte",
+      "message": "literal \" aria-label={t(\" repeated 19x across 12 files (extract a constant)",
+      "file": "src/lib/components/AppNav.svelte",
+      "line": 47,
+      "snippet": "src/lib/components/AppNav.svelte:47, src/lib/components/AppNav.svelte:48, src/lib/components/BatchSummary.svelte:53, src/lib/components/CandidateDetail.svelte:62"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \")} data-aioson-id=\" repeated 10x across 8 files (extract a constant)",
+      "file": "src/lib/components/AppNav.svelte",
+      "line": 47,
+      "snippet": "src/lib/components/AppNav.svelte:47, src/lib/components/BatchSummary.svelte:53, src/lib/components/CandidateDetail.svelte:69, src/lib/components/ScanScopeSection.svelte:68"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"@testing-library/svelte\" repeated 10x across 10 files (extract a constant)",
+      "file": "src/lib/components/away.test.ts",
+      "line": 4,
+      "snippet": "src/lib/components/away.test.ts:4, src/routes/health/health-page.test.ts:3, src/routes/history/history-page.test.ts:3, src/routes/review/review-page.test.ts:1"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"$app/navigation\" repeated 9x across 9 files (extract a constant)",
+      "file": "src/lib/components/away.test.ts",
+      "line": 7,
+      "snippet": "src/lib/components/away.test.ts:7, src/routes/health/health-page.test.ts:6, src/routes/review/+page.svelte:13, src/routes/review/review-page.test.ts:4"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \", () => ({ page: { url: new URL(\" repeated 7x across 7 files (extract a constant)",
+      "file": "src/lib/components/away.test.ts",
+      "line": 8,
+      "snippet": "src/lib/components/away.test.ts:8, src/routes/health/health-page.test.ts:7, src/routes/history/history-page.test.ts:6, src/routes/review/review-page.test.ts:5"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"$lib/pressure\" repeated 8x across 8 files (extract a constant)",
+      "file": "src/lib/components/away.test.ts",
+      "line": 16,
+      "snippet": "src/lib/components/away.test.ts:16, src/routes/health/+page.svelte:48, src/routes/health/health-page.test.ts:14, src/routes/review/review-page.test.ts:25"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"$lib/pressure.fixtures\" repeated 4x across 4 files (extract a constant)",
+      "file": "src/lib/components/away.test.ts",
       "line": 17,
-      "snippet": "src/lib/components/AwayBanner.svelte:17, src/lib/components/SessionNoticeSection.svelte:96, src/lib/components/WorkTreeTable.svelte:166, src/lib/components/WorkTreeTable.svelte:188"
+      "snippet": "src/lib/components/away.test.ts:17, src/routes/health/health-page.test.ts:19, src/routes/review/review-page.test.ts:26, src/routes/settings/settings-page.test.ts:18"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"./ConfirmModal.svelte\" repeated 5x across 5 files (extract a constant)",
-      "file": "src/lib/components/AwayModal.svelte",
-      "line": 5,
-      "snippet": "src/lib/components/AwayModal.svelte:5, src/lib/components/AwayReturnModal.svelte:4, src/lib/components/NeverTouchSection.svelte:17, src/lib/components/ProtectedPathsSection.svelte:11"
+      "message": "literal \"Ligar o modo ausente\" repeated 3x across 2 files (extract a constant)",
+      "file": "src/lib/components/away.test.ts",
+      "line": 40,
+      "snippet": "src/lib/components/away.test.ts:40, src/lib/components/away.test.ts:45, tests/e2e/pressure.spec.ts:671"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"><svg class=\" repeated 7x across 5 files (extract a constant)",
-      "file": "src/lib/components/AwayModal.svelte",
-      "line": 48,
-      "snippet": "src/lib/components/AwayModal.svelte:48, src/lib/components/CandidateDetail.svelte:96, src/lib/components/CandidateList.svelte:88, src/lib/components/NeverTouchSection.svelte:75"
+      "message": "literal \"até eu voltar\" repeated 4x across 2 files (extract a constant)",
+      "file": "src/lib/components/away.test.ts",
+      "line": 47,
+      "snippet": "src/lib/components/away.test.ts:47, src/lib/components/away.test.ts:60, src/lib/components/away.test.ts:80, tests/e2e/pressure.spec.ts:672"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \" /></svg>{t(\" repeated 27x across 13 files (extract a constant)",
-      "file": "src/lib/components/AwayModal.svelte",
-      "line": 48,
-      "snippet": "src/lib/components/AwayModal.svelte:48, src/lib/components/AwayPanel.svelte:34, src/lib/components/AwayPanel.svelte:48, src/lib/components/CandidateDetail.svelte:96"
+      "message": "literal \").textContent).toContain(\" repeated 5x across 2 files (extract a constant)",
+      "file": "src/lib/components/away.test.ts",
+      "line": 75,
+      "snippet": "src/lib/components/away.test.ts:75, src/lib/components/away.test.ts:82, src/routes/review/selection-comparison.test.ts:80, src/routes/review/selection-comparison.test.ts:94"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \" data-state=\" repeated 28x across 12 files (extract a constant)",
-      "file": "src/lib/components/AwayPanel.svelte",
-      "line": 21,
-      "snippet": "src/lib/components/AwayPanel.svelte:21, src/lib/components/BatchSummary.svelte:58, src/lib/components/DockerSteps.svelte:57, src/lib/components/DockerSteps.svelte:71"
+      "message": "literal \"[data-aioson-id=\" repeated 266x across 14 files (extract a constant)",
+      "file": "src/lib/components/away.test.ts",
+      "line": 87,
+      "snippet": "src/lib/components/away.test.ts:87, src/lib/components/away.test.ts:88, src/lib/components/away.test.ts:133, src/lib/components/away.test.ts:143"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"margin: 0; font-size: var(--t-13)\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/lib/components/AwayPanel.svelte",
-      "line": 31,
-      "snippet": "src/lib/components/AwayPanel.svelte:31, src/lib/components/AwayPanel.svelte:43, src/lib/components/PressureRuler.svelte:81"
+      "message": "literal \")?.textContent).toBe(\" repeated 10x across 3 files (extract a constant)",
+      "file": "src/lib/components/away.test.ts",
+      "line": 87,
+      "snippet": "src/lib/components/away.test.ts:87, src/routes/health/health-page.test.ts:108, src/routes/health/health-page.test.ts:128, src/routes/health/health-page.test.ts:377"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"/health/report\" repeated 5x across 4 files (extract a constant)",
-      "file": "src/lib/components/AwayPanel.svelte",
-      "line": 34,
-      "snippet": "src/lib/components/AwayPanel.svelte:34, src/lib/components/AwayPanel.svelte:46, src/lib/components/AwayReturnModal.svelte:41, src/routes/+layout.svelte:31"
+      "message": "literal \")?.textContent).toContain(\" repeated 6x across 3 files (extract a constant)",
+      "file": "src/lib/components/away.test.ts",
+      "line": 153,
+      "snippet": "src/lib/components/away.test.ts:153, src/routes/health/health-page.test.ts:564, src/routes/review/review-page.test.ts:351, src/routes/review/review-page.test.ts:459"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"$lib/quarantine\" repeated 4x across 4 files (extract a constant)",
+      "message": "literal \"$lib/quarantine\" repeated 3x across 3 files (extract a constant)",
       "file": "src/lib/components/BatchSummary.svelte",
       "line": 10,
-      "snippet": "src/lib/components/BatchSummary.svelte:10, src/routes/+page.svelte:19, src/routes/history/+page.svelte:13, src/routes/quarantine/+page.svelte:22"
+      "snippet": "src/lib/components/BatchSummary.svelte:10, src/routes/history/+page.svelte:13, src/routes/quarantine/+page.svelte:23"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"common.items\" repeated 7x across 5 files (extract a constant)",
+      "message": "literal \"common.items\" repeated 5x across 4 files (extract a constant)",
       "file": "src/lib/components/BatchSummary.svelte",
-      "line": 37,
-      "snippet": "src/lib/components/BatchSummary.svelte:37, src/routes/+page.svelte:237, src/routes/+page.svelte:256, src/routes/batch/+page.svelte:77"
+      "line": 38,
+      "snippet": "src/lib/components/BatchSummary.svelte:38, src/routes/batch/+page.svelte:79, src/routes/quarantine/+page.svelte:72, src/routes/review/+page.svelte:462"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"margin: 8px 0 0\" repeated 5x across 2 files (extract a constant)",
+      "message": "literal \" data-state=\" repeated 18x across 7 files (extract a constant)",
       "file": "src/lib/components/BatchSummary.svelte",
-      "line": 48,
-      "snippet": "src/lib/components/BatchSummary.svelte:48, src/routes/+page.svelte:99, src/routes/+page.svelte:108, src/routes/+page.svelte:161"
+      "line": 59,
+      "snippet": "src/lib/components/BatchSummary.svelte:59, src/routes/batch/+page.svelte:77, src/routes/batch/+page.svelte:104, src/routes/batch/+page.svelte:128"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"margin-top: 12px\" repeated 4x across 3 files (extract a constant)",
+      "file": "src/lib/components/BatchSummary.svelte",
+      "line": 59,
+      "snippet": "src/lib/components/BatchSummary.svelte:59, src/lib/components/CandidateDetail.svelte:64, src/lib/components/CandidateDetail.svelte:145, src/routes/batch/+page.svelte:106"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \" /></svg>{t(\" repeated 10x across 5 files (extract a constant)",
+      "file": "src/lib/components/CandidateDetail.svelte",
+      "line": 102,
+      "snippet": "src/lib/components/CandidateDetail.svelte:102, src/lib/components/CandidateDetail.svelte:113, src/lib/components/CandidateDetail.svelte:161, src/lib/components/CandidateList.svelte:93"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"detail-explanation\" repeated 3x across 2 files (extract a constant)",
+      "file": "src/lib/components/CandidateDetail.svelte",
+      "line": 111,
+      "snippet": "src/lib/components/CandidateDetail.svelte:111, src/lib/components/CandidateDetail.svelte:129, tests/e2e/smoke.spec.ts:1234"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
       "message": "literal \"risk {RISK_VIEW[review.risk].tone}\" repeated 3x across 2 files (extract a constant)",
       "file": "src/lib/components/CandidateDetail.svelte",
-      "line": 115,
-      "snippet": "src/lib/components/CandidateDetail.svelte:115, src/lib/components/CandidateList.svelte:93, src/lib/components/CandidateList.svelte:104"
+      "line": 121,
+      "snippet": "src/lib/components/CandidateDetail.svelte:121, src/lib/components/CandidateList.svelte:98, src/lib/components/CandidateList.svelte:109"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"><span class=\" repeated 8x across 5 files (extract a constant)",
-      "file": "src/lib/components/CandidateList.svelte",
-      "line": 85,
-      "snippet": "src/lib/components/CandidateList.svelte:85, src/lib/components/CandidateList.svelte:87, src/lib/components/PressureStrip.svelte:33, src/lib/components/PressureStrip.svelte:38"
+      "message": "literal \"btn ghost sm\" repeated 13x across 6 files (extract a constant)",
+      "file": "src/lib/components/CandidateDetail.svelte",
+      "line": 153,
+      "snippet": "src/lib/components/CandidateDetail.svelte:153, src/lib/components/CandidateDetail.svelte:157, src/lib/components/ScanScopeSection.svelte:75, src/routes/health/+page.svelte:242"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"stray-path-dirs\" repeated 5x across 4 files (extract a constant)",
+      "message": "literal \"><span class=\" repeated 13x across 5 files (extract a constant)",
       "file": "src/lib/components/CandidateList.svelte",
-      "line": 87,
-      "snippet": "src/lib/components/CandidateList.svelte:87, src/routes/history/history-page.test.ts:45, src/routes/home-page.test.ts:71, src/routes/quarantine/quarantine-page.test.ts:30"
+      "line": 90,
+      "snippet": "src/lib/components/CandidateList.svelte:90, src/lib/components/CandidateList.svelte:92, src/routes/history/+page.svelte:153, src/routes/quarantine/+page.svelte:142"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"stray-path-dirs\" repeated 3x across 3 files (extract a constant)",
+      "file": "src/lib/components/CandidateList.svelte",
+      "line": 92,
+      "snippet": "src/lib/components/CandidateList.svelte:92, src/routes/history/history-page.test.ts:45, tests/e2e/smoke.spec.ts:438"
     },
     {
       "category": "DUPLICATION",
@@ -475,519 +579,231 @@
       "message": "literal \"solid-danger\" repeated 4x across 4 files (extract a constant)",
       "file": "src/lib/components/ConfirmModal.svelte",
       "line": 13,
-      "snippet": "src/lib/components/ConfirmModal.svelte:13, src/lib/components/ReliefLadder.svelte:21, src/routes/health/+page.svelte:332, src/routes/quarantine/+page.svelte:181"
+      "snippet": "src/lib/components/ConfirmModal.svelte:13, src/routes/health/+page.svelte:339, src/routes/quarantine/+page.svelte:192, src/lib/components/MonitorChat.svelte:222"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"settings.unit.gb_free\" repeated 4x across 3 files (extract a constant)",
-      "file": "src/lib/components/DiskRuler.svelte",
-      "line": 61,
-      "snippet": "src/lib/components/DiskRuler.svelte:61, src/routes/settings/+page.svelte:204, src/routes/settings/+page.svelte:205, src/routes/tray/+page.svelte:46"
+      "message": "literal \"$lib/monitor-chat\" repeated 3x across 3 files (extract a constant)",
+      "file": "src/lib/components/MonitorChat.svelte",
+      "line": 8,
+      "snippet": "src/lib/components/MonitorChat.svelte:8, src/lib/components/SelectionComparison.svelte:6, src/routes/review/selection-comparison.test.ts:9"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"eyebrow zinco\" repeated 5x across 4 files (extract a constant)",
-      "file": "src/lib/components/DiskRuler.svelte",
-      "line": 72,
-      "snippet": "src/lib/components/DiskRuler.svelte:72, src/routes/+page.svelte:94, src/routes/+page.svelte:137, src/routes/health/+page.svelte:250"
+      "message": "literal \"open-monitor\" repeated 4x across 3 files (extract a constant)",
+      "file": "src/lib/components/MonitorChat.svelte",
+      "line": 112,
+      "snippet": "src/lib/components/MonitorChat.svelte:112, src/routes/review/selection-comparison.test.ts:56, tests/e2e/recovery-review.spec.ts:59, tests/e2e/recovery-review.spec.ts:192"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \" style:left=\" repeated 15x across 3 files (extract a constant)",
-      "file": "src/lib/components/DiskRuler.svelte",
-      "line": 94,
-      "snippet": "src/lib/components/DiskRuler.svelte:94, src/lib/components/DiskRuler.svelte:107, src/lib/components/DiskRuler.svelte:108, src/lib/components/PressureRuler.svelte:88"
+      "message": "literal \"chat.reason.\" repeated 3x across 2 files (extract a constant)",
+      "file": "src/lib/components/MonitorChat.svelte",
+      "line": 158,
+      "snippet": "src/lib/components/MonitorChat.svelte:158, src/lib/components/SelectionComparison.svelte:111, src/lib/components/SelectionComparison.svelte:124"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"margin-top: 8px\" repeated 6x across 3 files (extract a constant)",
-      "file": "src/lib/components/DockerSteps.svelte",
-      "line": 50,
-      "snippet": "src/lib/components/DockerSteps.svelte:50, src/lib/components/DockerSteps.svelte:133, src/lib/components/DockerSteps.svelte:151, src/lib/components/DockerSteps.svelte:222"
+      "message": "literal \"chat.missing\" repeated 6x across 2 files (extract a constant)",
+      "file": "src/lib/components/MonitorChat.svelte",
+      "line": 168,
+      "snippet": "src/lib/components/MonitorChat.svelte:168, src/lib/components/MonitorChat.svelte:175, src/lib/components/MonitorChat.svelte:180, src/lib/components/MonitorChat.svelte:189"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"btn solid-zinco\" repeated 5x across 4 files (extract a constant)",
-      "file": "src/lib/components/DockerSteps.svelte",
-      "line": 99,
-      "snippet": "src/lib/components/DockerSteps.svelte:99, src/lib/components/DockerSteps.svelte:202, src/routes/+page.svelte:126, src/routes/settings/+page.svelte:265"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"panel span-12\" repeated 5x across 4 files (extract a constant)",
-      "file": "src/lib/components/LastStopPanel.svelte",
-      "line": 19,
-      "snippet": "src/lib/components/LastStopPanel.svelte:19, src/lib/components/PressureRuler.svelte:57, src/routes/health/+page.svelte:249, src/routes/health/report/+page.svelte:47"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"$lib/pressure-settings\" repeated 3x across 3 files (extract a constant)",
-      "file": "src/lib/components/NeverTouchSection.svelte",
-      "line": 15,
-      "snippet": "src/lib/components/NeverTouchSection.svelte:15, src/routes/health/+page.svelte:59, src/routes/settings/pressure/+page.svelte:33"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"./SettingsField.svelte\" repeated 3x across 3 files (extract a constant)",
-      "file": "src/lib/components/NeverTouchSection.svelte",
-      "line": 18,
-      "snippet": "src/lib/components/NeverTouchSection.svelte:18, src/lib/components/ProtectedPathsSection.svelte:12, src/lib/components/ScanScopeSection.svelte:9"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"margin-top:24px\" repeated 3x across 3 files (extract a constant)",
-      "file": "src/lib/components/NeverTouchSection.svelte",
-      "line": 104,
-      "snippet": "src/lib/components/NeverTouchSection.svelte:104, src/lib/components/ProtectedPathsSection.svelte:88, src/lib/components/ScanScopeSection.svelte:87"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"$lib/pressure\" repeated 16x across 16 files (extract a constant)",
-      "file": "src/lib/components/PressureRuler.svelte",
-      "line": 16,
-      "snippet": "src/lib/components/PressureRuler.svelte:16, src/lib/components/PressureStrip.svelte:4, src/lib/components/ReliefLadder.svelte:10, src/lib/components/SessionNoticeSection.svelte:13"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"var(--cobre)\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/lib/components/PressureStrip.svelte",
-      "line": 11,
-      "snippet": "src/lib/components/PressureStrip.svelte:11, src/routes/tray/+page.svelte:49, src/routes/tray/+page.svelte:66"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"var(--perigo)\" repeated 4x across 2 files (extract a constant)",
-      "file": "src/lib/components/PressureStrip.svelte",
-      "line": 11,
-      "snippet": "src/lib/components/PressureStrip.svelte:11, src/lib/components/PressureStrip.svelte:11, src/routes/tray/+page.svelte:50, src/routes/tray/+page.svelte:66"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"$lib/app-state\" repeated 19x across 19 files (extract a constant)",
-      "file": "src/lib/components/ProtectedPathsSection.svelte",
-      "line": 6,
-      "snippet": "src/lib/components/ProtectedPathsSection.svelte:6, src/lib/components/ScanNowButton.svelte:8, src/lib/components/ScanScopeSection.svelte:5, src/routes/+layout.svelte:19"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"$lib/settings-validation\" repeated 3x across 3 files (extract a constant)",
-      "file": "src/lib/components/ProtectedPathsSection.svelte",
-      "line": 9,
-      "snippet": "src/lib/components/ProtectedPathsSection.svelte:9, src/lib/components/ScanScopeSection.svelte:7, src/routes/settings/+page.svelte:37"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"ask-kill-stale\" repeated 4x across 3 files (extract a constant)",
-      "file": "src/lib/components/ReliefLadder.svelte",
-      "line": 19,
-      "snippet": "src/lib/components/ReliefLadder.svelte:19, src/lib/pressure-ladder.ts:37, src/lib/pressure-ladder.ts:210, src/routes/health/+page.svelte:139"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"cancel-emergency\" repeated 5x across 4 files (extract a constant)",
-      "file": "src/lib/components/ReliefLadder.svelte",
-      "line": 20,
-      "snippet": "src/lib/components/ReliefLadder.svelte:20, src/lib/pressure-ladder.test.ts:97, src/lib/pressure-ladder.ts:35, src/lib/pressure-ladder.ts:263"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"btn sm zinco\" repeated 3x across 3 files (extract a constant)",
-      "file": "src/lib/components/ReliefLadder.svelte",
-      "line": 104,
-      "snippet": "src/lib/components/ReliefLadder.svelte:104, src/lib/components/SessionNoticeSection.svelte:94, src/lib/components/WorkTreeTable.svelte:136"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"$app/navigation\" repeated 12x across 12 files (extract a constant)",
-      "file": "src/lib/components/ScanNowButton.svelte",
+      "message": "literal \"$lib/app-state\" repeated 13x across 13 files (extract a constant)",
+      "file": "src/lib/components/ScanScopeSection.svelte",
       "line": 5,
-      "snippet": "src/lib/components/ScanNowButton.svelte:5, src/lib/components/Tour.svelte:38, src/routes/+layout.svelte:9, src/routes/+page.svelte:7"
+      "snippet": "src/lib/components/ScanScopeSection.svelte:5, src/routes/batch/+page.svelte:6, src/routes/health/+page.svelte:23, src/routes/health/health-page.test.ts:17"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"width: 220px\" repeated 5x across 5 files (extract a constant)",
-      "file": "src/lib/components/SessionNoticeSection.svelte",
-      "line": 74,
-      "snippet": "src/lib/components/SessionNoticeSection.svelte:74, src/routes/+page.svelte:274, src/routes/quarantine/+page.svelte:93, src/routes/settings/+page.svelte:273"
+      "message": "literal \"./ConfirmModal.svelte\" repeated 4x across 4 files (extract a constant)",
+      "file": "src/lib/components/ScanScopeSection.svelte",
+      "line": 9,
+      "snippet": "src/lib/components/ScanScopeSection.svelte:9, src/lib/components/MonitorChat.svelte:11, src/lib/components/RecoveryEpisode.svelte:6, src/lib/components/SelectionComparison.svelte:9"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"panel span-7\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/lib/components/WorkTreeTable.svelte",
-      "line": 46,
-      "snippet": "src/lib/components/WorkTreeTable.svelte:46, src/routes/+page.svelte:93, src/routes/+page.svelte:131"
+      "message": "literal \"Sua pergunta\" repeated 3x across 2 files (extract a constant)",
+      "file": "src/lib/monitor-chat.test.ts",
+      "line": 69,
+      "snippet": "src/lib/monitor-chat.test.ts:69, src/routes/review/selection-comparison.test.ts:32, src/routes/review/selection-comparison.test.ts:33"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"text-align: right\" repeated 7x across 3 files (extract a constant)",
-      "file": "src/lib/components/WorkTreeTable.svelte",
-      "line": 67,
-      "snippet": "src/lib/components/WorkTreeTable.svelte:67, src/lib/components/WorkTreeTable.svelte:68, src/lib/components/WorkTreeTable.svelte:69, src/routes/history/+page.svelte:60"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"remove-never-touch\" repeated 3x across 3 files (extract a constant)",
-      "file": "src/lib/components/WorkTreeTable.svelte",
-      "line": 169,
-      "snippet": "src/lib/components/WorkTreeTable.svelte:169, src/lib/pressure.ts:26, src/routes/health/+page.svelte:174"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"C:\\WSL\\DockerDesktopData\\disk\\docker_data.vhdx\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/lib/docker.test.ts",
-      "line": 45,
-      "snippet": "src/lib/docker.test.ts:45, src/lib/docker.test.ts:68, src/routes/docker/docker-page.test.ts:18"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"aioson-postgres\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/lib/docker.test.ts",
-      "line": 54,
-      "snippet": "src/lib/docker.test.ts:54, src/routes/docker/docker-page.test.ts:47, src/routes/docker/docker-page.test.ts:182"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"docker-desktop\" repeated 6x across 2 files (extract a constant)",
-      "file": "src/lib/docker.test.ts",
-      "line": 56,
-      "snippet": "src/lib/docker.test.ts:56, src/lib/docker.test.ts:123, src/lib/docker.test.ts:139, src/lib/docker.test.ts:162"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"Parar 2 containers\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/lib/docker.test.ts",
-      "line": 127,
-      "snippet": "src/lib/docker.test.ts:127, src/lib/docker.test.ts:175, src/routes/docker/docker-page.test.ts:190"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"format.today\" repeated 4x across 2 files (extract a constant)",
-      "file": "src/lib/format.ts",
-      "line": 104,
-      "snippet": "src/lib/format.ts:104, src/lib/format.ts:112, src/lib/quarantine.ts:34, src/lib/quarantine.ts:93"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"./pressure-ladder\" repeated 3x across 3 files (extract a constant)",
-      "file": "src/lib/pressure-advisor.ts",
-      "line": 8,
-      "snippet": "src/lib/pressure-advisor.ts:8, src/lib/pressure-ladder.test.ts:13, src/lib/pressure.test.ts:34"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"playwright test\" repeated 11x across 6 files (extract a constant)",
-      "file": "src/lib/pressure-ladder.test.ts",
-      "line": 16,
-      "snippet": "src/lib/pressure-ladder.test.ts:16, src/lib/pressure-ladder.test.ts:82, src/lib/pressure.fixtures.ts:76, src/lib/pressure.test.ts:111"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"aioson-os-monitor\" repeated 11x across 5 files (extract a constant)",
-      "file": "src/lib/pressure-ladder.test.ts",
-      "line": 16,
-      "snippet": "src/lib/pressure-ladder.test.ts:16, src/lib/pressure-ladder.test.ts:82, src/lib/pressure.fixtures.ts:77, src/routes/alert/alert-page.test.ts:23"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"Parada até a próxima leitura boa dos processos.\" repeated 3x across 3 files (extract a constant)",
-      "file": "src/lib/pressure-ladder.test.ts",
-      "line": 41,
-      "snippet": "src/lib/pressure-ladder.test.ts:41, src/lib/pressure.test.ts:125, src/routes/health/health-page.test.ts:63"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \" }, mark: { kind: \" repeated 3x across 2 files (extract a constant)",
-      "file": "src/lib/pressure-ladder.test.ts",
-      "line": 60,
-      "snippet": "src/lib/pressure-ladder.test.ts:60, src/routes/health/health-page.test.ts:733, src/routes/health/health-page.test.ts:734"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \" as const, reason: \" repeated 8x across 3 files (extract a constant)",
-      "file": "src/lib/pressure-ladder.test.ts",
-      "line": 60,
-      "snippet": "src/lib/pressure-ladder.test.ts:60, src/lib/pressure-ladder.test.ts:282, src/lib/pressure.test.ts:107, src/routes/health/health-page.test.ts:389"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"órfão: o processo pai morreu há 2 h\" repeated 5x across 3 files (extract a constant)",
-      "file": "src/lib/pressure-ladder.test.ts",
-      "line": 72,
-      "snippet": "src/lib/pressure-ladder.test.ts:72, src/lib/pressure-ladder.test.ts:207, src/lib/pressure-ladder.test.ts:208, src/lib/pressure.test.ts:210"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"closedTerminal\" repeated 4x across 3 files (extract a constant)",
-      "file": "src/lib/pressure-ladder.test.ts",
-      "line": 72,
-      "snippet": "src/lib/pressure-ladder.test.ts:72, src/lib/pressure.ts:18, src/routes/health/health-page.test.ts:159, src/routes/health/health-page.test.ts:689"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"terminal do Play\" repeated 3x across 3 files (extract a constant)",
-      "file": "src/lib/pressure-ladder.test.ts",
-      "line": 74,
-      "snippet": "src/lib/pressure-ladder.test.ts:74, src/lib/pressure.test.ts:212, src/routes/alert/alert-page.test.ts:74"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"Encerrar agora\" repeated 7x across 3 files (extract a constant)",
-      "file": "src/lib/pressure-ladder.test.ts",
-      "line": 91,
-      "snippet": "src/lib/pressure-ladder.test.ts:91, src/lib/pressure-ladder.test.ts:98, src/routes/alert/alert-page.test.ts:81, src/routes/alert/alert-page.test.ts:84"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \", emergency: emergency({ kind: \" repeated 9x across 3 files (extract a constant)",
-      "file": "src/lib/pressure-ladder.test.ts",
-      "line": 93,
-      "snippet": "src/lib/pressure-ladder.test.ts:93, src/lib/pressure-ladder.test.ts:105, src/lib/pressure-ladder.test.ts:139, src/lib/pressure-ladder.test.ts:145"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"forgotten: port 5173 open, no Play terminal for 46\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/lib/pressure-ladder.test.ts",
-      "line": 201,
-      "snippet": "src/lib/pressure-ladder.test.ts:201, src/lib/pressure-ladder.test.ts:234, src/routes/health/health-page.test.ts:690"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"Play terminal\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/lib/pressure-ladder.test.ts",
-      "line": 221,
-      "snippet": "src/lib/pressure-ladder.test.ts:221, src/lib/pressure-ladder.test.ts:245, src/lib/pressure.test.ts:247"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"attentionPct\" repeated 8x across 3 files (extract a constant)",
-      "file": "src/lib/pressure-settings.test.ts",
-      "line": 39,
-      "snippet": "src/lib/pressure-settings.test.ts:39, src/lib/pressure-settings.test.ts:40, src/lib/pressure-settings.test.ts:59, src/lib/pressure-settings.test.ts:105"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"cpuWindowSecs\" repeated 6x across 3 files (extract a constant)",
-      "file": "src/lib/pressure-settings.test.ts",
-      "line": 41,
-      "snippet": "src/lib/pressure-settings.test.ts:41, src/lib/pressure-settings.test.ts:69, src/lib/pressure-settings.test.ts:108, src/lib/pressure-settings.ts:103"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"cpuSaturatedPct\" repeated 6x across 3 files (extract a constant)",
-      "file": "src/lib/pressure-settings.test.ts",
-      "line": 42,
-      "snippet": "src/lib/pressure-settings.test.ts:42, src/lib/pressure-settings.test.ts:68, src/lib/pressure-settings.test.ts:107, src/lib/pressure-settings.ts:102"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"emergencyPct\" repeated 6x across 3 files (extract a constant)",
-      "file": "src/lib/pressure-settings.test.ts",
-      "line": 58,
-      "snippet": "src/lib/pressure-settings.test.ts:58, src/lib/pressure-settings.test.ts:104, src/lib/pressure-settings.ts:101, src/lib/pressure-settings.ts:147"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"pauseMaxMins\" repeated 5x across 3 files (extract a constant)",
-      "file": "src/lib/pressure-settings.test.ts",
-      "line": 70,
-      "snippet": "src/lib/pressure-settings.test.ts:70, src/lib/pressure-settings.test.ts:109, src/lib/pressure-settings.ts:104, src/lib/pressure-settings.ts:154"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"remove_never_touch\" repeated 3x across 2 files (extract a constant)",
+      "message": "literal \"get_pressure_settings\" repeated 3x across 3 files (extract a constant)",
       "file": "src/lib/pressure-settings.ts",
-      "line": 86,
-      "snippet": "src/lib/pressure-settings.ts:86, src/routes/health/health-page.test.ts:365, src/routes/health/health-page.test.ts:367"
+      "line": 57,
+      "snippet": "src/lib/pressure-settings.ts:57, src/routes/settings/pressure/pressure-settings-page.test.ts:57, tests/e2e/ai-model-selection.spec.ts:368"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"113-1700000130\" repeated 8x across 3 files (extract a constant)",
-      "file": "src/lib/pressure.fixtures.ts",
-      "line": 8,
-      "snippet": "src/lib/pressure.fixtures.ts:8, src/lib/pressure.fixtures.ts:75, src/lib/pressure.test.ts:130, src/routes/health/health-page.test.ts:291"
+      "message": "literal \"save_pressure_settings\" repeated 6x across 3 files (extract a constant)",
+      "file": "src/lib/pressure-settings.ts",
+      "line": 61,
+      "snippet": "src/lib/pressure-settings.ts:61, src/routes/settings/pressure/pressure-settings-page.test.ts:59, src/routes/settings/pressure/pressure-settings-page.test.ts:138, src/routes/settings/pressure/pressure-settings-page.test.ts:156"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"claude · sessão do aioson-play\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/lib/pressure.fixtures.ts",
-      "line": 23,
-      "snippet": "src/lib/pressure.fixtures.ts:23, src/routes/health/health-page.test.ts:190, src/routes/health/health-page.test.ts:528"
+      "message": "literal \"set_preventive_brake\" repeated 3x across 2 files (extract a constant)",
+      "file": "src/lib/pressure-settings.ts",
+      "line": 69,
+      "snippet": "src/lib/pressure-settings.ts:69, src/routes/settings/pressure/pressure-settings-page.test.ts:62, src/routes/settings/pressure/pressure-settings-page.test.ts:172"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"get_pressure_snapshot\" repeated 3x across 3 files (extract a constant)",
-      "file": "src/lib/pressure.test.ts",
-      "line": 81,
-      "snippet": "src/lib/pressure.test.ts:81, src/lib/pressure.ts:363, qa-f1-tmp/qa-f1.spec.ts:17"
+      "message": "literal \"set_ai_advisor\" repeated 3x across 2 files (extract a constant)",
+      "file": "src/lib/pressure-settings.ts",
+      "line": 74,
+      "snippet": "src/lib/pressure-settings.ts:74, src/routes/settings/pressure/pressure-settings-page.test.ts:65, src/routes/settings/pressure/pressure-settings-page.test.ts:200"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"Frear de novo\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/lib/pressure.test.ts",
-      "line": 155,
-      "snippet": "src/lib/pressure.test.ts:155, src/routes/health/health-page.test.ts:302, src/routes/health/health-page.test.ts:307"
+      "message": "literal \"set_auto_clean\" repeated 4x across 2 files (extract a constant)",
+      "file": "src/lib/pressure-settings.ts",
+      "line": 79,
+      "snippet": "src/lib/pressure-settings.ts:79, src/routes/settings/pressure/pressure-settings-page.test.ts:68, src/routes/settings/pressure/pressure-settings-page.test.ts:184, src/routes/settings/pressure/pressure-settings-page.test.ts:188"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"Na sua lista \" repeated 3x across 2 files (extract a constant)",
-      "file": "src/lib/pressure.test.ts",
-      "line": 167,
-      "snippet": "src/lib/pressure.test.ts:167, src/routes/health/health-page.test.ts:361, src/routes/health/health-page.test.ts:517"
+      "message": "literal \"add_never_touch\" repeated 3x across 2 files (extract a constant)",
+      "file": "src/lib/pressure-settings.ts",
+      "line": 83,
+      "snippet": "src/lib/pressure-settings.ts:83, src/routes/settings/pressure/pressure-settings-page.test.ts:71, src/routes/settings/pressure/pressure-settings-page.test.ts:225"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \". Só o freio é permitido.\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/lib/pressure.test.ts",
-      "line": 167,
-      "snippet": "src/lib/pressure.test.ts:167, src/routes/health/health-page.test.ts:361, src/routes/health/health-page.test.ts:517"
+      "message": "literal \"remove_never_touch\" repeated 6x across 3 files (extract a constant)",
+      "file": "src/lib/pressure-settings.ts",
+      "line": 91,
+      "snippet": "src/lib/pressure-settings.ts:91, src/routes/health/health-page.test.ts:365, src/routes/health/health-page.test.ts:367, src/routes/settings/pressure/pressure-settings-page.test.ts:77"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"CLI de agente\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/lib/pressure.test.ts",
-      "line": 209,
-      "snippet": "src/lib/pressure.test.ts:209, src/routes/health/health-page.test.ts:162, src/routes/health/health-page.test.ts:341"
+      "message": "literal \"closedTerminal\" repeated 3x across 2 files (extract a constant)",
+      "file": "src/lib/pressure.ts",
+      "line": 18,
+      "snippet": "src/lib/pressure.ts:18, src/routes/health/health-page.test.ts:159, src/routes/health/health-page.test.ts:689"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"get_pressure_snapshot\" repeated 9x across 5 files (extract a constant)",
+      "file": "src/lib/pressure.ts",
+      "line": 407,
+      "snippet": "src/lib/pressure.ts:407, tests/e2e/pressure.spec.ts:314, tests/e2e/pressure.spec.ts:324, tests/e2e/pressure.spec.ts:336"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
       "message": "literal \"refresh_pressure\" repeated 3x across 2 files (extract a constant)",
       "file": "src/lib/pressure.ts",
-      "line": 368,
-      "snippet": "src/lib/pressure.ts:368, src/routes/health/health-page.test.ts:65, src/routes/health/health-page.test.ts:76"
+      "line": 412,
+      "snippet": "src/lib/pressure.ts:412, src/routes/health/health-page.test.ts:65, src/routes/health/health-page.test.ts:76"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
       "message": "literal \"release_tree\" repeated 3x across 2 files (extract a constant)",
       "file": "src/lib/pressure.ts",
-      "line": 378,
-      "snippet": "src/lib/pressure.ts:378, src/routes/health/health-page.test.ts:299, src/routes/health/health-page.test.ts:331"
+      "line": 422,
+      "snippet": "src/lib/pressure.ts:422, src/routes/health/health-page.test.ts:299, src/routes/health/health-page.test.ts:331"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"cancel_emergency\" repeated 4x across 3 files (extract a constant)",
-      "file": "src/lib/pressure.ts",
-      "line": 398,
-      "snippet": "src/lib/pressure.ts:398, src/routes/alert/alert-page.test.ts:110, src/routes/alert/alert-page.test.ts:118, src/routes/health/health-page.test.ts:543"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"kill_emergency_now\" repeated 4x across 3 files (extract a constant)",
-      "file": "src/lib/pressure.ts",
-      "line": 403,
-      "snippet": "src/lib/pressure.ts:403, src/routes/alert/alert-page.test.ts:85, src/routes/alert/alert-page.test.ts:111, src/routes/health/health-page.test.ts:545"
+      "message": "literal \"node-modules\" repeated 12x across 3 files (extract a constant)",
+      "file": "src/lib/review.test.ts",
+      "line": 48,
+      "snippet": "src/lib/review.test.ts:48, src/lib/review.test.ts:122, src/lib/review.test.ts:122, src/lib/review.test.ts:204"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
       "message": "literal \"cargo-target\" repeated 8x across 3 files (extract a constant)",
       "file": "src/lib/review.test.ts",
-      "line": 58,
-      "snippet": "src/lib/review.test.ts:58, src/lib/review.test.ts:109, src/lib/review.test.ts:109, src/lib/review.test.ts:190"
+      "line": 72,
+      "snippet": "src/lib/review.test.ts:72, src/lib/review.test.ts:123, src/lib/review.test.ts:123, src/lib/review.test.ts:204"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"codex-sessions\" repeated 4x across 3 files (extract a constant)",
+      "message": "literal \"codex-sessions\" repeated 5x across 3 files (extract a constant)",
       "file": "src/lib/review.test.ts",
-      "line": 65,
-      "snippet": "src/lib/review.test.ts:65, src/lib/review.test.ts:111, src/routes/history/history-page.test.ts:44, src/routes/home-page.test.ts:70"
+      "line": 79,
+      "snippet": "src/lib/review.test.ts:79, src/lib/review.test.ts:125, src/routes/history/history-page.test.ts:44, tests/e2e/smoke.spec.ts:616"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
       "message": "literal \"C:\\\\Users\\\\dev\\\\.codex\\\\sessions\" repeated 3x across 2 files (extract a constant)",
       "file": "src/lib/review.test.ts",
-      "line": 68,
-      "snippet": "src/lib/review.test.ts:68, src/routes/history/history-page.test.ts:44, src/routes/history/history-page.test.ts:76"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"release-artifacts\" repeated 7x across 2 files (extract a constant)",
-      "file": "src/lib/review.test.ts",
       "line": 82,
-      "snippet": "src/lib/review.test.ts:82, src/lib/review.test.ts:113, src/lib/review.test.ts:113, src/lib/review.test.ts:113"
+      "snippet": "src/lib/review.test.ts:82, src/routes/history/history-page.test.ts:44, src/routes/history/history-page.test.ts:76"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"build-outputs\" repeated 5x across 2 files (extract a constant)",
+      "message": "literal \"claude-transcripts\" repeated 3x across 2 files (extract a constant)",
       "file": "src/lib/review.test.ts",
-      "line": 91,
-      "snippet": "src/lib/review.test.ts:91, src/lib/review.test.ts:110, src/lib/review.test.ts:110, src/lib/review.test.ts:190"
+      "line": 88,
+      "snippet": "src/lib/review.test.ts:88, src/lib/review.test.ts:126, tests/e2e/smoke.spec.ts:616"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \", ruleCategory: \" repeated 4x across 2 files (extract a constant)",
+      "message": "literal \"release-artifacts\" repeated 9x across 3 files (extract a constant)",
       "file": "src/lib/review.test.ts",
-      "line": 225,
-      "snippet": "src/lib/review.test.ts:225, src/lib/review.test.ts:255, src/routes/home-page.test.ts:70, src/routes/home-page.test.ts:71"
+      "line": 96,
+      "snippet": "src/lib/review.test.ts:96, src/lib/review.test.ts:127, src/lib/review.test.ts:127, src/lib/review.test.ts:127"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \", provider: \" repeated 20x across 4 files (extract a constant)",
+      "message": "literal \"build-outputs\" repeated 6x across 3 files (extract a constant)",
       "file": "src/lib/review.test.ts",
-      "line": 242,
-      "snippet": "src/lib/review.test.ts:242, src/lib/review.test.ts:243, src/lib/review.test.ts:246, src/lib/review.test.ts:247"
+      "line": 105,
+      "snippet": "src/lib/review.test.ts:105, src/lib/review.test.ts:124, src/lib/review.test.ts:124, src/lib/review.test.ts:204"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"node_modules\" repeated 14x across 7 files (extract a constant)",
+      "file": "src/lib/review.test.ts",
+      "line": 122,
+      "snippet": "src/lib/review.test.ts:122, src/lib/review.test.ts:304, tests/e2e/pressure.spec.ts:187, tests/e2e/pressure.spec.ts:224"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"O Codex não está instalado.\" repeated 3x across 3 files (extract a constant)",
+      "file": "src/lib/review.test.ts",
+      "line": 256,
+      "snippet": "src/lib/review.test.ts:256, tests/e2e/smoke.spec.ts:1177, tests/e2e/ai-model-selection.spec.ts:105"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \", provider: \" repeated 22x across 5 files (extract a constant)",
+      "file": "src/lib/review.test.ts",
+      "line": 257,
+      "snippet": "src/lib/review.test.ts:257, src/lib/review.test.ts:266, src/lib/review.test.ts:267, src/lib/review.test.ts:270"
     },
     {
       "category": "DUPLICATION",
@@ -995,7 +811,7 @@
       "message": "literal \"D:\\\\CleanDev\\\\quarantine\" repeated 6x across 3 files (extract a constant)",
       "file": "src/lib/settings-validation.test.ts",
       "line": 28,
-      "snippet": "src/lib/settings-validation.test.ts:28, src/lib/settings-validation.test.ts:58, src/routes/review/+page.svelte:463, src/routes/settings/settings-page.test.ts:35"
+      "snippet": "src/lib/settings-validation.test.ts:28, src/lib/settings-validation.test.ts:58, src/routes/review/+page.svelte:494, src/routes/settings/settings-page.test.ts:35"
     },
     {
       "category": "DUPLICATION",
@@ -1003,15 +819,15 @@
       "message": "literal \"readIntervalSecs\" repeated 6x across 3 files (extract a constant)",
       "file": "src/lib/settings-validation.test.ts",
       "line": 51,
-      "snippet": "src/lib/settings-validation.test.ts:51, src/lib/settings-validation.test.ts:52, src/lib/settings-validation.ts:10, src/lib/settings-validation.ts:36"
+      "snippet": "src/lib/settings-validation.test.ts:51, src/lib/settings-validation.test.ts:52, src/lib/settings-validation.ts:10, src/lib/settings-validation.ts:37"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"aiTimeoutSecs\" repeated 5x across 3 files (extract a constant)",
+      "message": "literal \"aiTimeoutSecs\" repeated 8x across 3 files (extract a constant)",
       "file": "src/lib/settings-validation.test.ts",
       "line": 53,
-      "snippet": "src/lib/settings-validation.test.ts:53, src/lib/settings-validation.ts:11, src/lib/settings-validation.ts:37, src/lib/settings-validation.ts:153"
+      "snippet": "src/lib/settings-validation.test.ts:53, src/lib/settings-validation.test.ts:178, src/lib/settings-validation.test.ts:180, src/lib/settings-validation.test.ts:183"
     },
     {
       "category": "DUPLICATION",
@@ -1019,7 +835,7 @@
       "message": "literal \"quarantineRetentionDays\" repeated 5x across 3 files (extract a constant)",
       "file": "src/lib/settings-validation.test.ts",
       "line": 54,
-      "snippet": "src/lib/settings-validation.test.ts:54, src/lib/settings-validation.ts:13, src/lib/settings-validation.ts:39, src/lib/settings-validation.ts:155"
+      "snippet": "src/lib/settings-validation.test.ts:54, src/lib/settings-validation.ts:13, src/lib/settings-validation.ts:40, src/lib/settings-validation.ts:161"
     },
     {
       "category": "DUPLICATION",
@@ -1032,10 +848,26 @@
     {
       "category": "DUPLICATION",
       "severity": "LOW",
+      "message": "literal \"O crítico (20 GB) precisa ser menor que o aviso (1\" repeated 3x across 3 files (extract a constant)",
+      "file": "src/lib/settings-validation.test.ts",
+      "line": 87,
+      "snippet": "src/lib/settings-validation.test.ts:87, src/routes/settings/settings-page.test.ts:164, tests/e2e/smoke.spec.ts:251"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Use de 10 a 3600 segundos.\" repeated 3x across 3 files (extract a constant)",
+      "file": "src/lib/settings-validation.test.ts",
+      "line": 95,
+      "snippet": "src/lib/settings-validation.test.ts:95, src/routes/settings/settings-page.test.ts:168, tests/e2e/smoke.spec.ts:254"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
       "message": "literal \"C:\\\\dev\\\\*\\\\backups\" repeated 5x across 2 files (extract a constant)",
       "file": "src/lib/settings-validation.test.ts",
       "line": 121,
-      "snippet": "src/lib/settings-validation.test.ts:121, src/routes/settings/settings-page.test.ts:215, src/routes/settings/settings-page.test.ts:216, src/routes/settings/settings-page.test.ts:234"
+      "snippet": "src/lib/settings-validation.test.ts:121, src/routes/settings/settings-page.test.ts:229, src/routes/settings/settings-page.test.ts:230, src/routes/settings/settings-page.test.ts:248"
     },
     {
       "category": "DUPLICATION",
@@ -1043,223 +875,87 @@
       "message": "literal \"activeProjectDays\" repeated 4x across 2 files (extract a constant)",
       "file": "src/lib/settings-validation.ts",
       "line": 14,
-      "snippet": "src/lib/settings-validation.ts:14, src/lib/settings-validation.ts:40, src/lib/settings-validation.ts:156, src/routes/settings/+page.svelte:238"
+      "snippet": "src/lib/settings-validation.ts:14, src/lib/settings-validation.ts:41, src/lib/settings-validation.ts:162, src/routes/settings/+page.svelte:235"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"$lib/components/ScanNowButton.svelte\" repeated 4x across 4 files (extract a constant)",
-      "file": "src/routes/+layout.svelte",
-      "line": 15,
-      "snippet": "src/routes/+layout.svelte:15, src/routes/+page.svelte:11, src/routes/review/+page.svelte:15, src/routes/tray/+page.svelte:5"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"widget-attention\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/routes/+page.svelte",
-      "line": 93,
-      "snippet": "src/routes/+page.svelte:93, src/routes/+page.svelte:131, src/routes/home-page.test.ts:153"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"btn zinco sm\" repeated 5x across 4 files (extract a constant)",
-      "file": "src/routes/+page.svelte",
-      "line": 192,
-      "snippet": "src/routes/+page.svelte:192, src/routes/docker/+page.svelte:305, src/routes/quarantine/+page.svelte:141, src/routes/review/+page.svelte:346"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"margin-top: 16px\" repeated 4x across 3 files (extract a constant)",
-      "file": "src/routes/+page.svelte",
-      "line": 192,
-      "snippet": "src/routes/+page.svelte:192, src/routes/batch/+page.svelte:124, src/routes/review/+page.svelte:257, src/routes/review/+page.svelte:291"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"panel span-8\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/routes/+page.svelte",
-      "line": 196,
-      "snippet": "src/routes/+page.svelte:196, src/routes/+page.svelte:219, src/routes/docker/+page.svelte:219"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"widget-sources\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/routes/+page.svelte",
-      "line": 196,
-      "snippet": "src/routes/+page.svelte:196, src/routes/+page.svelte:219, src/routes/home-page.test.ts:153"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"panel empty-state\" repeated 10x across 7 files (extract a constant)",
-      "file": "src/routes/+page.svelte",
-      "line": 267,
-      "snippet": "src/routes/+page.svelte:267, src/routes/+page.svelte:273, src/routes/batch/+page.svelte:52, src/routes/history/+page.svelte:41"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"@testing-library/svelte\" repeated 9x across 9 files (extract a constant)",
-      "file": "src/routes/alert/alert-page.test.ts",
-      "line": 5,
-      "snippet": "src/routes/alert/alert-page.test.ts:5, src/routes/docker/docker-page.test.ts:1, src/routes/health/health-page.test.ts:3, src/routes/health/report/report-page.test.ts:4"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"$lib/pressure.fixtures\" repeated 5x across 5 files (extract a constant)",
-      "file": "src/routes/alert/alert-page.test.ts",
-      "line": 14,
-      "snippet": "src/routes/alert/alert-page.test.ts:14, src/routes/health/health-page.test.ts:19, src/routes/home-page.test.ts:18, src/routes/review/review-page.test.ts:26"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"./+page.svelte\" repeated 9x across 9 files (extract a constant)",
-      "file": "src/routes/alert/alert-page.test.ts",
-      "line": 15,
-      "snippet": "src/routes/alert/alert-page.test.ts:15, src/routes/docker/docker-page.test.ts:15, src/routes/health/health-page.test.ts:21, src/routes/health/report/report-page.test.ts:15"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"[data-aioson-id=\" repeated 133x across 12 files (extract a constant)",
-      "file": "src/routes/alert/alert-page.test.ts",
-      "line": 55,
-      "snippet": "src/routes/alert/alert-page.test.ts:55, src/routes/alert/alert-page.test.ts:65, src/routes/alert/alert-page.test.ts:67, src/routes/alert/alert-page.test.ts:69"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \")?.textContent).toBe(\" repeated 17x across 6 files (extract a constant)",
-      "file": "src/routes/alert/alert-page.test.ts",
-      "line": 65,
-      "snippet": "src/routes/alert/alert-page.test.ts:65, src/routes/alert/alert-page.test.ts:67, src/routes/alert/alert-page.test.ts:69, src/routes/docker/docker-page.test.ts:338"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \").trim()).toBe(\" repeated 4x across 2 files (extract a constant)",
-      "file": "src/routes/alert/alert-page.test.ts",
-      "line": 78,
-      "snippet": "src/routes/alert/alert-page.test.ts:78, src/routes/alert/alert-page.test.ts:146, src/routes/home-page.test.ts:91, src/routes/home-page.test.ts:163"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \")?.getAttribute(\" repeated 8x across 5 files (extract a constant)",
-      "file": "src/routes/alert/alert-page.test.ts",
-      "line": 126,
-      "snippet": "src/routes/alert/alert-page.test.ts:126, src/routes/health/health-page.test.ts:45, src/routes/health/health-page.test.ts:52, src/routes/health/health-page.test.ts:143"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"margin-bottom: 16px\" repeated 5x across 3 files (extract a constant)",
+      "message": "literal \"panel empty-state\" repeated 8x across 5 files (extract a constant)",
       "file": "src/routes/batch/+page.svelte",
-      "line": 65,
-      "snippet": "src/routes/batch/+page.svelte:65, src/routes/docker/+page.svelte:206, src/routes/docker/+page.svelte:211, src/routes/quarantine/+page.svelte:74"
+      "line": 54,
+      "snippet": "src/routes/batch/+page.svelte:54, src/routes/history/+page.svelte:41, src/routes/quarantine/+page.svelte:101, src/routes/quarantine/+page.svelte:106"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"font-size: 13px\" repeated 6x across 3 files (extract a constant)",
+      "message": "literal \"margin-bottom: 16px\" repeated 3x across 2 files (extract a constant)",
       "file": "src/routes/batch/+page.svelte",
-      "line": 91,
-      "snippet": "src/routes/batch/+page.svelte:91, src/routes/review/+page.svelte:425, src/routes/tray/+page.svelte:52, src/routes/tray/+page.svelte:54"
+      "line": 67,
+      "snippet": "src/routes/batch/+page.svelte:67, src/routes/quarantine/+page.svelte:83, src/routes/quarantine/+page.svelte:94"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"$lib/components/ConfirmModal.svelte\" repeated 4x across 4 files (extract a constant)",
-      "file": "src/routes/docker/+page.svelte",
-      "line": 7,
-      "snippet": "src/routes/docker/+page.svelte:7, src/routes/health/+page.svelte:15, src/routes/quarantine/+page.svelte:9, src/routes/review/+page.svelte:13"
+      "message": "literal \"margin-top: 16px\" repeated 3x across 2 files (extract a constant)",
+      "file": "src/routes/batch/+page.svelte",
+      "line": 128,
+      "snippet": "src/routes/batch/+page.svelte:128, src/routes/review/+page.svelte:285, src/routes/review/+page.svelte:319"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \" data-aioson-tour=\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/routes/docker/+page.svelte",
-      "line": 219,
-      "snippet": "src/routes/docker/+page.svelte:219, src/routes/review/+page.svelte:336, src/routes/review/+page.svelte:431"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"Disk image location\" repeated 3x across 2 files (extract a constant)",
-      "file": "src/routes/docker/+page.svelte",
-      "line": 302,
-      "snippet": "src/routes/docker/+page.svelte:302, src/routes/docker/docker-page.test.ts:293, src/routes/docker/docker-page.test.ts:304"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \")?.textContent).toContain(\" repeated 10x across 3 files (extract a constant)",
-      "file": "src/routes/docker/docker-page.test.ts",
-      "line": 115,
-      "snippet": "src/routes/docker/docker-page.test.ts:115, src/routes/docker/docker-page.test.ts:217, src/routes/docker/docker-page.test.ts:245, src/routes/docker/docker-page.test.ts:294"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"aria-checked\" repeated 5x across 2 files (extract a constant)",
-      "file": "src/routes/docker/docker-page.test.ts",
-      "line": 136,
-      "snippet": "src/routes/docker/docker-page.test.ts:136, src/routes/docker/docker-page.test.ts:137, src/routes/docker/docker-page.test.ts:139, src/routes/review/review-page.test.ts:234"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \")).getByRole(\" repeated 7x across 3 files (extract a constant)",
-      "file": "src/routes/docker/docker-page.test.ts",
-      "line": 186,
-      "snippet": "src/routes/docker/docker-page.test.ts:186, src/routes/docker/docker-page.test.ts:190, src/routes/health/health-page.test.ts:424, src/routes/health/health-page.test.ts:458"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"Tentar de novo\" repeated 7x across 4 files (extract a constant)",
-      "file": "src/routes/docker/docker-page.test.ts",
-      "line": 223,
-      "snippet": "src/routes/docker/docker-page.test.ts:223, src/routes/docker/docker-page.test.ts:235, src/routes/health/health-page.test.ts:64, src/routes/health/health-page.test.ts:75"
-    },
-    {
-      "category": "DUPLICATION",
-      "severity": "LOW",
-      "message": "literal \"></div><div class=\" repeated 3x across 2 files (extract a constant)",
+      "message": "literal \"$lib/components/ConfirmModal.svelte\" repeated 3x across 3 files (extract a constant)",
       "file": "src/routes/health/+page.svelte",
-      "line": 252,
-      "snippet": "src/routes/health/+page.svelte:252, src/routes/health/+page.svelte:252, src/routes/health/report/+page.svelte:49"
+      "line": 16,
+      "snippet": "src/routes/health/+page.svelte:16, src/routes/quarantine/+page.svelte:10, src/routes/review/+page.svelte:17"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"span-12 banner err\" repeated 3x across 2 files (extract a constant)",
+      "message": "literal \"$lib/pressure-settings\" repeated 3x across 3 files (extract a constant)",
       "file": "src/routes/health/+page.svelte",
-      "line": 271,
-      "snippet": "src/routes/health/+page.svelte:271, src/routes/health/+page.svelte:281, src/routes/health/report/+page.svelte:54"
+      "line": 61,
+      "snippet": "src/routes/health/+page.svelte:61, src/routes/settings/pressure/pressure-settings-page.test.ts:13, src/lib/components/RecoveryEpisode.svelte:4"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"><button class=\" repeated 3x across 2 files (extract a constant)",
+      "message": "literal \"><div class=\" repeated 10x across 3 files (extract a constant)",
       "file": "src/routes/health/+page.svelte",
-      "line": 277,
-      "snippet": "src/routes/health/+page.svelte:277, src/routes/health/+page.svelte:287, src/routes/health/report/+page.svelte:57"
+      "line": 255,
+      "snippet": "src/routes/health/+page.svelte:255, .aioson/context/done/ai-model-selection/briefings/prototype.html:77, .aioson/context/done/ai-model-selection/briefings/prototype.html:98, .aioson/context/done/safe-resource-recovery/briefings/prototype.html:279"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \", () => ({ page: { url: new URL(\" repeated 7x across 7 files (extract a constant)",
+      "message": "literal \"><button class=\" repeated 5x across 3 files (extract a constant)",
+      "file": "src/routes/health/+page.svelte",
+      "line": 280,
+      "snippet": "src/routes/health/+page.svelte:280, src/routes/health/+page.svelte:290, .aioson/context/done/ai-model-selection/briefings/prototype.html:106, .aioson/context/done/ai-model-selection/briefings/prototype.html:110"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"./+page.svelte\" repeated 6x across 6 files (extract a constant)",
       "file": "src/routes/health/health-page.test.ts",
-      "line": 7,
-      "snippet": "src/routes/health/health-page.test.ts:7, src/routes/health/report/report-page.test.ts:8, src/routes/history/history-page.test.ts:6, src/routes/home-page.test.ts:9"
+      "line": 21,
+      "snippet": "src/routes/health/health-page.test.ts:21, src/routes/history/history-page.test.ts:13, src/routes/review/review-page.test.ts:27, src/routes/settings/pressure/pressure-settings-page.test.ts:15"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \")?.getAttribute(\" repeated 5x across 2 files (extract a constant)",
+      "file": "src/routes/health/health-page.test.ts",
+      "line": 45,
+      "snippet": "src/routes/health/health-page.test.ts:45, src/routes/health/health-page.test.ts:52, src/routes/health/health-page.test.ts:143, src/routes/health/health-page.test.ts:563"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Tentar de novo\" repeated 9x across 6 files (extract a constant)",
+      "file": "src/routes/health/health-page.test.ts",
+      "line": 64,
+      "snippet": "src/routes/health/health-page.test.ts:64, src/routes/health/health-page.test.ts:75, src/routes/review/review-page.test.ts:243, src/routes/review/review-page.test.ts:263"
     },
     {
       "category": "DUPLICATION",
@@ -1272,82 +968,474 @@
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"aria-valuenow\" repeated 4x across 2 files (extract a constant)",
+      "message": "literal \"aria-valuenow\" repeated 5x across 3 files (extract a constant)",
       "file": "src/routes/health/health-page.test.ts",
       "line": 122,
-      "snippet": "src/routes/health/health-page.test.ts:122, src/routes/health/health-page.test.ts:124, src/routes/review/review-page.test.ts:130, src/routes/review/review-page.test.ts:490"
+      "snippet": "src/routes/health/health-page.test.ts:122, src/routes/health/health-page.test.ts:124, src/routes/review/review-page.test.ts:136, src/routes/review/review-page.test.ts:496"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"D:\\CleanDev\\quarantine\" repeated 4x across 2 files (extract a constant)",
-      "file": "src/routes/quarantine/quarantine-page.test.ts",
-      "line": 22,
-      "snippet": "src/routes/quarantine/quarantine-page.test.ts:22, src/routes/review/review-page.test.ts:146, src/routes/review/review-page.test.ts:305, src/routes/review/review-page.test.ts:416"
+      "message": "literal \"Frear de novo\" repeated 3x across 2 files (extract a constant)",
+      "file": "src/routes/health/health-page.test.ts",
+      "line": 302,
+      "snippet": "src/routes/health/health-page.test.ts:302, src/routes/health/health-page.test.ts:307, tests/e2e/pressure.spec.ts:390"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \")} label={t(\" repeated 3x across 2 files (extract a constant)",
+      "message": "literal \")).getByRole(\" repeated 5x across 2 files (extract a constant)",
+      "file": "src/routes/health/health-page.test.ts",
+      "line": 424,
+      "snippet": "src/routes/health/health-page.test.ts:424, src/routes/health/health-page.test.ts:458, src/routes/health/health-page.test.ts:485, src/routes/health/health-page.test.ts:499"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Pressão aliviada.\" repeated 4x across 2 files (extract a constant)",
+      "file": "src/routes/health/health-page.test.ts",
+      "line": 548,
+      "snippet": "src/routes/health/health-page.test.ts:548, src/routes/health/health-page.test.ts:560, src/routes/health/health-page.test.ts:582, tests/e2e/pressure.spec.ts:602"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"$lib/auto-clean\" repeated 3x across 3 files (extract a constant)",
+      "file": "src/routes/history/+page.svelte",
+      "line": 9,
+      "snippet": "src/routes/history/+page.svelte:9, src/routes/review/+page.svelte:51, src/routes/settings/+page.svelte:23"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"text-align: right\" repeated 4x across 2 files (extract a constant)",
+      "file": "src/routes/history/+page.svelte",
+      "line": 60,
+      "snippet": "src/routes/history/+page.svelte:60, src/routes/history/+page.svelte:138, src/routes/quarantine/+page.svelte:122, src/routes/quarantine/+page.svelte:123"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"btn zinco sm\" repeated 4x across 3 files (extract a constant)",
+      "file": "src/routes/quarantine/+page.svelte",
+      "line": 152,
+      "snippet": "src/routes/quarantine/+page.svelte:152, src/routes/review/+page.svelte:374, src/routes/review/+page.svelte:455, src/lib/components/MonitorChat.svelte:112"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"$lib/selection-comparison\" repeated 3x across 3 files (extract a constant)",
+      "file": "src/routes/review/+page.svelte",
+      "line": 4,
+      "snippet": "src/routes/review/+page.svelte:4, src/lib/components/MonitorChat.svelte:5, src/lib/components/SelectionComparison.svelte:8"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \" data-aioson-tour=\" repeated 6x across 3 files (extract a constant)",
+      "file": "src/routes/review/+page.svelte",
+      "line": 364,
+      "snippet": "src/routes/review/+page.svelte:364, src/routes/review/+page.svelte:459, .aioson/context/done/ai-model-selection/briefings/prototype.html:81, .aioson/context/done/safe-resource-recovery/briefings/prototype.html:254"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"selection-total\" repeated 4x across 3 files (extract a constant)",
+      "file": "src/routes/review/+page.svelte",
+      "line": 462,
+      "snippet": "src/routes/review/+page.svelte:462, src/routes/review/selection-comparison.test.ts:65, src/routes/review/selection-comparison.test.ts:70, tests/e2e/recovery-review.spec.ts:55"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"action-review-confirm\" repeated 5x across 3 files (extract a constant)",
+      "file": "src/routes/review/+page.svelte",
+      "line": 481,
+      "snippet": "src/routes/review/+page.svelte:481, src/routes/review/selection-comparison.test.ts:83, src/routes/review/selection-comparison.test.ts:205, tests/e2e/recovery-review.spec.ts:118"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Revisar e confirmar\" repeated 3x across 2 files (extract a constant)",
+      "file": "src/routes/review/review-page.test.ts",
+      "line": 180,
+      "snippet": "src/routes/review/review-page.test.ts:180, src/routes/review/review-page.test.ts:338, .aioson/context/done/safe-resource-recovery/briefings/prototype.html:274"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Não dá para desfazer.\" repeated 3x across 2 files (extract a constant)",
+      "file": "src/routes/review/review-page.test.ts",
+      "line": 183,
+      "snippet": "src/routes/review/review-page.test.ts:183, tests/e2e/smoke.spec.ts:744, tests/e2e/smoke.spec.ts:971"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"aria-checked\" repeated 19x across 4 files (extract a constant)",
+      "file": "src/routes/review/review-page.test.ts",
+      "line": 240,
+      "snippet": "src/routes/review/review-page.test.ts:240, src/routes/review/review-page.test.ts:352, src/routes/settings/pressure/pressure-settings-page.test.ts:169, src/routes/settings/pressure/pressure-settings-page.test.ts:171"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Revisão por IA indisponível\" repeated 5x across 2 files (extract a constant)",
+      "file": "src/routes/review/review-page.test.ts",
+      "line": 243,
+      "snippet": "src/routes/review/review-page.test.ts:243, src/routes/review/review-page.test.ts:256, src/routes/review/review-page.test.ts:268, tests/e2e/smoke.spec.ts:1156"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"complementary\" repeated 3x across 2 files (extract a constant)",
+      "file": "src/routes/review/review-page.test.ts",
+      "line": 290,
+      "snippet": "src/routes/review/review-page.test.ts:290, src/routes/review/review-page.test.ts:469, src/lib/monitor-chat.test.ts:70"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"ai-model-error\" repeated 3x across 2 files (extract a constant)",
       "file": "src/routes/settings/+page.svelte",
-      "line": 204,
-      "snippet": "src/routes/settings/+page.svelte:204, src/routes/settings/+page.svelte:205, src/routes/settings/pressure/+page.svelte:190"
+      "line": 138,
+      "snippet": "src/routes/settings/+page.svelte:138, src/lib/components/AiPreferences.svelte:106, src/lib/components/AiPreferences.svelte:162"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"Português (Brasil)\" repeated 8x across 3 files (extract a constant)",
+      "message": "literal \").value).toBe(\" repeated 11x across 2 files (extract a constant)",
+      "file": "src/routes/settings/pressure/pressure-settings-page.test.ts",
+      "line": 114,
+      "snippet": "src/routes/settings/pressure/pressure-settings-page.test.ts:114, src/routes/settings/pressure/pressure-settings-page.test.ts:115, src/routes/settings/pressure/pressure-settings-page.test.ts:116, src/routes/settings/pressure/pressure-settings-page.test.ts:160"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"aria-invalid\" repeated 13x across 5 files (extract a constant)",
+      "file": "src/routes/settings/pressure/pressure-settings-page.test.ts",
+      "line": 130,
+      "snippet": "src/routes/settings/pressure/pressure-settings-page.test.ts:130, src/routes/settings/pressure/pressure-settings-page.test.ts:144, src/routes/settings/pressure/pressure-settings-page.test.ts:219, src/routes/settings/settings-page.test.ts:162"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"aria-describedby\" repeated 3x across 2 files (extract a constant)",
+      "file": "src/routes/settings/pressure/pressure-settings-page.test.ts",
+      "line": 131,
+      "snippet": "src/routes/settings/pressure/pressure-settings-page.test.ts:131, src/routes/settings/settings-page.test.ts:163, src/routes/settings/settings-page.test.ts:555"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Configurações salvas.\" repeated 3x across 3 files (extract a constant)",
+      "file": "src/routes/settings/pressure/pressure-settings-page.test.ts",
+      "line": 155,
+      "snippet": "src/routes/settings/pressure/pressure-settings-page.test.ts:155, src/routes/settings/settings-page.test.ts:195, tests/e2e/smoke.spec.ts:1240"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Português (Brasil)\" repeated 6x across 2 files (extract a constant)",
       "file": "src/routes/settings/settings-page.test.ts",
       "line": 57,
-      "snippet": "src/routes/settings/settings-page.test.ts:57, src/routes/settings/settings-page.test.ts:298, src/routes/settings/settings-page.test.ts:333, src/lib/i18n.test.ts:54"
+      "snippet": "src/routes/settings/settings-page.test.ts:57, src/routes/settings/settings-page.test.ts:395, src/routes/settings/settings-page.test.ts:430, tests/e2e/i18n.spec.ts:68"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"Configurações\" repeated 6x across 3 files (extract a constant)",
+      "message": "literal \"A raiz precisa ficar no C:.\" repeated 3x across 2 files (extract a constant)",
       "file": "src/routes/settings/settings-page.test.ts",
-      "line": 121,
-      "snippet": "src/routes/settings/settings-page.test.ts:121, src/lib/i18n.test.ts:86, tests/e2e/i18n.spec.ts:196, tests/e2e/i18n.spec.ts:233"
+      "line": 109,
+      "snippet": "src/routes/settings/settings-page.test.ts:109, src/routes/settings/settings-page.test.ts:261, tests/e2e/smoke.spec.ts:326"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Configurações\" repeated 19x across 5 files (extract a constant)",
+      "file": "src/routes/settings/settings-page.test.ts",
+      "line": 135,
+      "snippet": "src/routes/settings/settings-page.test.ts:135, tests/e2e/i18n.spec.ts:196, tests/e2e/i18n.spec.ts:233, tests/e2e/i18n.spec.ts:477"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Ler o espaço a cada\" repeated 6x across 2 files (extract a constant)",
+      "file": "src/routes/settings/settings-page.test.ts",
+      "line": 145,
+      "snippet": "src/routes/settings/settings-page.test.ts:145, src/routes/settings/settings-page.test.ts:154, src/routes/settings/settings-page.test.ts:166, src/routes/settings/settings-page.test.ts:188"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Salvar configurações\" repeated 9x across 3 files (extract a constant)",
+      "file": "src/routes/settings/settings-page.test.ts",
+      "line": 174,
+      "snippet": "src/routes/settings/settings-page.test.ts:174, src/routes/settings/settings-page.test.ts:194, src/routes/settings/settings-page.test.ts:528, src/routes/settings/settings-page.test.ts:557"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Voltar aos padrões\" repeated 5x across 3 files (extract a constant)",
+      "file": "src/routes/settings/settings-page.test.ts",
+      "line": 183,
+      "snippet": "src/routes/settings/settings-page.test.ts:183, src/routes/settings/settings-page.test.ts:206, src/routes/settings/settings-page.test.ts:540, tests/e2e/smoke.spec.ts:295"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Proteger caminho\" repeated 3x across 2 files (extract a constant)",
+      "file": "src/routes/settings/settings-page.test.ts",
+      "line": 223,
+      "snippet": "src/routes/settings/settings-page.test.ts:223, src/routes/settings/settings-page.test.ts:227, tests/e2e/smoke.spec.ts:307"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Adicionar raiz\" repeated 6x across 2 files (extract a constant)",
+      "file": "src/routes/settings/settings-page.test.ts",
+      "line": 259,
+      "snippet": "src/routes/settings/settings-page.test.ts:259, src/routes/settings/settings-page.test.ts:262, src/routes/settings/settings-page.test.ts:264, tests/e2e/smoke.spec.ts:205"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Atualizar modelos\" repeated 5x across 2 files (extract a constant)",
+      "file": "src/routes/settings/settings-page.test.ts",
+      "line": 314,
+      "snippet": "src/routes/settings/settings-page.test.ts:314, src/routes/settings/settings-page.test.ts:345, src/routes/settings/settings-page.test.ts:480, src/routes/settings/settings-page.test.ts:502"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
       "message": "literal \"aria-pressed\" repeated 3x across 2 files (extract a constant)",
       "file": "src/routes/settings/settings-page.test.ts",
-      "line": 298,
-      "snippet": "src/routes/settings/settings-page.test.ts:298, src/routes/settings/settings-page.test.ts:333, tests/e2e/i18n.spec.ts:199"
+      "line": 395,
+      "snippet": "src/routes/settings/settings-page.test.ts:395, src/routes/settings/settings-page.test.ts:430, tests/e2e/i18n.spec.ts:199"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \").getAttribute(\" repeated 3x across 3 files (extract a constant)",
+      "file": "src/routes/settings/settings-page.test.ts",
+      "line": 396,
+      "snippet": "src/routes/settings/settings-page.test.ts:396, tests/e2e/pressure.spec.ts:347, tests/e2e/smoke.spec.ts:66"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
       "message": "literal \"Limits and reading\" repeated 4x across 2 files (extract a constant)",
       "file": "src/routes/settings/settings-page.test.ts",
-      "line": 307,
-      "snippet": "src/routes/settings/settings-page.test.ts:307, src/routes/settings/settings-page.test.ts:323, tests/e2e/i18n.spec.ts:202, tests/e2e/i18n.spec.ts:235"
+      "line": 404,
+      "snippet": "src/routes/settings/settings-page.test.ts:404, src/routes/settings/settings-page.test.ts:420, tests/e2e/i18n.spec.ts:202, tests/e2e/i18n.spec.ts:235"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
       "message": "literal \"Save settings\" repeated 3x across 2 files (extract a constant)",
       "file": "src/routes/settings/settings-page.test.ts",
-      "line": 311,
-      "snippet": "src/routes/settings/settings-page.test.ts:311, src/routes/settings/settings-page.test.ts:318, tests/e2e/i18n.spec.ts:239"
+      "line": 408,
+      "snippet": "src/routes/settings/settings-page.test.ts:408, src/routes/settings/settings-page.test.ts:415, tests/e2e/i18n.spec.ts:239"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"node:child_process\" repeated 3x across 3 files (extract a constant)",
-      "file": "tests/e2e/release-app.ts",
-      "line": 3,
-      "snippet": "tests/e2e/release-app.ts:3, qa-f1-tmp/qa-f1.spec.ts:2, tests/e2e/i18n.spec.ts:3"
+      "message": "literal \"[data-attempt=\" repeated 3x across 2 files (extract a constant)",
+      "file": "src/routes/settings/settings-page.test.ts",
+      "line": 507,
+      "snippet": "src/routes/settings/settings-page.test.ts:507, tests/e2e/ai-model-selection.spec.ts:154, tests/e2e/ai-model-selection.spec.ts:157"
     },
     {
       "category": "DUPLICATION",
       "severity": "LOW",
-      "message": "literal \"@playwright/test\" repeated 4x across 4 files (extract a constant)",
-      "file": "tests/e2e/release-app.ts",
+      "message": "literal \"[data-attempt]\" repeated 7x across 2 files (extract a constant)",
+      "file": "src/routes/settings/settings-page.test.ts",
+      "line": 517,
+      "snippet": "src/routes/settings/settings-page.test.ts:517, tests/e2e/ai-model-selection.spec.ts:55, tests/e2e/ai-model-selection.spec.ts:143, tests/e2e/ai-model-selection.spec.ts:151"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"node:fs/promises\" repeated 3x across 3 files (extract a constant)",
+      "file": "tests/e2e/ai-model-selection.spec.ts",
+      "line": 4,
+      "snippet": "tests/e2e/ai-model-selection.spec.ts:4, tests/e2e/recovery-review.spec.ts:5, tests/e2e/resource-recovery.spec.ts:4"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"node:child_process\" repeated 12x across 8 files (extract a constant)",
+      "file": "tests/e2e/fake-play-tree.mjs",
+      "line": 12,
+      "snippet": "tests/e2e/fake-play-tree.mjs:12, tests/e2e/fake-play-tree.mjs:18, tests/e2e/fake-play-tree.mjs:40, tests/e2e/fake-play-tree.mjs:61"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"@playwright/test\" repeated 9x across 9 files (extract a constant)",
+      "file": "tests/e2e/i18n.spec.ts",
+      "line": 6,
+      "snippet": "tests/e2e/i18n.spec.ts:6, tests/e2e/pressure.spec.ts:10, tests/e2e/release-app.ts:7, tests/e2e/smoke.spec.ts:5"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"./release-app\" repeated 6x across 6 files (extract a constant)",
+      "file": "tests/e2e/i18n.spec.ts",
       "line": 7,
-      "snippet": "tests/e2e/release-app.ts:7, qa-f1-tmp/playwright.config.ts:1, qa-f1-tmp/qa-f1.spec.ts:3, tests/e2e/i18n.spec.ts:6"
+      "snippet": "tests/e2e/i18n.spec.ts:7, tests/e2e/pressure.spec.ts:12, tests/e2e/smoke.spec.ts:6, tests/e2e/ai-model-selection.spec.ts:6"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"(Get-PSDrive C).Free\" repeated 3x across 3 files (extract a constant)",
+      "file": "tests/e2e/i18n.spec.ts",
+      "line": 28,
+      "snippet": "tests/e2e/i18n.spec.ts:28, tests/e2e/pressure.spec.ts:147, tests/e2e/smoke.spec.ts:12"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"test-results\" repeated 7x across 3 files (extract a constant)",
+      "file": "tests/e2e/i18n.spec.ts",
+      "line": 157,
+      "snippet": "tests/e2e/i18n.spec.ts:157, tests/e2e/pressure.spec.ts:179, tests/e2e/smoke.spec.ts:233, tests/e2e/smoke.spec.ts:385"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"idle/package.json\" repeated 3x across 2 files (extract a constant)",
+      "file": "tests/e2e/i18n.spec.ts",
+      "line": 159,
+      "snippet": "tests/e2e/i18n.spec.ts:159, tests/e2e/smoke.spec.ts:388, tests/e2e/smoke.spec.ts:393"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \")).toHaveText(\" repeated 11x across 3 files (extract a constant)",
+      "file": "tests/e2e/i18n.spec.ts",
+      "line": 205,
+      "snippet": "tests/e2e/i18n.spec.ts:205, tests/e2e/i18n.spec.ts:400, tests/e2e/i18n.spec.ts:417, tests/e2e/i18n.spec.ts:493"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"settings.json\" repeated 16x across 5 files (extract a constant)",
+      "file": "tests/e2e/i18n.spec.ts",
+      "line": 212,
+      "snippet": "tests/e2e/i18n.spec.ts:212, tests/e2e/pressure.spec.ts:535, tests/e2e/pressure.spec.ts:562, tests/e2e/release-app.ts:93"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \")).toContainText(\" repeated 38x across 5 files (extract a constant)",
+      "file": "tests/e2e/i18n.spec.ts",
+      "line": 280,
+      "snippet": "tests/e2e/i18n.spec.ts:280, tests/e2e/pressure.spec.ts:300, tests/e2e/pressure.spec.ts:627, tests/e2e/pressure.spec.ts:674"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"] tbody tr.clickable\" repeated 5x across 2 files (extract a constant)",
+      "file": "tests/e2e/i18n.spec.ts",
+      "line": 293,
+      "snippet": "tests/e2e/i18n.spec.ts:293, tests/e2e/i18n.spec.ts:357, tests/e2e/smoke.spec.ts:795, tests/e2e/smoke.spec.ts:982"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \").getByRole(\" repeated 17x across 4 files (extract a constant)",
+      "file": "tests/e2e/i18n.spec.ts",
+      "line": 328,
+      "snippet": "tests/e2e/i18n.spec.ts:328, tests/e2e/pressure.spec.ts:501, tests/e2e/smoke.spec.ts:99, tests/e2e/smoke.spec.ts:496"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \", script], { encoding: \" repeated 9x across 3 files (extract a constant)",
+      "file": "tests/e2e/pressure.spec.ts",
+      "line": 24,
+      "snippet": "tests/e2e/pressure.spec.ts:24, tests/e2e/pressure.spec.ts:35, tests/e2e/pressure.spec.ts:47, tests/e2e/pressure.spec.ts:71"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"${secs} +0000\" repeated 4x across 2 files (extract a constant)",
+      "file": "tests/e2e/pressure.spec.ts",
+      "line": 167,
+      "snippet": "tests/e2e/pressure.spec.ts:167, tests/e2e/pressure.spec.ts:167, tests/e2e/smoke.spec.ts:360, tests/e2e/smoke.spec.ts:360"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"package.json\" repeated 8x across 4 files (extract a constant)",
+      "file": "tests/e2e/pressure.spec.ts",
+      "line": 182,
+      "snippet": "tests/e2e/pressure.spec.ts:182, tests/e2e/pressure.spec.ts:185, tests/e2e/pressure.spec.ts:190, tests/e2e/smoke.spec.ts:827"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \").textContent()) ?? \" repeated 4x across 2 files (extract a constant)",
+      "file": "tests/e2e/pressure.spec.ts",
+      "line": 325,
+      "snippet": "tests/e2e/pressure.spec.ts:325, tests/e2e/smoke.spec.ts:501, tests/e2e/smoke.spec.ts:612, tests/e2e/smoke.spec.ts:654"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"pressure.json\" repeated 17x across 4 files (extract a constant)",
+      "file": "tests/e2e/pressure.spec.ts",
+      "line": 369,
+      "snippet": "tests/e2e/pressure.spec.ts:369, tests/e2e/pressure.spec.ts:420, tests/e2e/pressure.spec.ts:444, tests/e2e/pressure.spec.ts:518"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \")).toHaveAttribute(\" repeated 10x across 3 files (extract a constant)",
+      "file": "tests/e2e/smoke.spec.ts",
+      "line": 70,
+      "snippet": "tests/e2e/smoke.spec.ts:70, tests/e2e/smoke.spec.ts:97, tests/e2e/smoke.spec.ts:134, tests/e2e/smoke.spec.ts:162"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Inter Variable\" repeated 5x across 4 files (extract a constant)",
+      "file": "tests/e2e/smoke.spec.ts",
+      "line": 78,
+      "snippet": "tests/e2e/smoke.spec.ts:78, .aioson/context/done/safe-resource-recovery/briefings/prototype.html:72, .aioson/context/done/safe-resource-recovery/briefings/prototype.html:432, tests/e2e/ai-model-selection.spec.ts:73"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"JetBrains Mono Variable\" repeated 5x across 4 files (extract a constant)",
+      "file": "tests/e2e/smoke.spec.ts",
+      "line": 79,
+      "snippet": "tests/e2e/smoke.spec.ts:79, .aioson/context/done/safe-resource-recovery/briefings/prototype.html:73, .aioson/context/done/safe-resource-recovery/briefings/prototype.html:433, tests/e2e/ai-model-selection.spec.ts:74"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Analisar agora\" repeated 12x across 3 files (extract a constant)",
+      "file": "tests/e2e/smoke.spec.ts",
+      "line": 99,
+      "snippet": "tests/e2e/smoke.spec.ts:99, tests/e2e/smoke.spec.ts:496, tests/e2e/smoke.spec.ts:571, tests/e2e/smoke.spec.ts:626"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"Desmarcar tudo\" repeated 5x across 2 files (extract a constant)",
+      "file": "tests/e2e/smoke.spec.ts",
+      "line": 543,
+      "snippet": "tests/e2e/smoke.spec.ts:543, tests/e2e/smoke.spec.ts:733, tests/e2e/smoke.spec.ts:778, tests/e2e/smoke.spec.ts:896"
+    },
+    {
+      "category": "DUPLICATION",
+      "severity": "LOW",
+      "message": "literal \"[data-aioson-id^=\" repeated 4x across 2 files (extract a constant)",
+      "file": "tests/e2e/smoke.spec.ts",
+      "line": 610,
+      "snippet": "tests/e2e/smoke.spec.ts:610, tests/e2e/smoke.spec.ts:800, tests/e2e/recovery-review.spec.ts:95, tests/e2e/recovery-review.spec.ts:164"
     }
   ]
 }

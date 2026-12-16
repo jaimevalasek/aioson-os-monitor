@@ -1,25 +1,34 @@
 {
   "generator": "aioson verify:artifact@1.0.0",
   "kind": "sources",
-  "slug": "app-i18n",
+  "slug": "safe-resource-recovery",
   "root": "C:\\dev\\playapps\\clean-dev",
-  "mode": "advisory",
+  "mode": "blocking",
   "ok": true,
   "blocking": false,
   "verdict": "pass",
   "issues": [],
-  "warnings": [
-    "source lineage not applicable: no briefing found for this feature"
-  ],
+  "warnings": [],
   "checks": [
     {
       "id": "sources",
       "ok": true,
-      "detail": "not applicable"
+      "detail": null
     }
   ],
   "metrics": {
-    "applicable": false
+    "applicable": true,
+    "sources_total": 0,
+    "sources_present": 0,
+    "sources_missing": 0,
+    "promises_total": 6,
+    "promises_required": 6,
+    "promises_research_unpinned": 0,
+    "coverage_rows": 6,
+    "coverage_checked": true,
+    "lifecycle_stage": "pre_product",
+    "absorbed": false,
+    "approval_drift": false
   },
   "exitCode": 0
 }

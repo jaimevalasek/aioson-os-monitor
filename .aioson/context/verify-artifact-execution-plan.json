@@ -1,0 +1,22 @@
+{
+  "generator": "aioson verify:artifact@1.0.0",
+  "kind": "execution-plan",
+  "slug": "c-drive-space-guard",
+  "root": "C:\\dev\\playapps\\clean-dev",
+  "mode": "blocking",
+  "ok": false,
+  "blocking": true,
+  "verdict": "fail",
+  "issues": [
+    ".aioson/context/execution-plan-c-drive-space-guard.json not found — run: aioson execution:compile . --feature=c-drive-space-guard"
+  ],
+  "warnings": [],
+  "checks": [
+    {
+      "id": "execution-plan:present",
+      "ok": false,
+      "detail": "missing"
+    }
+  ],
+  "exitCode": 1
+}

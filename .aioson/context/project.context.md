@@ -16,7 +16,7 @@ contract_framework: ""
 wallet_provider: ""
 indexer: ""
 rpc_provider: ""
-aioson_version: "1.90.0"
+aioson_version: "1.93.1"
 generated_at: "2026-12-03T20:19:40.000Z"
 ---
 

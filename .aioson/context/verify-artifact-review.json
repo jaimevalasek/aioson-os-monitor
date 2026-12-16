@@ -1,7 +1,7 @@
 {
   "generator": "aioson verify:artifact@1.0.0",
   "kind": "review",
-  "slug": "resource-pressure-guard",
+  "slug": "safe-resource-recovery",
   "root": "C:\\dev\\playapps\\clean-dev",
   "mode": "advisory",
   "ok": true,
@@ -14,7 +14,7 @@
   ],
   "checks": [
     {
-      "id": "review:resource-pressure-guard",
+      "id": "review:safe-resource-recovery",
       "ok": true,
       "detail": null
     }

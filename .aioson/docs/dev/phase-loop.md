@@ -14,14 +14,14 @@ Use this loop when `implementation-plan-{slug}.md` contains more than one vertic
 A Dev that starts fresh on a phase — from a `phase:next` kickoff, `aioson session:kickoff . --agent=dev --feature={slug} --phase={n}`, or after compaction — compiles the capsule before reading the plan or the PRD:
 
 ```bash
-aioson dev:resume-data . --feature={slug} --phase={n} --capsule
+aioson dev:resume-data . --feature={slug} --phase={n} --capsule --resume
 ```
 
 It carries the phase, the PRD rows it cites, what the branch already created (check it before writing a helper), the feature's open process/risk observations, and the plan's shared sections scoped to this phase. Open the full plan or PRD only for what it leaves out.
 
 ## After each phase
 
-1. Run the phase's focused automated command and production-path check. A dev server is not the production path: iterate on it if the plan names only one, then repeat the flows on the served build before calling the phase verified, and report the plan's gap. A `Runtime` line is a walkthrough under `.aioson/qa/walkthroughs/{slug}/`, run with `aioson browser:run` (write it once from `.aioson/docs/qa/browser-walkthrough.md`; log a seeded account in once with `--save-state`, start the others with `--state`). Write your own browser script only for what the instrument cannot express.
+1. Run the phase's focused automated command and production-path check. When only an owner or external environment can run a check, load `.aioson/docs/delivery-followups.md`, register it via `--defer` and continue independent work. Keep failed commands blocking. A dev server is not the production path: iterate on it if the plan names only one, then repeat the flows on the served build before calling the phase verified, and report the plan's gap. A `Runtime` line is a walkthrough under `.aioson/qa/walkthroughs/{slug}/`, run with `aioson browser:run` (write it once from `.aioson/docs/qa/browser-walkthrough.md`; log a seeded account in once with `--save-state`, start the others with `--state`). Write your own browser script only for what the instrument cannot express.
 2. Check the project rules against what the phase wrote: `aioson rules:check . --changed`. A `HIGH` is a rule being broken and outranks the PRD, the plan, and any dossier deviation: fix it now or stop and report the conflict for a human to resolve on the rule file (it blocks the stage gate later anyway). With `divergence`, the tree already followed another convention: do not migrate or baseline; present the options the command prints. A `LOW` `duplicate-declaration` names an existing helper: import it and delete the copy, or say in the phase report why it stays.
 3. Fix a failing check before advancing. Stop only after the configured retry limit or for a genuine product/security decision.
 4. Update the dossier evidence and write the checkpoint (`--feature` and `--next` are required; `--phase` is the phase just finished):
