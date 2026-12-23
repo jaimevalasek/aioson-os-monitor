@@ -74,7 +74,7 @@ Aioson OS Monitor sits in the tray, watches both, and steps in. **Nothing is eve
 - **System areas are off-limits:** `WinSxS`, `C:\Windows\Installer`, `Package Cache`, MSIX `LocalCache` and WSL disk files.
 - **Secrets are redacted.** Tokens, keys and credentials in URLs found in command lines appear as `•••` on screen, in logs, in AI requests and in session notices.
 - **Least privilege.** The app runs as a normal user and asks for UAC only for `C:\Windows\Temp`, the Windows Update download cache and Docker disk compaction.
-- **Local by design.** No accounts, no telemetry. The only data that leaves the machine is review metadata, sent through *your* AI CLI. This is on by default when Claude Code or Codex is installed, and you can turn it off in **Settings → AI review**.
+- **Local by design.** No accounts, no telemetry. The only data that leaves the machine is what the AI features send through *your* AI CLI (listed in the [code signing policy](#code-signing-policy)). This is on by default when Claude Code or Codex is installed, and you can turn it off in **Settings → AI review**.
 
 ## Screens
 
@@ -145,11 +145,11 @@ This is a **personal tool, shaped around one Windows developer workflow** (AIOSO
 
 ## Code signing policy
 
-Releases up to 0.3.0 are **not** code-signed. We are applying for free code signing provided by [SignPath.io](https://about.signpath.io), with a certificate by [SignPath Foundation](https://signpath.org). This section will say so once signed releases are available.
+Current releases are **not** code-signed yet. We have applied for free code signing provided by [SignPath.io](https://about.signpath.io), with a certificate by [SignPath Foundation](https://signpath.org). This section will say so once signed releases are available.
 
 - **Committer, reviewer and approver:** [Jaime Marcelo Valasek](https://github.com/jaimevalasek)
 - **Builds:** signed releases will be built from this repository by [GitHub Actions](.github/workflows/release.yml), and each signing request will be approved by hand.
-- **Privacy:** the app has no accounts, telemetry or server of its own. When Claude Code or Codex is installed, it sends item metadata (such as path, size, age and rule) and, under memory or CPU pressure, process information with secrets redacted, to the AI service behind that CLI. This is on by default. To stop it, choose *No AI* in **Settings**. The [Anthropic](https://www.anthropic.com/legal/privacy) or [OpenAI](https://openai.com/policies/privacy-policy/) privacy policy applies to that data.
+- **Privacy:** the app has no accounts, telemetry or server of its own. When Claude Code or Codex is installed, it sends item metadata (such as path, size, age and rule) and, under memory or CPU pressure, process information with secrets redacted, to the AI service behind that CLI. Questions you type in *Ask the Monitor* are sent too. This is on by default. To stop it, choose *No AI* in **Settings**. The [Anthropic](https://www.anthropic.com/legal/privacy) or [OpenAI](https://openai.com/policies/privacy-policy/) privacy policy applies to that data.
 - **System changes:** the app starts with Windows by default (**Settings → Start with Windows**), and can be removed in *Windows Settings → Apps*.
 
 ## License
