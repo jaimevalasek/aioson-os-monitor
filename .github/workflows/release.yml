@@ -1,0 +1,112 @@
+# Gera o instalador do Windows a partir do código do repositório e, quando pedido, assina pela SignPath.
+# Só roda à mão (Actions → Release → Run workflow) e não publica nada: o instalador fica como artefato.
+#
+# Para assinar é preciso, no GitHub: a variável SIGNPATH_ORGANIZATION_ID e o segredo SIGNPATH_API_TOKEN.
+# E, no projeto `aioson-os-monitor` da SignPath: as configurações de artefato `app` e `installer`.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      signing:
+        description: Assinatura (política da SignPath)
+        type: choice
+        options: [none, test-signing, release-signing]
+        default: none
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    # A SignPath só aceita builds feitos em máquinas do próprio GitHub.
+    runs-on: windows-latest
+    env:
+      APP_EXE: src-tauri/target/release/aioson-os-monitor.exe
+      SETUP_DIR: src-tauri/target/release/bundle/nsis
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Build the app
+        run: npx tauri build --no-bundle -- --locked
+
+      # 1ª assinatura: o executável, antes de entrar no instalador.
+      - name: Upload the unsigned app
+        id: app
+        if: inputs.signing != 'none'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-app
+          path: ${{ env.APP_EXE }}
+          if-no-files-found: error
+      - name: Sign the app
+        if: inputs.signing != 'none'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: aioson-os-monitor
+          signing-policy-slug: ${{ inputs.signing }}
+          artifact-configuration-slug: app
+          github-artifact-id: ${{ steps.app.outputs.artifact-id }}
+          # Cada pedido espera a aprovação manual do dono na SignPath.
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: signed/app
+      - name: Use the signed app
+        if: inputs.signing != 'none'
+        run: Copy-Item signed/app/aioson-os-monitor.exe $env:APP_EXE -Force
+
+      # Sem --no-binary-patching o Tauri regrava o executável e invalida a assinatura.
+      - name: Build the installer
+        run: |
+          $before = (Get-FileHash $env:APP_EXE).Hash
+          npx tauri bundle --bundles nsis --no-binary-patching
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-FileHash $env:APP_EXE).Hash -ne $before) { throw 'The bundler changed the executable.' }
+
+      # 2ª assinatura: o instalador.
+      - name: Upload the unsigned installer
+        id: installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-installer
+          path: ${{ env.SETUP_DIR }}/*-setup.exe
+          if-no-files-found: error
+      - name: Sign the installer
+        if: inputs.signing != 'none'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: aioson-os-monitor
+          signing-policy-slug: ${{ inputs.signing }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: signed/installer
+      - name: Check the signatures
+        if: inputs.signing != 'none'
+        env:
+          SIGNING: ${{ inputs.signing }}
+        run: |
+          $files = @($env:APP_EXE) + @(Get-ChildItem signed/installer/*-setup.exe | ForEach-Object FullName)
+          if ($files.Count -ne 2) { throw "Expected the app and one installer, found $($files.Count) files." }
+          foreach ($file in $files) {
+            $signature = Get-AuthenticodeSignature $file
+            "$file : $($signature.Status) : $($signature.SignerCertificate.Subject)"
+            # O certificado de teste não é confiável para o Windows: basta existir.
+            $ok = if ($env:SIGNING -eq 'release-signing') { $signature.Status -eq 'Valid' } else { $null -ne $signature.SignerCertificate }
+            if (-not $ok) { throw "Bad signature: $file" }
+          }
+      - name: Upload the signed installer
+        if: inputs.signing != 'none'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-installer
+          path: signed/installer/*-setup.exe
+          if-no-files-found: error
